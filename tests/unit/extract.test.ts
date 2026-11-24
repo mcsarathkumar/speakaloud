@@ -77,6 +77,65 @@ describe('extractPage', () => {
   })
 })
 
+describe('extractPage br and div handling', () => {
+  const load = (body: string) => { document.documentElement.innerHTML = '<head></head><body>' + body + '</body>' }
+  const texts = (d: ReaderDoc) => d.items.map((i) => i.text)
+  const rangesMatch = (d: ReaderDoc) => d.ranges.forEach((r, i) => expect(collapse(r.toString())).toBe(d.items[i].text))
+
+  it('treats <br> as a break, never joining words across it', () => {
+    load('<p>Hello<br>world. Second<br>line here.</p>')
+    const d = ok(extractPage(document))
+    expect(texts(d)).toEqual(['Hello', 'world.', 'Second', 'line here.'])
+    expect(texts(d).join('|')).not.toMatch(/Helloworld|Secondline/)
+    rangesMatch(d)
+  })
+
+  it('splits <br> separated lines into separate sentences', () => {
+    load('<p>Line one.<br>Line two.</p>')
+    const d = ok(extractPage(document))
+    expect(texts(d)).toEqual(['Line one.', 'Line two.'])
+    rangesMatch(d)
+  })
+
+  it('makes no empty items for consecutive or edge <br>', () => {
+    load('<p><br>A one.<br><br>B two.<br></p><p><br><br></p>')
+    const d = ok(extractPage(document))
+    expect(texts(d)).toEqual(['A one.', 'B two.'])
+    expect(d.items.every((i) => i.text.length > 0)).toBe(true)
+    rangesMatch(d)
+  })
+
+  it('reads bare div text', () => {
+    load('<div>Bare div text.</div><p>P.</p>')
+    expect(texts(ok(extractPage(document)))).toEqual(['Bare div text.', 'P.'])
+    load('<div>Only a div.</div>')
+    expect(texts(ok(extractPage(document)))).toEqual(['Only a div.'])
+  })
+
+  it('reads <div><p> once', () => {
+    load('<div><p>Inner.</p></div>')
+    expect(texts(ok(extractPage(document)))).toEqual(['Inner.'])
+  })
+
+  it('reads a div own text around a nested p, in order with ascending paragraph', () => {
+    load('<div>Lead text. <p>Para.</p> Tail text.</div>')
+    const d = ok(extractPage(document))
+    expect(texts(d)).toEqual(['Lead text.', 'Para.', 'Tail text.'])
+    expect(d.items.map((i) => i.paragraph)).toEqual([0, 1, 2])
+    rangesMatch(d)
+  })
+
+  it('reads nested divs once', () => {
+    load('<div><div>Deep.</div></div>')
+    expect(texts(ok(extractPage(document)))).toEqual(['Deep.'])
+  })
+
+  it('still skips nav and is no-text for a nav-only div page', () => {
+    load('<div><nav>Menu</nav></div>')
+    expect(extractPage(document)).toMatchObject({ error: { kind: 'no-text' } })
+  })
+})
+
 describe('extractSelection', () => {
   beforeEach(loadFixture)
 
@@ -127,6 +186,18 @@ describe('Highlighter', () => {
     expect(() => h.show(range)).not.toThrow()
     expect(() => h.show(undefined)).not.toThrow()
     expect(() => h.clear()).not.toThrow()
+  })
+
+  it('with fake CSS highlights, survives removal of the shown paragraph', () => {
+    const { win, registry, range, p } = fakeWin({ top: 450, bottom: 470, height: 20, width: 5, right: 5 })
+    const h = new Highlighter(win, { followScroll: true })
+    h.show(range)
+    expect(registry.has('openspeech-reading')).toBe(true)
+    p.remove()
+    expect(() => h.show(range)).not.toThrow()
+    expect(() => h.clear()).not.toThrow()
+    const entry = registry.get('openspeech-reading') as { r: Range } | undefined
+    expect(entry === undefined || entry.r !== range).toBe(true)
   })
 
   function fakeWin(rect: Partial<DOMRect>, innerHeight = 1000) {

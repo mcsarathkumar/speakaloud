@@ -3,7 +3,7 @@ import { segmentText } from './segment'
 
 export interface ReaderDoc { title: string; items: SentenceItem[]; ranges: Range[] } // ranges[i] belongs to items[i]
 
-const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dd, td'
+const BLOCKS = 'div, p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dd, td'
 const SKIP = 'nav, aside, footer, form, script, style, noscript, pre, button, select, textarea, [aria-hidden="true"], ' +
   '[role="navigation"], [role="banner"], [role="complementary"], [role="contentinfo"], [role="search"]'
 
@@ -23,14 +23,18 @@ const noText = (message: string): { error: ErrorInfo } => ({ error: { kind: 'no-
 
 /**
  * Collect readable text pieces under `root`, grouped by their innermost block.
- * Nested blocks (<li><p>, <blockquote><p>) are never read twice: every text node
- * belongs only to its nearest block ancestor, so an outer block only keeps its
- * own direct text. Groups are in document order.
+ * Blocks are p, li, h1-h6, blockquote, figcaption, dd, td and also div (so div-only pages are not
+ * silently empty). Nested blocks (<li><p>, <blockquote><p>, <div><div>) are never read twice: every
+ * text node belongs only to its nearest block ancestor, so an outer block only keeps its own direct
+ * text. <br> is a run boundary (like a skipped element), so words are never joined across it and
+ * br-separated lines become separate sentences. Groups are in document order.
  */
 function collectBlocks(root: Node, doc: Document, within?: Range): Piece[][] {
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
-      if (n.nodeType !== 1 || !isSkipped(n as Element)) return NodeFilter.FILTER_ACCEPT
+      if (n.nodeType !== 1) return NodeFilter.FILTER_ACCEPT
+      if ((n as Element).localName === 'br') { gen++; return NodeFilter.FILTER_ACCEPT } // a line break ends the current run
+      if (!isSkipped(n as Element)) return NodeFilter.FILTER_ACCEPT
       gen++ // a skipped element interrupts the block's text: later text must not share a Range with earlier text
       return NodeFilter.FILTER_REJECT
     },
