@@ -9,6 +9,7 @@
     "build": "vite build",
     "test": "vitest run",
     "e2e": "vite build && playwright test",
+    "e2e:live": "vite build && OLLAMA_LIVE=1 playwright test tests/e2e/live-ollama.spec.ts",
     "package": "npm run build && node scripts/package.mjs",
     "typecheck": "tsc --noEmit",
     "proxy": "node proxy/server.mjs",

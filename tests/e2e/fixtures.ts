@@ -1,5 +1,5 @@
 // Playwright harness: launches Chrome with the built extension (dist/, run `npm run e2e` or
-// `npx vite build` first) against a mock Ollama. Set OPENSPEECH_CHROME to a Chrome/Chromium binary
+// `npx vite build` first) against a mock Ollama (launchWithExtension) or a real one (launchWithOllama). Set OPENSPEECH_CHROME to a Chrome/Chromium binary
 // when Playwright's own chromium is not installed (e.g. a cached Chrome for Testing).
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -54,19 +54,20 @@ function closeServer(server: Server): Promise<void> {
   })
 }
 
-export async function launchWithExtension(o?: Parameters<typeof startMockOllama>[0]): Promise<{
+type Launched = {
   context: BrowserContext
   extensionId: string
-  mock: Awaited<ReturnType<typeof startMockOllama>>
   pageUrl(name: string): string // serves tests/fixtures/* over http://localhost:<port>
   sw: Worker
   setSettings(p: Partial<Settings>): Promise<void>
   close(): Promise<void>
-}> {
+}
+
+/** Fixture server + Chrome with the extension, its Base URL set to `baseUrl`. */
+async function launchCore(baseUrl: string): Promise<Launched> {
   if (!existsSync(path.join(EXTENSION_PATH, 'manifest.json'))) {
     throw new Error(`No built extension in ${EXTENSION_PATH}: run \`npx vite build\` (or \`npm run e2e\`).`)
   }
-  const mock = await startMockOllama(o)
   let fixtures: { server: Server; port: number } | undefined
   let userDataDir: string | undefined
   let context: BrowserContext | undefined
@@ -85,11 +86,10 @@ export async function launchWithExtension(o?: Parameters<typeof startMockOllama>
         await chrome.storage.sync.set({ settings: { ...cur, ...patch } })
       }, p)
     }
-    await setSettings({ baseUrl: mock.url })
+    await setSettings({ baseUrl })
   } catch (err) {
     // Partial failure: release whatever was started, without masking the original error.
     try { await context?.close() } catch { /* ignore */ }
-    try { await mock.close() } catch { /* ignore */ }
     try { if (fixtures) await closeServer(fixtures.server) } catch { /* ignore */ }
     try { if (userDataDir) await rm(userDataDir, { recursive: true, force: true }) } catch { /* ignore */ }
     throw err
@@ -100,17 +100,41 @@ export async function launchWithExtension(o?: Parameters<typeof startMockOllama>
   return {
     context,
     extensionId,
-    mock,
     pageUrl: (name) => `http://localhost:${port}/${name}`,
     sw,
     setSettings,
     async close() {
       await context.close().catch(() => {})
-      await mock.close()
       await closeServer(server)
       await rm(userDataDir, { recursive: true, force: true })
     },
   }
+}
+
+export async function launchWithExtension(o?: Parameters<typeof startMockOllama>[0]): Promise<
+  Launched & { mock: Awaited<ReturnType<typeof startMockOllama>> }
+> {
+  const mock = await startMockOllama(o)
+  let core: Launched
+  try {
+    core = await launchCore(mock.url)
+  } catch (err) {
+    try { await mock.close() } catch { /* ignore */ }
+    throw err
+  }
+  return {
+    ...core,
+    mock,
+    async close() {
+      await core.close()
+      await mock.close()
+    },
+  }
+}
+
+/** Like launchWithExtension, but against a real Ollama (or proxy) at `baseUrl`: no mock is started. */
+export function launchWithOllama(baseUrl: string): Promise<Launched> {
+  return launchCore(baseUrl)
 }
 
 /**
