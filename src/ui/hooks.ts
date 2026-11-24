@@ -15,25 +15,35 @@ export function useSettings(): [Settings | null, (patch: Partial<Settings>) => v
   const pending = useRef<Partial<Settings>>({})
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
+  /** Saves whatever is pending now (also cancels a scheduled save, so nothing is saved twice). */
+  const flush = useCallback(() => {
+    if (timer.current) clearTimeout(timer.current)
+    timer.current = null
+    const patch = pending.current
+    pending.current = {}
+    if (Object.keys(patch).length > 0) saveSettings(patch).catch(() => {})
+  }, [])
+
   useEffect(() => {
     let live = true
     const off = onSettingsChanged((s) => setSettings({ ...s, ...pending.current }))
     loadSettings()
       .then((s) => live && setSettings((cur) => cur ?? s))
       .catch(() => {})
+    // A closing popup may never run effect cleanup: save a debounced value when the page goes away or hides.
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onHidden)
     return () => {
       live = false
       off()
-      if (timer.current) clearTimeout(timer.current)
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onHidden)
+      flush()
     }
-  }, [])
-
-  const flush = useCallback(() => {
-    timer.current = null
-    const patch = pending.current
-    pending.current = {}
-    if (Object.keys(patch).length > 0) saveSettings(patch).catch(() => {})
-  }, [])
+  }, [flush])
 
   const update = useCallback(
     (patch: Partial<Settings>) => {
