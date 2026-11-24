@@ -1,0 +1,181 @@
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { expect, test, type Page } from '@playwright/test'
+import { launchWithExtension } from './fixtures'
+
+type Harness = Awaited<ReturnType<typeof launchWithExtension>>
+
+// What the viewer reads from tests/fixtures/text.pdf (scripts/make-pdf-fixtures.mjs).
+const TEXT_PDF = [
+  'Reading a PDF aloud is an example of what this extension does.',
+  'The second paragraph has two sentences.',
+  'It ends on this line.',
+  'Page two has one paragraph only.',
+]
+const NO_TEXT = 'This PDF has no text layer. OCR is not supported yet.'
+
+let h: Harness
+test.afterEach(async () => {
+  await h?.close()
+})
+
+const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(src)}`
+
+async function tabIdOf(url: string): Promise<number> {
+  const id = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)
+  if (typeof id !== 'number') throw new Error(`no tab for ${url}`)
+  return id
+}
+
+/** Opens the viewer for `src`; records page errors and evt/sentence indexes addressed to it. */
+async function openViewer(src: string): Promise<{ page: Page; tabId: number; errors: Error[] }> {
+  const page = await h.context.newPage()
+  const errors: Error[] = []
+  page.on('pageerror', (e) => errors.push(e))
+  const url = viewerUrl(src)
+  await page.goto(url)
+  await page.locator('.transport').waitFor()
+  await page.evaluate(() => {
+    const w = window as unknown as { __sentences: number[] }
+    w.__sentences = []
+    chrome.runtime.onMessage.addListener((m: { type?: string; index?: number }) => {
+      if (m?.type === 'evt/sentence') w.__sentences.push(m.index!)
+      return undefined
+    })
+  })
+  return { page, tabId: await tabIdOf(url), errors }
+}
+
+const status = (p: Page) => p.locator('.transport').getAttribute('data-status')
+const mainButton = (p: Page) => p.locator('button[data-main]')
+const reading = (p: Page) => p.locator('.textLayer span.os-reading')
+const readingText = (p: Page) => reading(p).evaluateAll((els) => els.map((e) => e.textContent))
+const hasOffscreen = () =>
+  h.sw.evaluate(async () =>
+    (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0)
+
+test.describe('reading a PDF in the viewer', () => {
+  test('reads text.pdf, highlights the text-layer spans and follows the sentence', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page, tabId, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await expect(page.locator('.os-page')).toHaveCount(2)
+    await expect(mainButton(page)).toHaveText('Read PDF')
+    await expect(mainButton(page)).toBeEnabled()
+    await expect(page.locator('button[aria-label="Read selection"]')).toHaveCount(0)
+
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF[0])
+    // The first sentence covers both lines of the first paragraph: two text-layer spans.
+    await expect.poll(() => readingText(page), { timeout: 5000 }).toEqual([
+      'Reading a PDF aloud is an exam-',
+      'ple of what this extension does.',
+    ])
+    await expect.poll(() => status(page)).toBe('playing')
+    await expect(page.locator('[data-position]')).toHaveText(`1 / ${TEXT_PDF.length}`)
+    expect(
+      await h.sw.evaluate(async () => ((await chrome.storage.session.get('snapshot')).snapshot as { sourceTabId?: number }).sourceTabId),
+    ).toBe(tabId)
+
+    await page.getByRole('button', { name: 'Next sentence' }).click()
+    await expect.poll(() => readingText(page)).toEqual(['The second paragraph has two sentences. It'])
+    await page.getByRole('button', { name: 'Next paragraph' }).click()
+    // The next paragraph is on page 2: its page is rendered on demand and highlighted there.
+    await expect.poll(() => readingText(page)).toEqual(['Page two has one paragraph only.'])
+    await expect(page.locator('.os-page[data-page="2"] .os-reading')).toHaveCount(1)
+    await expect.poll(() => h.mock.calls.some((c) => c.input === TEXT_PDF[3])).toBe(true)
+    const seen = await page.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences)
+    expect(seen).toContain(1)
+    expect(seen.at(-1)).toBe(3)
+
+    await page.getByRole('button', { name: 'Stop' }).click()
+    await expect.poll(() => status(page)).toBe('idle')
+    await expect(reading(page)).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('the popup on the viewer tab hides "Read page" and its pause controls the viewer reading', async () => {
+    h = await launchWithExtension({ audioMs: 4000 })
+    const { page, tabId } = await openViewer(h.pageUrl('text.pdf'))
+    await expect(mainButton(page)).toBeEnabled()
+    await mainButton(page).click()
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
+
+    const popup = await h.context.newPage()
+    await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
+    await expect(popup.getByText('Use the controls in the PDF tab.')).toBeVisible()
+    await expect(popup.locator('button[aria-label="Read selection"]')).toHaveCount(0)
+    await expect(mainButton(popup)).toHaveText('Pause')
+    await mainButton(popup).click()
+    await expect.poll(() => status(page)).toBe('paused')
+    await expect(mainButton(page)).toHaveText('Resume')
+  })
+})
+
+test.describe('PDFs the viewer cannot read', () => {
+  test('a scanned PDF shows the no-text message and the no-text error, and reads nothing', async () => {
+    h = await launchWithExtension()
+    const { page, errors } = await openViewer(h.pageUrl('scanned.pdf'))
+    await expect(page.locator('.pdf-notice[data-notice-kind="no-text"]')).toContainText(NO_TEXT)
+    await expect.poll(() => status(page)).toBe('error')
+    await expect(page.locator('.transport')).toHaveAttribute('data-error-kind', 'no-text')
+    await expect(mainButton(page)).toBeDisabled()
+    await expect(page.locator('.os-page')).toHaveCount(1) // the page itself is still shown
+    await page.waitForTimeout(500)
+    expect(h.mock.calls).toEqual([])
+    expect(await hasOffscreen()).toBe(false)
+    expect(errors).toEqual([])
+  })
+
+  test('a file:// PDF without file access shows how to allow it', async () => {
+    h = await launchWithExtension()
+    const file = pathToFileURL(path.resolve(import.meta.dirname, '../fixtures/text.pdf')).href
+    const { page, errors } = await openViewer(file)
+    const notice = page.locator('.pdf-notice[data-notice-kind="file-access"]')
+    await expect(notice).toContainText('Allow access to file URLs')
+    await expect(notice).toContainText(`chrome://extensions/?id=${h.extensionId}`)
+    await expect(mainButton(page)).toBeDisabled()
+    expect(errors).toEqual([])
+  })
+
+  test('a file that is not a PDF and a password-protected PDF show clear errors', async () => {
+    h = await launchWithExtension()
+    const bad = await openViewer(h.pageUrl('not-a-pdf.pdf'))
+    await expect(bad.page.locator('.pdf-notice[data-notice-kind="invalid"]')).toContainText('not a valid PDF')
+    const locked = await openViewer(h.pageUrl('locked.pdf'))
+    await expect(locked.page.locator('.pdf-notice[data-notice-kind="password"]')).toContainText('password-protected')
+    expect([...bad.errors, ...locked.errors]).toEqual([])
+    expect(h.mock.calls).toEqual([])
+  })
+})
+
+test.describe('popup "Read this PDF"', () => {
+  test('opens a localhost .pdf tab in the viewer without asking for a permission it already has', async () => {
+    h = await launchWithExtension()
+    const pdfUrl = h.pageUrl('text.pdf')
+    // Opened by the worker: Chrome shows (or downloads) the PDF itself, which a Playwright goto would not wait on.
+    const tabId = await h.sw.evaluate(async (url) => (await chrome.tabs.create({ url, active: true })).id!, pdfUrl)
+    await expect
+      .poll(() => h.sw.evaluate(async (id) => (await chrome.tabs.get(id)).url, tabId), { timeout: 5000 })
+      .toBe(pdfUrl)
+
+    const popup = await h.context.newPage()
+    await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
+    const button = popup.getByRole('button', { name: 'Read this PDF' })
+    await expect(button).toBeVisible()
+    await popup.evaluate(() => {
+      const w = window as unknown as { __perm: { contains: unknown[]; request: unknown[] } }
+      w.__perm = { contains: [], request: [] }
+      const p = chrome.permissions
+      const contains = p.contains.bind(p)
+      const request = p.request.bind(p)
+      ;(p as { contains: unknown }).contains = (q: chrome.permissions.Permissions) => (w.__perm.contains.push(q), contains(q))
+      ;(p as { request: unknown }).request = (q: chrome.permissions.Permissions) => (w.__perm.request.push(q), request(q))
+    })
+    await button.click()
+    await expect
+      .poll(() => h.sw.evaluate(async (id) => (await chrome.tabs.get(id)).url, tabId), { timeout: 5000 })
+      .toBe(viewerUrl(pdfUrl))
+    const perm = await popup.evaluate(() => (window as unknown as { __perm: unknown }).__perm)
+    expect(perm).toEqual({ contains: [{ origins: [`${new URL(pdfUrl).origin}/*`] }], request: [] })
+  })
+})

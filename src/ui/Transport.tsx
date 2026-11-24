@@ -7,6 +7,12 @@ export interface TransportProps {
   /** Tab that "Read page" / "Read selection" target; null disables them. */
   tabId: number | null
   onCommand(c: PlaybackCommand | TabRequest): void
+  /** Label of the idle read button (default "Read page"). */
+  readLabel?: string
+  /** false hides the read button while nothing plays (pause/resume and the other controls stay). Default true. */
+  showRead?: boolean
+  /** false hides "Read selection". Default true. */
+  showSelection?: boolean
 }
 
 const STATUS_TEXT: Record<PlaybackStatus, string> = {
@@ -21,7 +27,7 @@ const STATUS_TEXT: Record<PlaybackStatus, string> = {
  * While idle (or after an error) only tab/read is ever sent: the worker creates the offscreen document for
  * any other playback command, and there is nothing to navigate. Stop stays usable after an error.
  */
-export function Transport({ state, tabId, onCommand }: TransportProps) {
+export function Transport({ state, tabId, onCommand, readLabel = 'Read page', showRead = true, showSelection = true }: TransportProps) {
   const { status } = state
   const active = status === 'loading' || status === 'playing' || status === 'paused'
   const canRead = tabId !== null
@@ -31,8 +37,8 @@ export function Transport({ state, tabId, onCommand }: TransportProps) {
       ? { label: 'Resume', cmd: { type: 'cmd/resume' } as const }
       : { label: 'Pause', cmd: { type: 'cmd/pause' } as const }
     : canRead
-      ? { label: 'Read page', cmd: { type: 'tab/read', tabId, mode: 'page' } as const }
-      : { label: 'Read page', cmd: null }
+      ? { label: readLabel, cmd: { type: 'tab/read', tabId, mode: 'page' } as const }
+      : { label: readLabel, cmd: null }
 
   const nav: [string, string, PlaybackCommand][] = [
     ['Previous paragraph', '⏮', { type: 'cmd/prev-paragraph' }],
@@ -56,14 +62,16 @@ export function Transport({ state, tabId, onCommand }: TransportProps) {
         </div>
       )}
       <div class="transport-controls">
-        <button
-          type="button"
-          data-main
-          disabled={main.cmd === null}
-          onClick={() => main.cmd && onCommand(main.cmd)}
-        >
-          {main.label}
-        </button>
+        {(active || showRead) && (
+          <button
+            type="button"
+            data-main
+            disabled={main.cmd === null}
+            onClick={() => main.cmd && onCommand(main.cmd)}
+          >
+            {main.label}
+          </button>
+        )}
         {nav.map(([label, glyph, cmd]) => (
           <button type="button" key={label} aria-label={label} title={label} disabled={!active} onClick={() => onCommand(cmd)}>
             {glyph}
@@ -73,14 +81,16 @@ export function Transport({ state, tabId, onCommand }: TransportProps) {
           ■
         </button>
       </div>
-      <button
-        type="button"
-        aria-label="Read selection"
-        disabled={!canRead}
-        onClick={() => tabId !== null && onCommand({ type: 'tab/read', tabId, mode: 'selection' })}
-      >
-        Read selection
-      </button>
+      {showSelection && (
+        <button
+          type="button"
+          aria-label="Read selection"
+          disabled={!canRead}
+          onClick={() => tabId !== null && onCommand({ type: 'tab/read', tabId, mode: 'selection' })}
+        >
+          Read selection
+        </button>
+      )}
     </div>
   )
 }

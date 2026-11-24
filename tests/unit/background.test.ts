@@ -427,3 +427,70 @@ describe('event relay to the source tab', () => {
     expect(tabSent).toEqual([])
   })
 })
+
+describe('tab/open-pdf', () => {
+  let update: ReturnType<typeof vi.fn>
+  const VIEWER = 'chrome-extension://ext/src/pdf/viewer.html'
+  beforeEach(() => {
+    update = vi.fn(async () => ({}))
+    const tabs = chrome.tabs as unknown as Record<string, unknown>
+    tabs.update = update
+    ;(chrome.runtime as unknown as Record<string, unknown>).getURL = (p: string) => `chrome-extension://ext/${p}`
+  })
+  const withUrl = (url: string | undefined) => {
+    ;(chrome.tabs as unknown as Record<string, unknown>).get = vi.fn(async (id: number) => ({ id, url }))
+  }
+
+  it('navigates that tab to the viewer with the encoded source URL (no response channel kept open)', async () => {
+    withUrl('http://localhost:3000/docs/a b.pdf?x=1')
+    expect(dispatch({ type: 'tab/open-pdf', tabId: 3 }).returned).toBeUndefined()
+    await flush()
+    expect(update).toHaveBeenCalledWith(3, {
+      url: `${VIEWER}?src=${encodeURIComponent('http://localhost:3000/docs/a b.pdf?x=1')}`,
+    })
+  })
+
+  it('accepts file URLs', async () => {
+    withUrl('file:///Users/me/a.pdf')
+    dispatch({ type: 'tab/open-pdf', tabId: 3 })
+    await flush()
+    expect(update).toHaveBeenCalledWith(3, { url: `${VIEWER}?src=${encodeURIComponent('file:///Users/me/a.pdf')}` })
+  })
+
+  it('ignores tabs whose URL is unknown, not a web or file URL, or already the viewer', async () => {
+    for (const url of [undefined, 'chrome://settings/', `${VIEWER}?src=x`, 'javascript:alert(1)']) {
+      withUrl(url)
+      dispatch({ type: 'tab/open-pdf', tabId: 3 })
+      await flush()
+    }
+    dispatch({ type: 'tab/open-pdf', tabId: 'x' })
+    await flush()
+    expect(update).not.toHaveBeenCalled()
+  })
+})
+
+describe('a new reading source clears the previous one', () => {
+  it('sends the previous source tab an idle state when evt/doc names another tab', async () => {
+    const tabSent: { tabId: number; msg: { type: string; state?: { status: string }; sourceTabId?: unknown } }[] = []
+    ;(chrome.tabs as unknown as Record<string, unknown>).sendMessage = vi.fn(async (tabId: number, msg: never) => {
+      tabSent.push({ tabId, msg })
+    })
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 4 } })
+    dispatch({ type: 'evt/doc', items, sourceTabId: 9 }) // e.g. the PDF viewer tab sent cmd/read itself
+    await flush()
+    const toOld = tabSent.filter((t) => t.tabId === 4)
+    expect(toOld).toEqual([
+      { tabId: 4, msg: { type: 'evt/state', state: expect.objectContaining({ status: 'idle' }), sourceTabId: 4 } },
+    ])
+    expect(((await snapshot()) as { sourceTabId?: number } | undefined)?.sourceTabId).toBe(9)
+  })
+
+  it('does not clear when the same tab reads again', async () => {
+    const sendMessage = vi.fn(async () => undefined)
+    ;(chrome.tabs as unknown as Record<string, unknown>).sendMessage = sendMessage
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 9 } })
+    dispatch({ type: 'evt/doc', items, sourceTabId: 9 })
+    await flush()
+    expect(sendMessage.mock.calls.filter((c) => (c as unknown[])[0] === 9 && ((c as unknown[])[1] as { type: string }).type === 'evt/state')).toEqual([])
+  })
+})

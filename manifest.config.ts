@@ -33,8 +33,6 @@ export default defineManifest({
       description: 'Play / pause reading',
     },
   },
-  // The PDF viewer is opened by the extension itself; only extension pages may load it.
-  web_accessible_resources: [
-    { resources: ['src/pdf/viewer.html'], matches: [], extension_ids: ['*'] },
-  ],
+  // No web_accessible_resources: the PDF viewer (built from vite.config.ts) is only opened by the extension itself
+  // (chrome.tabs.update to its own chrome-extension:// URL), which needs no entry, so nothing is exposed to any site.
 })

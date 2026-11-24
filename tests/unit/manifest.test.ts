@@ -13,6 +13,9 @@ describe('manifest', () => {
   test('has no remote code, telemetry hosts or externally_connectable', () => {
     expect(JSON.stringify(m)).not.toMatch(/speechify|analytics|externally_connectable/)
   })
+  test('exposes no web_accessible_resources (the PDF viewer is opened by the extension itself)', () => {
+    expect(m.web_accessible_resources ?? []).toEqual([])
+  })
   test('Alt+A toggles play/pause and there are at most 4 commands', () => {
     expect(m.commands['toggle-play'].suggested_key.default).toBe('Alt+A')
     expect(Object.keys(m.commands).length).toBeLessThanOrEqual(4)

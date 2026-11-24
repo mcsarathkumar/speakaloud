@@ -3,6 +3,7 @@
 import type { PlaybackCommand, PlaybackEvent, Snapshot, TabRequest } from '../shared/messages'
 import { loadSettings, onSettingsChanged } from '../shared/settings'
 import type { SentenceItem } from '../shared/types'
+import { viewerUrl } from '../popup/pdf-action'
 import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
 
 export const OFFSCREEN_PATH = 'src/offscreen/offscreen.html'
@@ -75,7 +76,13 @@ function onEvent(evt: PlaybackEvent): void {
   relayToTab(evt)
   if (evt.type === 'evt/doc') {
     const snap: StoredSnapshot = { items: evt.items, index: 0, sourceTabId: evt.sourceTabId }
-    persist(() => chrome.storage.session.set({ [SNAPSHOT_KEY]: snap }))
+    persist(async () => {
+      // A read started by another source (e.g. the PDF viewer sends cmd/read itself) replaces the previous one:
+      // the tab that was being read drops its highlight.
+      const prev = (await readSnapshot())?.sourceTabId
+      await chrome.storage.session.set({ [SNAPSHOT_KEY]: snap })
+      if (prev != null && prev !== evt.sourceTabId) await clearTab(prev, await loadSettings())
+    })
   } else if (evt.type === 'evt/state') {
     const { status, index } = evt.state
     persist(async () => {
@@ -174,9 +181,20 @@ async function readTab(tabId: number, mode: 'page' | 'selection'): Promise<void>
   await deliver({ type: 'cmd/read', items: result.items, sourceTabId: tabId })
 }
 
+/**
+ * Opens the tab's PDF in the extension's viewer, in the same tab. The popup has already obtained the host permission
+ * for the PDF's origin (permissions.request needs the user's click, which the worker does not have).
+ */
+async function openPdf(tabId: number): Promise<void> {
+  const url = await tabUrl(tabId)
+  if (!url || !/^(https?|file):/i.test(url)) return
+  await chrome.tabs.update(tabId, { url: viewerUrl(chrome.runtime.getURL(''), url) })
+}
+
 function onTabRequest(req: TabRequest): void {
-  if (req.type === 'tab/read' && Number.isInteger(req.tabId)) void readTab(req.tabId, req.mode).catch(() => {})
-  // 'tab/open-pdf' arrives with the PDF viewer (Task 11).
+  if (!Number.isInteger(req.tabId)) return
+  if (req.type === 'tab/read') void readTab(req.tabId, req.mode).catch(() => {})
+  else if (req.type === 'tab/open-pdf') void openPdf(req.tabId).catch(() => {})
 }
 
 /** The worker may have been suspended since the read started, so the source tab comes from storage. */

@@ -9,20 +9,29 @@ import { currentPlatform } from '../ui/platform'
 import { SpeedSlider } from '../ui/SpeedSlider'
 import { Transport } from '../ui/Transport'
 import { VoiceSelect } from '../ui/VoiceSelect'
+import { openInPdfReader, pdfActionFor, type PdfAction } from './pdf-action'
 
 const PLATFORM = currentPlatform()
 
 const INITIAL: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
 
-/** `?tabId=` (used when the popup is opened as a tab, e.g. by the e2e tests), else the active tab. */
-async function targetTab(): Promise<number | null> {
+interface Target { id: number | null; url?: string }
+
+/**
+ * `?tabId=` (used when the popup is opened as a tab, e.g. by the e2e tests), else the active tab. Its URL is visible
+ * through activeTab (granted by opening the popup) or a host permission.
+ */
+async function targetTab(): Promise<Target> {
   const param = new URLSearchParams(location.search).get('tabId')
-  if (param !== null && /^\d+$/.test(param)) return Number(param)
   try {
+    if (param !== null && /^\d+$/.test(param)) {
+      const id = Number(param)
+      return { id, url: (await chrome.tabs.get(id).catch(() => undefined))?.url }
+    }
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true })
-    return tab?.id ?? null
+    return { id: tab?.id ?? null, url: tab?.url }
   } catch {
-    return null
+    return { id: null }
   }
 }
 
@@ -32,7 +41,8 @@ function send(msg: PlaybackCommand | TabRequest): void {
 
 function Popup() {
   const [state, setState] = useState<PlaybackState>(INITIAL)
-  const [tabId, setTabId] = useState<number | null>(null)
+  const [target, setTarget] = useState<Target>({ id: null })
+  const [pdfNote, setPdfNote] = useState<string | null>(null)
   const [settings, update] = useSettings()
   // Checked on open; "Read page" stays enabled when it fails (the reading itself reports the error too).
   const [health, retry] = useHealth(settings?.baseUrl)
@@ -54,15 +64,38 @@ function Popup() {
         if (!live && snap?.state) setState(snap.state)
       })
       .catch(() => {})
-    void targetTab().then(setTabId)
+    void targetTab().then(setTarget)
     return () => chrome.runtime.onMessage.removeListener(listener)
   }, [])
+
+  const tabId = target.id
+  const pdf: PdfAction = pdfActionFor(target.url, location.origin)
+  // Runs in the click handler: a permission request needs the user's gesture.
+  const openPdf = () => {
+    if (tabId === null || !target.url) return
+    setPdfNote(null)
+    void openInPdfReader(tabId, target.url, chrome.permissions, send).then((r) => {
+      if (r === 'denied') setPdfNote('Without access to this site the PDF cannot be read.')
+    })
+  }
 
   return (
     <main class="popup">
       <h1>openspeech_phonon</h1>
       {health && <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />}
-      <Transport state={state} tabId={tabId} onCommand={send} />
+      {pdf === 'viewer' && <p class="popup-hint">Use the controls in the PDF tab.</p>}
+      {pdf === 'read-pdf' && (
+        <button type="button" class="popup-pdf" data-pdf-action="read-pdf" onClick={openPdf}>
+          Read this PDF
+        </button>
+      )}
+      <Transport state={state} tabId={tabId} onCommand={send} showRead={pdf !== 'viewer'} showSelection={pdf !== 'viewer'} />
+      {pdf === 'offer-open' && (
+        <button type="button" class="popup-link" data-pdf-action="offer-open" onClick={openPdf}>
+          Open current tab in PDF reader
+        </button>
+      )}
+      {pdfNote && <p class="popup-note" role="status">{pdfNote}</p>}
       {settings && (
         <div class="popup-settings">
           <VoiceSelect

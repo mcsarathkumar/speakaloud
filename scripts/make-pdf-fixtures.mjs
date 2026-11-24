@@ -1,0 +1,123 @@
+#!/usr/bin/env node
+// Writes the PDF test fixtures in tests/fixtures (hand-written minimal PDF syntax, standard Helvetica, no
+// dependencies): `node scripts/make-pdf-fixtures.mjs`.
+//   text.pdf       2 pages: page 1 has a paragraph with a hyphenated line break and a two-sentence paragraph;
+//                  page 2 has one paragraph.
+//   scanned.pdf    1 page of graphics and an image only: no text layer.
+//   locked.pdf     encrypted with a user password (standard security handler, revision 2): PDF.js asks for it.
+//   not-a-pdf.pdf  a plain text file with a .pdf name.
+import { createHash } from 'node:crypto'
+import { writeFileSync } from 'node:fs'
+import path from 'node:path'
+
+const OUT = path.resolve(import.meta.dirname, '../tests/fixtures')
+
+const esc = (s) => s.replace(/[\\()]/g, (c) => `\\${c}`)
+
+/** Text lines at baselines `y` (points from the bottom of a US Letter page), Helvetica 12. */
+const textStream = (lines) =>
+  lines.map(([y, s]) => `BT /F1 12 Tf 72 ${y} Td (${esc(s)}) Tj ET`).join('\n')
+
+/** Serialises objects (strings, 1-based) into a PDF with a correct cross-reference table. */
+function pdf(objects, trailerExtra = '') {
+  let out = '%PDF-1.4\n%\xE2\xE3\xCF\xD3\n'
+  const offsets = []
+  objects.forEach((body, i) => {
+    offsets.push(Buffer.byteLength(out, 'latin1'))
+    out += `${i + 1} 0 obj\n${body}\nendobj\n`
+  })
+  const xref = Buffer.byteLength(out, 'latin1')
+  out += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  for (const o of offsets) out += `${String(o).padStart(10, '0')} 00000 n \n`
+  out += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R ${trailerExtra}>>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(out, 'latin1')
+}
+
+const stream = (content) => `<< /Length ${Buffer.byteLength(content, 'latin1')} >>\nstream\n${content}\nendstream`
+const FONT = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'
+const page = (contents) =>
+  `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${contents} 0 R >>`
+
+function textPdf() {
+  const page1 = textStream([
+    [720, 'Reading a PDF aloud is an exam-'],
+    [706, 'ple of what this extension does.'],
+    [678, 'The second paragraph has two sentences. It'],
+    [664, 'ends on this line.'],
+  ])
+  const page2 = textStream([[720, 'Page two has one paragraph only.']])
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 >>',
+    FONT,
+    page(6),
+    page(7),
+    stream(page1),
+    stream(page2),
+  ])
+}
+
+function scannedPdf() {
+  // A grey "scan" rectangle, a frame, and a 2x2 grey-scale inline image (ASCII hex): graphics only, no text.
+  const content = [
+    '0.85 g 72 200 468 500 re f',
+    '0 G 2 w 72 200 468 500 re S',
+    'q 200 0 0 200 206 350 cm BI /W 2 /H 2 /CS /G /BPC 8 /F /AHx ID 00FF8040> EI Q',
+  ].join('\n')
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    FONT,
+    page(5),
+    stream(content),
+  ])
+}
+
+// Standard security handler, revision 2 (40-bit RC4), PDF 1.7 section 7.6.3.
+const PAD = Buffer.from('28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A', 'hex')
+const padded = (pw) => Buffer.concat([Buffer.from(pw, 'latin1'), PAD]).subarray(0, 32)
+const md5 = (...parts) => createHash('md5').update(Buffer.concat(parts)).digest()
+
+function rc4(key, data) {
+  const s = Array.from({ length: 256 }, (_, i) => i)
+  for (let i = 0, j = 0; i < 256; i++) {
+    j = (j + s[i] + key[i % key.length]) & 255
+    ;[s[i], s[j]] = [s[j], s[i]]
+  }
+  const out = Buffer.alloc(data.length)
+  for (let n = 0, i = 0, j = 0; n < data.length; n++) {
+    i = (i + 1) & 255
+    j = (j + s[i]) & 255
+    ;[s[i], s[j]] = [s[j], s[i]]
+    out[n] = data[n] ^ s[(s[i] + s[j]) & 255]
+  }
+  return out
+}
+
+function lockedPdf() {
+  const id = md5(Buffer.from('openspeech_phonon locked fixture'))
+  const P = -44 // print, copy etc. off; any value works for the fixture
+  const O = rc4(md5(padded('owner')).subarray(0, 5), padded('secret'))
+  const p = Buffer.alloc(4)
+  p.writeInt32LE(P)
+  const key = md5(padded('secret'), O, p, id).subarray(0, 5)
+  const U = rc4(key, PAD)
+  const hex = (b) => `<${b.toString('hex')}>`
+  return pdf(
+    [
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+      FONT,
+      page(5),
+      stream(textStream([[720, 'Secret text.']])), // not encrypted: the document never opens without the password
+      `<< /Filter /Standard /V 1 /R 2 /O ${hex(O)} /U ${hex(U)} /P ${P} >>`,
+    ],
+    `/Encrypt 6 0 R /ID [${hex(id)} ${hex(id)}] `,
+  )
+}
+
+writeFileSync(path.join(OUT, 'text.pdf'), textPdf())
+writeFileSync(path.join(OUT, 'scanned.pdf'), scannedPdf())
+writeFileSync(path.join(OUT, 'locked.pdf'), lockedPdf())
+writeFileSync(path.join(OUT, 'not-a-pdf.pdf'), 'This is a plain text file with a .pdf name, not a PDF.\n')
+console.log('Wrote text.pdf, scanned.pdf, locked.pdf and not-a-pdf.pdf to', OUT)

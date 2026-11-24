@@ -101,4 +101,20 @@ describe('Transport', () => {
     expect(main().disabled).toBe(true)
     expect(button('Read selection').disabled).toBe(true)
   })
+  it('readLabel renames the read button; the read action is still tab/read for the tab', () => {
+    mount({ state: state('idle', { index: 0, total: 0 }), readLabel: 'Read PDF' })
+    expect(main().textContent).toBe('Read PDF')
+    act(() => main().click())
+    expect(onCommand).toHaveBeenCalledWith({ type: 'tab/read', tabId: 3, mode: 'page' })
+  })
+
+  it('showRead=false hides the read button while idle but keeps pause/resume and stop', () => {
+    mount({ state: state('idle', { index: 0, total: 0 }), showRead: false, showSelection: false })
+    expect(root.querySelector('button[data-main]')).toBeNull()
+    expect(root.querySelector('button[aria-label="Read selection"]')).toBeNull()
+    mount({ state: state('playing'), showRead: false, showSelection: false })
+    expect(main().textContent).toBe('Pause')
+    act(() => button('Stop').click())
+    expect(onCommand).toHaveBeenCalledWith({ type: 'cmd/stop' })
+  })
 })
