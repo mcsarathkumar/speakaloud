@@ -283,3 +283,108 @@ describe('tab/read with mode auto', () => {
     expect(commands()).toEqual([{ type: 'cmd/read', items, sourceTabId: 5 }])
   })
 })
+
+describe('the extension\'s own PDF viewer tab', () => {
+  const VIEWER = 'chrome-extension://ext/src/pdf/viewer.html?src=http%3A%2F%2Flocalhost%2Fa.pdf#p2'
+  let executeScript: ReturnType<typeof vi.fn>
+  /** What the viewer answers viewer/read with; a function may throw (viewer closed or not listening). */
+  let viewerReply: () => unknown
+
+  beforeEach(() => {
+    executeScript = vi.fn(async () => [])
+    ;(chrome.scripting as unknown as Record<string, unknown>).executeScript = executeScript
+    viewerReply = () => ({ started: true })
+    const tabs = chrome.tabs as unknown as Record<string, unknown>
+    tabs.get = async (id: number) => ({ id, url: id === 7 || id === 9 ? VIEWER : `http://localhost/${id}` })
+    tabs.sendMessage = vi.fn(async (tabId: number, msg: Msg) => {
+      tabSent.push({ tabId, msg })
+      if (msg.type === 'viewer/read') return viewerReply()
+      return msg.type === 'content/extract' ? replies[msg.mode as 'page' | 'selection'] : undefined
+    })
+  })
+
+  const toViewer = () => tabSent.filter((t) => t.msg.type === 'viewer/read')
+
+  it('toggle-play while idle asks the viewer to read (no selection attempt), without injecting or an error', async () => {
+    await hook().onCommand('toggle-play')
+    await flush()
+    expect(tabSent).toEqual([{ tabId: 7, msg: { type: 'viewer/read', mode: 'auto' } }])
+    expect(executeScript).not.toHaveBeenCalled()
+    expect(sent).toEqual([]) // the viewer sends cmd/read itself; no evt/state error from the worker
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it('toggle-play while playing or paused is unchanged (pause / resume)', async () => {
+    offscreenOpen = true
+    docStatus = 'playing'
+    await hook().onCommand('toggle-play')
+    docStatus = 'paused'
+    await hook().onCommand('toggle-play')
+    await flush()
+    expect(commands()).toEqual([{ type: 'cmd/pause' }, { type: 'cmd/resume' }])
+    expect(toViewer()).toEqual([])
+  })
+
+  it.each([
+    ['read-page', 'page'],
+    ['read-selection', 'selection'],
+  ])('menu %s on the viewer tab sends viewer/read with mode %s', async (menuItemId, mode) => {
+    await hook().onContextMenuClicked({ menuItemId }, { id: 9 })
+    await flush()
+    expect(tabSent).toEqual([{ tabId: 9, msg: { type: 'viewer/read', mode } }])
+    expect(executeScript).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
+  })
+
+  it('tab/read for the viewer tab takes the same route', async () => {
+    const listeners: Listener[] = []
+    ;(chrome.runtime as unknown as { onMessage: unknown }).onMessage = { addListener: (l: Listener) => listeners.push(l) }
+    vi.resetModules()
+    await import('../../src/background/index')
+    listeners[0]!({ type: 'tab/read', tabId: 7, mode: 'page' }, {}, () => {})
+    await flush()
+    expect(toViewer()).toEqual([{ tabId: 7, msg: { type: 'viewer/read', mode: 'page' } }])
+    expect(executeScript).not.toHaveBeenCalled()
+  })
+
+  it('a viewer that does not answer (closed or still starting) gets one clear error state', async () => {
+    viewerReply = () => { throw new Error('Could not establish connection. Receiving end does not exist.') }
+    await hook().onCommand('toggle-play')
+    await flush()
+    expect(sent).toEqual([
+      {
+        type: 'evt/state',
+        state: expect.objectContaining({
+          status: 'error',
+          error: { kind: 'no-text', message: 'The PDF viewer is not ready yet. Try again in a moment.' },
+        }),
+        sourceTabId: 7,
+      },
+    ])
+    expect(executeScript).not.toHaveBeenCalled()
+  })
+
+  it('a viewer that has nothing to read yet answers itself: the worker adds no error', async () => {
+    viewerReply = () => ({ started: false })
+    await hook().onCommand('toggle-play')
+    await flush()
+    expect(sent).toEqual([])
+  })
+
+  it('a normal tab is unchanged: injection and extraction', async () => {
+    await hook().onContextMenuClicked({ menuItemId: 'read-page' }, { id: 4 })
+    await flush()
+    expect(executeScript).toHaveBeenCalledTimes(1)
+    expect(extracts()).toEqual([[4, 'page']])
+    expect(toViewer()).toEqual([])
+  })
+
+  it('a look-alike URL from another extension or a web page is not the viewer', async () => {
+    const tabs = chrome.tabs as unknown as Record<string, unknown>
+    tabs.get = async (id: number) => ({ id, url: 'chrome-extension://other/src/pdf/viewer.html' })
+    await hook().onContextMenuClicked({ menuItemId: 'read-page' }, { id: 4 })
+    await flush()
+    expect(toViewer()).toEqual([])
+    expect(executeScript).toHaveBeenCalledTimes(1)
+  })
+})

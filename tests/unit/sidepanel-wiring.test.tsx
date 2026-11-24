@@ -165,10 +165,52 @@ describe('SidePanel', () => {
     expect(sent.some((m) => m.type.startsWith('evt/'))).toBe(false)
   })
 
-  it('"Read page" targets the active tab', async () => {
+  // A click inside a side panel grants no activeTab: reading a tab from here would fail on ordinary sites.
+  const readButtons = () =>
+    [...root.querySelectorAll('button')].filter((b) => /^Read (page|selection)$/.test(b.textContent ?? '') ||
+      b.getAttribute('aria-label') === 'Read selection')
+  const startHint = () => root.querySelector('[role="status"].reader-start')
+  const button = (label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
+
+  it.each([
+    ['idle', st('idle', 0, 0)],
+    ['error', { ...st('error', 0, 0), error: { kind: 'unreachable' as const, message: 'Ollama is not running.' } }],
+  ])('%s: no read buttons; a status hint names the three ways to start', async (_name, state) => {
+    snapshot = { state, items, sourceTabId: 9 }
     await mount()
-    act(() => (root.querySelector('button[data-main]') as HTMLButtonElement).click())
-    expect(commands()).toEqual([{ type: 'tab/read', tabId: 5, mode: 'page' }])
+    expect(readButtons()).toEqual([])
+    expect(root.querySelector('button[data-main]')).toBeNull()
+    const hint = startHint()?.textContent ?? ''
+    expect(hint).toMatch(/Alt\+A/)
+    expect(hint).toMatch(/right-click menu/)
+    expect(hint).toMatch(/toolbar button/)
+    expect(commands()).toEqual([])
+  })
+
+  it('error: Stop stays usable', async () => {
+    snapshot = { state: { ...st('error', 0, 0), error: { kind: 'unreachable', message: 'x' } }, items, sourceTabId: 9 }
+    await mount()
+    expect(button('Stop').disabled).toBe(false)
+    act(() => button('Stop').click())
+    expect(commands()).toEqual([{ type: 'cmd/stop' }])
+  })
+
+  it.each([
+    ['loading', 'Pause'],
+    ['playing', 'Pause'],
+    ['paused', 'Resume'],
+  ] as const)('%s: the main %s button and navigation are there, no read buttons, no start hint', async (status, label) => {
+    snapshot = { state: st(status, 1), items, sourceTabId: 9 }
+    await mount()
+    const main = root.querySelector<HTMLButtonElement>('button[data-main]')!
+    expect(main.textContent).toBe(label)
+    for (const l of ['Previous paragraph', 'Previous sentence', 'Next sentence', 'Next paragraph', 'Stop']) {
+      expect(button(l).disabled).toBe(false)
+    }
+    expect(readButtons()).toEqual([])
+    expect(startHint()).toBeNull()
+    act(() => main.click())
+    expect(commands()).toEqual([{ type: label === 'Pause' ? 'cmd/pause' : 'cmd/resume' }])
   })
 
   it('removes its listener on unmount', async () => {

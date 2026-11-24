@@ -14,6 +14,13 @@ export type ReadMode = 'page' | 'selection' | 'auto'
 export type TabRequest =
   | { type: 'tab/read'; tabId: number; mode: ReadMode }
   | { type: 'tab/open-pdf'; tabId: number }
+/**
+ * worker → the extension's PDF viewer tab (Alt+A, the context menu, tab/read on that tab): read the PDF as its own
+ * "Read PDF" button does. A PDF has no DOM selection the worker could extract, so every mode reads the whole document
+ * (v1 ignores a text-layer selection). The viewer answers synchronously with ViewerReadReply.
+ */
+export type ViewerRequest = { type: 'viewer/read'; mode: ReadMode }
+export type ViewerReadReply = { started: boolean }
 export type PlaybackEvent =
   | { type: 'evt/state'; state: PlaybackState; sourceTabId: number | null }
   | { type: 'evt/sentence'; index: number; sourceTabId: number | null }

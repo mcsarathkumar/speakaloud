@@ -23,7 +23,7 @@
       .voice-select, .speed-slider { display: flex; gap: 6px; align-items: center; }
       .voice-select select, .speed-slider input { flex: 1; }
       .speed-slider output { min-width: 3em; text-align: right; }
-      .reader-hint { margin: 8px 0 0; color: #5f6368; }
+      .reader-hint, .reader-start { margin: 8px 0 0; color: #5f6368; }
       .reader-empty { padding: 12px; color: #5f6368; }
       /* The reading itself: scrolls on its own so the controls stay in view. */
       .reader { flex: 1; overflow-y: auto; margin: 0; padding: 12px; list-style: none; font-size: 15px; line-height: 1.6; }
@@ -43,7 +43,7 @@
         .panel-controls { border-color: #3c4043; }
         .sentence:hover { background: #3c4043; }
         .sentence.current { background: #5f4b00; box-shadow: inset 0 -2px 0 #fdd663; }
-        .reader-hint, .reader-empty { color: #9aa0a6; }
+        .reader-hint, .reader-start, .reader-empty { color: #9aa0a6; }
       }
     </style>
   </head>

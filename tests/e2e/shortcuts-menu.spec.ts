@@ -185,6 +185,9 @@ test.describe('side panel', () => {
     await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html`)
     await panel.locator('.transport').waitFor()
     await expect(panel.locator('.reader-empty')).toBeVisible()
+    // A side panel click grants no activeTab, so the panel offers no read buttons, only how to start.
+    await expect(panel.getByRole('button', { name: /^Read (page|selection)$/ })).toHaveCount(0)
+    await expect(panel.locator('.reader-start')).toContainText('Alt+A')
 
     await page.bringToFront()
     await command('toggle-play')
@@ -221,5 +224,43 @@ test.describe('side panel', () => {
     await panel.waitForTimeout(800)
     expect(h.mock.calls.length).toBe(calls)
     expect(await panel.locator('[aria-current="true"]').count()).toBe(0)
+  })
+})
+
+test.describe('the PDF viewer tab', () => {
+  const TEXT_PDF_FIRST = 'Reading a PDF aloud is an example of what this extension does.'
+
+  async function openViewer(): Promise<{ page: Page; tabId: number }> {
+    const page = await h.context.newPage()
+    const url = `chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`
+    await page.goto(url)
+    await page.bringToFront()
+    await expect(page.locator('button[data-main]')).toBeEnabled({ timeout: 10_000 }) // the PDF's sentences are in
+    // The worker sees its own extension pages' URLs without activeTab or host access.
+    const tabId = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)
+    if (typeof tabId !== 'number') throw new Error('no viewer tab')
+    return { page, tabId }
+  }
+  const viewerStatus = (p: Page) => p.locator('.transport').getAttribute('data-status')
+
+  test('toggle-play on the viewer reads the PDF, then pauses', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page } = await openViewer()
+    await command('toggle-play')
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF_FIRST)
+    await expect(page.locator('.textLayer span.os-reading').first()).toBeVisible()
+    await expect.poll(() => viewerStatus(page)).toBe('playing')
+    await expect(page.locator('.transport-error')).toHaveCount(0)
+
+    await command('toggle-play')
+    await expect.poll(() => viewerStatus(page)).toBe('paused')
+  })
+
+  test('the context-menu click on the viewer tab reads the PDF', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page, tabId } = await openViewer()
+    await menuClick('read-page', tabId)
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF_FIRST)
+    await expect.poll(() => viewerStatus(page)).toBe('playing')
   })
 })

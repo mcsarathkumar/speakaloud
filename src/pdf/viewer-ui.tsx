@@ -1,10 +1,11 @@
 // PDF viewer toolbar: the shared Transport, voice/speed and setup check, wired to this tab. The popup's "Read page"
 // injects a content script, which extension pages do not allow, so the viewer sends cmd/read itself with its own tab
 // as the source. Like the popup it listens to evt/* only (never cmd/* or tab/*, never returning true), and only to
-// events for its own tab (or state replies without a source).
+// events for its own tab (or state replies without a source). It also answers the worker's viewer/read (Alt+A, the
+// context menu) by doing what its "Read PDF" button does.
 import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import type { PlaybackCommand, PlaybackEvent, Snapshot, TabRequest } from '../shared/messages'
+import type { PlaybackCommand, PlaybackEvent, Snapshot, TabRequest, ViewerReadReply } from '../shared/messages'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import type { PlaybackState, SentenceItem } from '../shared/types'
 import { HealthBanner } from '../ui/HealthBanner'
@@ -53,6 +54,15 @@ export function ViewerToolbar({ tabId, items, notice, localState, onSentence, on
   const cb = useRef({ onSentence, onIdle })
   cb.current = { onSentence, onIdle }
 
+  /** The "Read PDF" action, shared by the toolbar button and the worker's viewer/read; false when nothing to read. */
+  const readPdf = (): boolean => {
+    if (!items || items.length === 0 || tabId === null) return false
+    send({ type: 'cmd/read', items, sourceTabId: tabId })
+    return true
+  }
+  const readRef = useRef(readPdf)
+  readRef.current = readPdf
+
   const localRef = useRef(localState)
   localRef.current = localState
   useEffect(() => {
@@ -66,9 +76,14 @@ export function ViewerToolbar({ tabId, items, notice, localState, onSentence, on
       setState(s)
       if (s.status === 'idle' || s.status === 'error') cb.current.onIdle()
     }
-    const listener = (msg: unknown) => {
+    const listener = (msg: unknown, sender: chrome.runtime.MessageSender, sendResponse: (r: ViewerReadReply) => void) => {
       const evt = msg as PlaybackEvent | null
-      const type = typeof evt?.type === 'string' ? evt.type : ''
+      const type: string = typeof evt?.type === 'string' ? evt.type : ''
+      // Alt+A or the context menu on this tab, relayed by the worker (not a content script: those have a tab).
+      if (type === 'viewer/read') {
+        if (sender?.id === chrome.runtime.id && !sender.tab) sendResponse({ started: readRef.current() })
+        return undefined // answered synchronously: never keep the channel open
+      }
       if (!type.startsWith('evt/') || !evt) return undefined
       if (evt.type === 'evt/state' && evt.state && evt.sourceTabId === tabId) {
         live = true
@@ -95,7 +110,7 @@ export function ViewerToolbar({ tabId, items, notice, localState, onSentence, on
 
   const onCommand = (c: PlaybackCommand | TabRequest) => {
     if (c.type === 'tab/read') {
-      if (items && items.length > 0 && tabId !== null) send({ type: 'cmd/read', items, sourceTabId: tabId })
+      readPdf()
       return
     }
     send(c)

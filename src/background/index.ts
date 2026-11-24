@@ -1,9 +1,11 @@
 // Service worker: offscreen lifecycle, config push, snapshot persistence and tab routing
 // (content script injection, tab/read, event relay to the source tab, source tab lifecycle).
-import type { ContentResult, PlaybackCommand, PlaybackEvent, ReadMode, Snapshot, TabRequest } from '../shared/messages'
+import type {
+  ContentResult, PlaybackCommand, PlaybackEvent, ReadMode, Snapshot, TabRequest, ViewerReadReply, ViewerRequest,
+} from '../shared/messages'
 import { loadSettings, onSettingsChanged } from '../shared/settings'
 import type { PlaybackStatus, SentenceItem } from '../shared/types'
-import { viewerUrl } from '../popup/pdf-action'
+import { VIEWER_PATH, viewerUrl } from '../popup/pdf-action'
 import { createMenus, createShortcuts } from './shortcuts'
 import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
 
@@ -174,7 +176,31 @@ async function extract(tabId: number, mode: ReadMode): Promise<ContentResult> {
   return sel.items.length === 0 && (!sel.error || sel.error.kind === 'no-text') ? extractFromTab(tabId, 'page') : sel
 }
 
+/** The extension's own PDF viewer (query and fragment ignored). Its own pages' URLs are always visible to it. */
+function isViewer(url: string | undefined): boolean {
+  return !!url && url.split(/[?#]/)[0] === chrome.runtime.getURL(VIEWER_PATH)
+}
+
+/**
+ * The viewer tab cannot be injected (an extension page) and has no DOM selection to extract: it is asked to read its
+ * PDF itself, as its "Read PDF" button does (it sends cmd/read with its own tab as the source). When it has nothing to
+ * read yet it says so on its own page; when it does not answer at all, the worker reports that once.
+ */
+async function readViewer(tabId: number, mode: ReadMode): Promise<void> {
+  try {
+    const r = (await chrome.tabs.sendMessage(tabId, { type: 'viewer/read', mode } satisfies ViewerRequest)) as
+      | ViewerReadReply
+      | undefined
+    if (r && typeof r.started === 'boolean') return
+  } catch {
+    /* viewer closed, or not listening yet */
+  }
+  const error = { kind: 'no-text' as const, message: 'The PDF viewer is not ready yet. Try again in a moment.' }
+  await broadcast({ type: 'evt/state', state: errorState(await loadSettings(), error), sourceTabId: tabId })
+}
+
 async function readTab(tabId: number, mode: ReadMode): Promise<void> {
+  if (isViewer(await tabUrl(tabId))) return readViewer(tabId, mode)
   const [result, s] = await Promise.all([extract(tabId, mode), loadSettings()])
   if (result.error || result.items.length === 0) {
     const error = result.error ?? { kind: 'no-text' as const, message: 'Nothing to read on this page.' }

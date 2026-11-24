@@ -23,27 +23,6 @@ function send(msg: PlaybackCommand | TabRequest): void {
   chrome.runtime.sendMessage(msg).catch(() => {})
 }
 
-/** The active tab of the panel's window: what "Read page" / "Read selection" target. */
-function useActiveTab(): number | null {
-  const [tabId, setTabId] = useState<number | null>(null)
-  useEffect(() => {
-    let live = true
-    const refresh = () => {
-      chrome.tabs
-        .query({ active: true, currentWindow: true })
-        .then(([tab]) => live && setTabId(typeof tab?.id === 'number' && tab.id >= 0 ? tab.id : null))
-        .catch(() => {})
-    }
-    refresh()
-    chrome.tabs.onActivated?.addListener(refresh)
-    return () => {
-      live = false
-      chrome.tabs.onActivated?.removeListener(refresh)
-    }
-  }, [])
-  return tabId
-}
-
 export function SidePanel() {
   const [state, setState] = useState<PlaybackState>(INITIAL)
   const [items, setItems] = useState<SentenceItem[]>([])
@@ -51,7 +30,6 @@ export function SidePanel() {
   const [hint, setHint] = useState(false)
   const [settings, update] = useSettings()
   const [health, retry] = useHealth(settings?.baseUrl)
-  const tabId = useActiveTab()
 
   useEffect(() => {
     // Live events are newer than the snapshot reply, which may arrive after them.
@@ -97,7 +75,14 @@ export function SidePanel() {
     <main class="panel">
       <header class="panel-controls">
         {health && <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />}
-        <Transport state={state} tabId={tabId} onCommand={send} />
+        {/* No read buttons: a click in a side panel grants no activeTab, so reading a tab from here fails on most
+            sites. Pause/resume, navigation and stop stay (Transport keeps the main button while a read is active). */}
+        <Transport state={state} tabId={null} onCommand={send} showRead={false} showSelection={false} />
+        {!active(state) && (
+          <p class="reader-start" role="status">
+            Start reading with Alt+A, the page’s right-click menu or the toolbar button.
+          </p>
+        )}
         {settings && (
           <div class="panel-settings">
             <VoiceSelect voices={health?.ok ? health.voices : []} value={settings.voice} onChange={(voice) => update({ voice })} />
@@ -114,7 +99,7 @@ export function SidePanel() {
         <ReaderList items={items} current={current} follow={settings?.followScroll ?? true} onSelect={onSelect} />
       ) : (
         <p class="reader-empty">
-          Nothing is being read. Start from the toolbar popup, the page’s context menu or the keyboard shortcut.
+          Nothing is being read.
         </p>
       )}
     </main>
