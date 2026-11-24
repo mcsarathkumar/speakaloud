@@ -37,18 +37,22 @@ beforeEach(async () => {
       return m.type === 'cmd/get-snapshot' ? documentSnapshot : undefined
     }),
     getContexts: vi.fn(async () => (offscreenOpen ? [{ contextType: 'OFFSCREEN_DOCUMENT' }] : [])),
+    getURL: (p: string) => `chrome-extension://ext/${p}`,
   }
   c.offscreen = { createDocument }
   vi.resetModules()
   await import('../../src/background/index')
 })
 
-function dispatch(msg: unknown): { returned: unknown; response: Promise<unknown> } {
+/** The offscreen document, the only legitimate sender of evt/* to the worker. */
+const OFFSCREEN_SENDER = { id: 'ext', url: 'chrome-extension://ext/src/offscreen/offscreen.html' }
+
+function dispatch(msg: unknown, sender: object = OFFSCREEN_SENDER): { returned: unknown; response: Promise<unknown> } {
   let resolve!: (r: unknown) => void
   const response = new Promise((r) => (resolve = r))
   let returned: unknown
   for (const l of listeners) {
-    const r = l(msg, { id: 'ext' }, resolve)
+    const r = l(msg, sender, resolve)
     if (r !== undefined) returned = r
   }
   return { returned, response }
@@ -492,5 +496,46 @@ describe('a new reading source clears the previous one', () => {
     dispatch({ type: 'evt/doc', items, sourceTabId: 9 })
     await flush()
     expect(sendMessage.mock.calls.filter((c) => (c as unknown[])[0] === 9 && ((c as unknown[])[1] as { type: string }).type === 'evt/state')).toEqual([])
+  })
+})
+
+describe('playback events from senders other than the offscreen document', () => {
+  const VIEWER_SENDER = { id: 'ext', url: 'chrome-extension://ext/src/pdf/viewer.html?src=x', tab: { id: 9 } }
+  const POPUP_SENDER = { id: 'ext', url: 'chrome-extension://ext/src/popup/index.html' }
+  const CONTENT_SENDER = { id: 'ext', url: 'http://localhost/page', tab: { id: 4 } }
+  const foreign = [
+    { type: 'evt/state', state: { status: 'error', index: 0, total: 0, voice: 'v', speed: 1, error: { kind: 'no-text', message: 'x' } }, sourceTabId: 9 },
+    { type: 'evt/doc', items: items.slice(0, 1), sourceTabId: 9 },
+    { type: 'evt/sentence', index: 2, sourceTabId: 9 },
+  ]
+  let tabSent: { tabId: number; msg: unknown }[]
+  beforeEach(() => {
+    tabSent = []
+    ;(chrome.tabs as unknown as Record<string, unknown>).sendMessage = vi.fn(async (tabId: number, msg: unknown) => {
+      tabSent.push({ tabId, msg })
+    })
+  })
+
+  it('neither persists nor relays evt/state, evt/doc or evt/sentence from a page, popup or content script', async () => {
+    const before = { items, index: 2, sourceTabId: 4 }
+    await chrome.storage.session.set({ snapshot: before })
+    for (const sender of [VIEWER_SENDER, POPUP_SENDER, CONTENT_SENDER, {}]) {
+      for (const e of foreign) expect(dispatch(e, sender).returned).toBeUndefined()
+    }
+    await flush()
+    expect(await snapshot()).toEqual(before)
+    expect(tabSent).toEqual([])
+  })
+
+  it('still persists and relays the same events from the offscreen document', async () => {
+    await chrome.storage.session.set({ snapshot: { items, index: 2, sourceTabId: 9 } })
+    dispatch(foreign[2]!, OFFSCREEN_SENDER)
+    dispatch({ type: 'evt/state', state: { status: 'paused', index: 1, total: 3, voice: 'v', speed: 1 }, sourceTabId: 9 }, OFFSCREEN_SENDER)
+    await flush()
+    expect(tabSent.map((t) => t.tabId)).toEqual([9, 9])
+    expect(await snapshot()).toEqual({ items, index: 1, sourceTabId: 9 })
+    dispatch(foreign[1]!, { ...OFFSCREEN_SENDER, url: OFFSCREEN_SENDER.url + '#x' })
+    await flush()
+    expect(await snapshot()).toEqual({ items: items.slice(0, 1), index: 0, sourceTabId: 9 })
   })
 })

@@ -2,19 +2,24 @@
 // the sentence items the reader plays plus, per sentence, the text-layer items to highlight. Pure: no DOM, no PDF.js.
 //
 // Heuristics (v1) and their limits:
-// - Rows: items whose baselines (transform[5]) are within half an item height of each other share a row.
+// - Rows: items whose baselines (transform[5]) are within half an item height of each other share a row. Small items
+//   (under 0.75x the median height: footnote markers, exponents, subscripts) then join the nearest row whose baseline
+//   they sit within (0.7x its height above, 0.35x below), so "effect¹" and "mc²" read inline.
 // - Fragments: a row splits where the horizontal gap between two items exceeds one median text height (wider than
 //   any word space), so the two columns of a row become two fragments.
 // - Columns: gaps in the x-projection of "narrow" fragments (narrower than 60% of the text width) that are at least one
-//   median height wide, with at least two fragments wholly on each side, are column gutters. A fragment crossing a
+//   median height wide, with at least two fragments wholly on each side, are candidate gutters; a candidate is a gutter
+//   only if the two sides stand side by side (at least half of the smaller side, and 2, overlap vertically with text on
+//   the other side), so a centered heading or page number over short lines is not a column. A fragment crossing a
 //   gutter (a title or a full-width figure caption) is "spanning". Fragments are read top to bottom in bands:
 //   consecutive spanning fragments form one stream; the non-spanning fragments between them are read column by
 //   column (left column, then right). Limits: tables, side notes, ragged layouts and pages whose columns have
 //   different vertical offsets can come out in a different order; rotated text is treated as horizontal.
 // - Paragraphs: within a stream, a new paragraph starts when the gap between two lines' baselines exceeds 1.5x the
 //   page's (lower) median line gap (with fewer than two gaps: 1.5x of 1.2x the median text height), or when the text
-//   height changes by more than 30% (a heading). A column or band change always starts a new paragraph, so a
-//   paragraph that continues into the next column is read as two. Paragraphs never continue across pages (v1).
+//   height most of the line is set in changes by more than 30% (a heading; one larger word does not count). A column
+//   or band change always starts a new paragraph, so a paragraph that continues into the next column is read as two.
+//   Paragraphs never continue across pages (v1).
 // - Dehyphenation: a line ending in letter + "-" followed by a line starting with a lowercase letter is joined without
 //   the hyphen ("exam-" + "ple" -> "example"); otherwise the hyphen stays ("Jean-" + "Pierre", "COVID-" + "19"). A genuine
 //   lowercase compound broken at its hyphen ("well-" + "known") loses its hyphen.
@@ -36,6 +41,10 @@ const FRAGMENT_GAP = 1 // median heights
 const NARROW = 0.6 // of the text width
 const PARAGRAPH_GAP = 1.5 // x the reference line gap
 const HEADING_RATIO = 1.3
+const SMALL = 0.75 // of the median height: superscripts, subscripts, footnote markers
+const SUPER_RISE = 0.7 // of the row height
+const SUB_DROP = 0.35
+const MAX_GUTTER_CHECKS = 3
 
 function median(xs: number[], lower = false): number {
   if (xs.length === 0) return 0
@@ -55,26 +64,76 @@ function toPiece(item: PdfTextItem, index: number): Piece | null {
   return { index, str, lead: /^\s/.test(item.str), trail: /\s$/.test(item.str), x0, x1: x0 + Math.max(0, item.width || 0), y: t[5] ?? 0, h }
 }
 
-/** Pieces grouped into rows (top to bottom), each row sorted left to right. */
-function rows(pieces: Piece[]): Piece[][] {
-  const sorted = [...pieces].sort((a, b) => b.y - a.y || a.x0 - b.x0)
-  const out: { y: number; h: number; pieces: Piece[] }[] = []
-  for (const p of sorted) {
+/** The height carrying most of the characters, and the baseline of the longest piece of that height. */
+function dominant(pieces: Piece[]): { y: number; h: number } {
+  const chars = new Map<number, number>()
+  for (const p of pieces) chars.set(p.h, (chars.get(p.h) ?? 0) + p.str.length)
+  let h = pieces[0]!.h
+  for (const [k, n] of chars) if (n > chars.get(h)! || (n === chars.get(h)! && k > h)) h = k
+  let anchor = pieces[0]!
+  for (const p of pieces) if (p.h === h && (anchor.h !== h || p.str.length > anchor.str.length)) anchor = p
+  return { y: anchor.y, h }
+}
+
+interface Row { y: number; h: number; pieces: Piece[] }
+
+function groupRows(pieces: Piece[]): Row[] {
+  const out: Row[] = []
+  for (const p of [...pieces].sort((a, b) => b.y - a.y || a.x0 - b.x0)) {
     const row = out.at(-1)
     if (row && Math.abs(row.y - p.y) <= ROW_TOLERANCE * Math.min(row.h, p.h)) row.pieces.push(p)
     else out.push({ y: p.y, h: p.h, pieces: [p] })
   }
-  return out.map((r) => r.pieces.sort((a, b) => a.x0 - b.x0))
+  return out
+}
+
+/** The row (sorted by y, descending) a small raised or lowered piece (superscript, subscript) belongs to, if any. */
+function hostRow(rowList: Row[], p: Piece): Row | undefined {
+  let lo = 0
+  let hi = rowList.length // first row with y < p.y
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (rowList[mid]!.y >= p.y) lo = mid + 1
+    else hi = mid
+  }
+  let best: Row | undefined
+  for (const r of [rowList[lo - 1], rowList[lo]]) {
+    if (!r || p.y < r.y - SUB_DROP * r.h || p.y > r.y + SUPER_RISE * r.h) continue
+    if (!best || Math.abs(r.y - p.y) < Math.abs(best.y - p.y)) best = r
+  }
+  return best
+}
+
+/**
+ * Pieces grouped into rows (top to bottom), each row sorted left to right. Rows are built from text of ordinary size;
+ * a small piece (footnote marker, exponent, subscript) then joins the nearest row whose baseline it sits within
+ * (up to 0.7 of that row's height above it, 0.35 below), so it is read inline instead of as a row of its own.
+ */
+function rows(pieces: Piece[], medH: number): Piece[][] {
+  const normal = pieces.filter((p) => p.h >= SMALL * medH)
+  const small = pieces.filter((p) => p.h < SMALL * medH)
+  const out = groupRows(normal.length ? normal : small)
+  const stray: Piece[] = []
+  if (normal.length) {
+    for (const p of small) {
+      const row = hostRow(out, p)
+      if (row) row.pieces.push(p)
+      else stray.push(p)
+    }
+  }
+  const all = stray.length ? [...out, ...groupRows(stray)] : out
+  for (const r of all) r.y = dominant(r.pieces).y
+  return all.sort((a, b) => b.y - a.y).map((r) => r.pieces.sort((a, b) => a.x0 - b.x0))
 }
 
 function fragment(pieces: Piece[]): Fragment {
-  return {
-    pieces,
-    x0: Math.min(...pieces.map((p) => p.x0)),
-    x1: Math.max(...pieces.map((p) => p.x1)),
-    y: Math.max(...pieces.map((p) => p.y)),
-    h: Math.max(...pieces.map((p) => p.h)),
+  let x0 = Infinity
+  let x1 = -Infinity
+  for (const p of pieces) {
+    x0 = Math.min(x0, p.x0)
+    x1 = Math.max(x1, p.x1)
   }
+  return { pieces, x0, x1, ...dominant(pieces) }
 }
 
 function fragments(rowList: Piece[][], medH: number): Fragment[] {
@@ -94,23 +153,60 @@ function fragments(rowList: Piece[][], medH: number): Fragment[] {
   return out
 }
 
+/** Vertical extent of a fragment's text (from a little below its baseline to its cap height). */
+const extent = (f: Fragment): [number, number] => [f.y - 0.25 * f.h, f.y + 0.75 * f.h]
+
+/**
+ * True when the fragments on the two sides of a candidate gutter really stand side by side: at least half of the
+ * smaller side (and at least 2) overlap vertically with text on the other side. A centered heading or page number
+ * above or below short left-aligned lines is not a column. O(n log n).
+ */
+function sideBySide(left: Fragment[], right: Fragment[]): boolean {
+  const merged: [number, number][] = []
+  for (const [lo, hi] of right.map(extent).sort((a, b) => a[0] - b[0])) {
+    const last = merged.at(-1)
+    if (last && lo <= last[1]) last[1] = Math.max(last[1], hi)
+    else merged.push([lo, hi])
+  }
+  let overlapping = 0
+  for (const f of left) {
+    const [lo, hi] = extent(f)
+    let a = 0
+    let b = merged.length // first interval starting above hi
+    while (a < b) {
+      const mid = (a + b) >> 1
+      if (merged[mid]![0] <= hi) a = mid + 1
+      else b = mid
+    }
+    if (a > 0 && merged[a - 1]![1] >= lo) overlapping++
+  }
+  return overlapping >= Math.max(2, Math.ceil(0.5 * Math.min(left.length, right.length)))
+}
+
 function gutters(frags: Fragment[], medH: number): Gutter[] {
   if (frags.length < 4) return []
-  const left = Math.min(...frags.map((f) => f.x0))
-  const width = Math.max(...frags.map((f) => f.x1)) - left
-  const narrow = frags.filter((f) => f.x1 - f.x0 < NARROW * width).sort((a, b) => a.x0 - b.x0)
-  const out: Gutter[] = []
+  let left = Infinity
+  let right = -Infinity
+  for (const f of frags) {
+    left = Math.min(left, f.x0)
+    right = Math.max(right, f.x1)
+  }
+  const narrow = frags.filter((f) => f.x1 - f.x0 < NARROW * (right - left)).sort((a, b) => a.x0 - b.x0)
+  // Sorted by x0, every fragment before index i ends at or before the running end: before = i, after = n - i.
+  const candidates: { g: Gutter; i: number }[] = []
   let end = -Infinity
-  for (const f of narrow) {
-    if (end !== -Infinity && f.x0 - end >= FRAGMENT_GAP * medH) {
-      const g = { start: end, end: f.x0 }
-      const before = narrow.filter((n) => n.x1 <= g.start).length
-      const after = narrow.filter((n) => n.x0 >= g.end).length
-      if (before >= 2 && after >= 2) out.push(g)
+  narrow.forEach((f, i) => {
+    if (end !== -Infinity && f.x0 - end >= FRAGMENT_GAP * medH && i >= 2 && narrow.length - i >= 2) {
+      candidates.push({ g: { start: end, end: f.x0 }, i })
     }
     end = Math.max(end, f.x1)
-  }
-  return out
+  })
+  return candidates
+    .sort((a, b) => b.g.end - b.g.start - (a.g.end - a.g.start))
+    .slice(0, MAX_GUTTER_CHECKS) // the widest gaps only: keeps this O(n log n) on table-like pages
+    .filter((c) => sideBySide(narrow.slice(0, c.i), narrow.slice(c.i)))
+    .map((c) => c.g)
+    .sort((a, b) => a.start - b.start)
 }
 
 /** Reading-order streams: a paragraph never continues from one stream into the next. */
@@ -156,6 +252,8 @@ function lines(stream: Fragment[]): Line[] {
       out.push({ pieces: [...f.pieces], y: f.y, h: f.h })
     }
   }
+  // The heading test compares the height most of a line is set in, not its largest word.
+  for (const line of out) line.h = dominant(line.pieces).h
   return out
 }
 
@@ -192,7 +290,7 @@ export function groupIntoParagraphs(page: number, items: PdfTextItem[]): PdfPara
   const pieces = items.map(toPiece).filter((p): p is Piece => p !== null)
   if (pieces.length === 0) return []
   const medH = median(pieces.map((p) => p.h)) || 10
-  const frags = fragments(rows(pieces), medH)
+  const frags = fragments(rows(pieces, medH), medH)
   const lineGroups = streams(frags, gutters(frags, medH)).map(lines)
 
   const gaps: number[] = []

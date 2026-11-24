@@ -23,7 +23,13 @@ const TYPES: Record<string, string> = {
 
 async function serveFixtures(): Promise<{ server: Server; port: number }> {
   const server = createServer((req, res) => {
-    const rel = decodeURIComponent((req.url ?? '/').split('?')[0]!)
+    const raw = (req.url ?? '/').split('?')[0]!
+    let rel = raw
+    try {
+      rel = decodeURIComponent(raw)
+    } catch {
+      /* a raw "%" (e.g. /100%.pdf): serve the name as written */
+    }
     const file = path.resolve(FIXTURES, '.' + rel)
     if (!file.startsWith(FIXTURES + path.sep) || !existsSync(file) || !statSync(file).isFile()) {
       res.writeHead(404)

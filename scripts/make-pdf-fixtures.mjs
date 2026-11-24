@@ -6,6 +6,8 @@
 //   scanned.pdf    1 page of graphics and an image only: no text layer.
 //   locked.pdf     encrypted with a user password (standard security handler, revision 2): PDF.js asks for it.
 //   not-a-pdf.pdf  a plain text file with a .pdf name.
+//   many-pages.pdf 20 pages of one short paragraph each (canvas memory cap).
+//   100%.pdf       text.pdf under a name with a raw "%" (not a valid percent-escape).
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -54,6 +56,19 @@ function textPdf() {
     page(7),
     stream(page1),
     stream(page2),
+  ])
+}
+
+function manyPagesPdf(n) {
+  const kids = Array.from({ length: n }, (_, i) => `${4 + i} 0 R`).join(' ')
+  const pages = Array.from({ length: n }, (_, i) => page(4 + n + i))
+  const contents = Array.from({ length: n }, (_, i) => stream(textStream([[720, `This is page ${i + 1} of the long document.`]])))
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`,
+    FONT,
+    ...pages,
+    ...contents,
   ])
 }
 
@@ -119,5 +134,7 @@ function lockedPdf() {
 writeFileSync(path.join(OUT, 'text.pdf'), textPdf())
 writeFileSync(path.join(OUT, 'scanned.pdf'), scannedPdf())
 writeFileSync(path.join(OUT, 'locked.pdf'), lockedPdf())
+writeFileSync(path.join(OUT, 'many-pages.pdf'), manyPagesPdf(20))
+writeFileSync(path.join(OUT, '100%.pdf'), textPdf())
 writeFileSync(path.join(OUT, 'not-a-pdf.pdf'), 'This is a plain text file with a .pdf name, not a PDF.\n')
-console.log('Wrote text.pdf, scanned.pdf, locked.pdf and not-a-pdf.pdf to', OUT)
+console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf and not-a-pdf.pdf to', OUT)

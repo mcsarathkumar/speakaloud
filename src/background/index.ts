@@ -202,14 +202,24 @@ async function sourceTabId(): Promise<number | null> {
   return (await readSnapshot())?.sourceTabId ?? null
 }
 
-chrome.runtime.onMessage.addListener((msg: { type?: unknown }, _sender, sendResponse) => {
+/**
+ * Playback events are the offscreen controller's alone: an evt/* from any other context (a UI page, a content script)
+ * would otherwise rewrite the snapshot and redirect the relay away from the tab actually being read. The sender URL
+ * (fragment and query ignored) must be the offscreen document's.
+ */
+export function fromOffscreen(sender: chrome.runtime.MessageSender | undefined): boolean {
+  const url = typeof sender?.url === 'string' ? sender.url.split(/[?#]/)[0] : ''
+  return url !== '' && url === chrome.runtime.getURL(OFFSCREEN_PATH)
+}
+
+chrome.runtime.onMessage.addListener((msg: { type?: unknown }, sender, sendResponse) => {
   const type = typeof msg?.type === 'string' ? msg.type : ''
   if (type.startsWith('cmd/')) {
     void onCommand(msg as PlaybackCommand, sendResponse).catch(() => {})
     return type === 'cmd/get-snapshot' ? true : undefined
   }
   if (type.startsWith('tab/')) onTabRequest(msg as TabRequest)
-  else if (type.startsWith('evt/')) onEvent(msg as PlaybackEvent)
+  else if (type.startsWith('evt/') && fromOffscreen(sender)) onEvent(msg as PlaybackEvent)
   return undefined
 })
 

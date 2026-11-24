@@ -105,6 +105,74 @@ describe('groupIntoParagraphs', () => {
   })
 })
 
+describe('groupIntoParagraphs on ordinary single-column layouts', () => {
+  it('keeps a superscript footnote marker inline: no marker paragraph, sentences unaffected', () => {
+    const items = [
+      item('The results of the trial were clear and they', 72, 714),
+      item('showed a strong effect', 72, 700, 12, 130),
+      item('1', 202, 704, 6.5, 3.5), // superscript: smaller and raised by 4
+      item('across all groups in the trial.', 209, 700),
+      item('A final line ends the paragraph.', 72, 686),
+    ]
+    const paras = groupIntoParagraphs(1, items)
+    expect(paras.map((p) => p.text)).toEqual([
+      'The results of the trial were clear and they showed a strong effect1 across all groups in the trial. ' +
+        'A final line ends the paragraph.',
+    ])
+    expect(paras.some((p) => p.text.trim() === '1')).toBe(false)
+    expect(buildPdfItems(paras).items.map((i) => i.text)).toEqual([
+      'The results of the trial were clear and they showed a strong effect1 across all groups in the trial.',
+      'A final line ends the paragraph.',
+    ])
+  })
+
+  it('reads E = mc² in order', () => {
+    const paras = groupIntoParagraphs(1, [
+      item('Energy is E = mc', 72, 700, 12, 96),
+      item('2', 168, 704, 7, 4),
+      item('which is famous.', 176, 700),
+    ])
+    expect(paras.map((p) => p.text)).toEqual(['Energy is E = mc2 which is famous.'])
+  })
+
+  it('reads a centered heading before the short lines under it, as one column', () => {
+    const items = [
+      item('This is body text that runs across the page width here.', 72, 720, 12, 468),
+      item('Shopping list', 270, 690, 14, 84),
+      item('Apples', 72, 670, 12, 36),
+      item('Pears', 72, 656, 12, 30),
+      item('More body text runs across the full width of the page.', 72, 626, 12, 468),
+      item('7', 303, 60, 10, 6), // centered page number
+    ]
+    expect(groupIntoParagraphs(1, items).map((p) => p.text).join(' ')).toBe(
+      'This is body text that runs across the page width here. Shopping list Apples Pears ' +
+        'More body text runs across the full width of the page. 7',
+    )
+  })
+
+  it('does not split a paragraph at a larger word inside a line', () => {
+    const paras = groupIntoParagraphs(1, [
+      item('This line has one', 72, 700, 10, 90),
+      item('BIG', 164, 700, 14, 25),
+      item('word inside it and', 192, 700, 10, 90),
+      item('continues on the next line.', 72, 688, 10, 140),
+    ])
+    expect(paras.map((p) => p.text)).toEqual(['This line has one BIG word inside it and continues on the next line.'])
+  })
+
+  it('stays fast on 20,000 items (no quadratic step)', () => {
+    const items: PdfTextItem[] = []
+    for (let r = 0; r < 400; r++) {
+      for (let c = 0; c < 25; c++) items.push(item('word', 50 + c * 8, 780 - r * 2, 1.6, 6))
+      for (let c = 0; c < 25; c++) items.push(item('word', 320 + c * 8, 780 - r * 2, 1.6, 6))
+    }
+    const t0 = performance.now()
+    const paras = groupIntoParagraphs(1, items)
+    expect(performance.now() - t0).toBeLessThan(1500)
+    expect(paras.reduce((n, p) => n + p.itemIndexes.length, 0)).toBe(20_000)
+  })
+})
+
 describe('buildPdfItems', () => {
   const page1 = groupIntoParagraphs(1, [
     item('Reading a PDF aloud is an exam-', 72, 720),

@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { describeLoadError, parseSrc, FILE_ACCESS_HINT, NO_TEXT_MESSAGE } from '../../src/pdf/pdf-errors'
+import { describe, expect, it, vi } from 'vitest'
+import { describeLoadError, parseSrc, pdfTitleFrom, settle, FILE_ACCESS_HINT, NO_TEXT_MESSAGE } from '../../src/pdf/pdf-errors'
 
 const named = (name: string, message = 'x') => Object.assign(new Error(message), { name })
 
@@ -44,5 +44,37 @@ describe('describeLoadError', () => {
   })
   it('has the no-text message from the spec', () => {
     expect(NO_TEXT_MESSAGE).toBe('This PDF has no text layer. OCR is not supported yet.')
+  })
+})
+
+describe('pdfTitleFrom', () => {
+  it('decodes the file name when it can', () => {
+    expect(pdfTitleFrom(new URL('https://e.com/docs/a%20b.pdf'))).toBe('a b.pdf')
+    expect(pdfTitleFrom('https://e.com/x/report.pdf?download=1#page=2')).toBe('report.pdf')
+  })
+  it('falls back to the raw segment for a stray % or a non-UTF-8 escape (never throws)', () => {
+    expect(pdfTitleFrom(new URL('http://localhost:1/100%.pdf'))).toBe('100%.pdf')
+    expect(pdfTitleFrom('http://localhost:1/caf%E9.pdf')).toBe('caf%E9.pdf')
+  })
+  it('falls back to the host, then to a default title', () => {
+    expect(pdfTitleFrom(new URL('https://e.com/docs/'))).toBe('e.com')
+    expect(pdfTitleFrom(new URL('https://e.com'))).toBe('e.com')
+    expect(pdfTitleFrom('file:///')).toBe('PDF document')
+    expect(pdfTitleFrom('')).toBe('PDF document')
+  })
+})
+
+describe('settle', () => {
+  it('turns anything the viewer start-up throws into a visible message instead of a silent rejection', async () => {
+    const fail = vi.fn()
+    await expect(settle(async () => { throw new URIError('URI malformed') }, fail)).resolves.toBeUndefined()
+    expect(fail).toHaveBeenCalledWith(expect.stringContaining('URI malformed'))
+    await settle(() => { throw 'odd' }, fail)
+    expect(fail).toHaveBeenLastCalledWith(expect.stringContaining('Could not open this PDF'))
+  })
+  it('does not call fail when start-up succeeds', async () => {
+    const fail = vi.fn()
+    await settle(async () => {}, fail)
+    expect(fail).not.toHaveBeenCalled()
   })
 })

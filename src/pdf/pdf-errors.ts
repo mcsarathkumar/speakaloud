@@ -43,3 +43,35 @@ export function describeLoadError(err: unknown, src: URL, extensionId: string): 
   const why = err instanceof Error && err.message ? `: ${err.message}` : ''
   return { kind: 'other', message: `Could not open this PDF${why}` }
 }
+
+const DEFAULT_TITLE = 'PDF document'
+
+/** A tab title for the PDF at `src`: its decoded file name, else the raw one, else the host, else a default. Never throws. */
+export function pdfTitleFrom(src: URL | string): string {
+  let url: URL | null = null
+  try {
+    url = typeof src === 'string' ? new URL(src) : src
+  } catch {
+    url = null
+  }
+  const path = url ? url.pathname : String(src).split(/[?#]/)[0]!
+  const name = path.split('/').pop() // empty for "/docs/": no file name
+  if (name) {
+    try {
+      return decodeURIComponent(name)
+    } catch {
+      return name // a stray "%" or a non-UTF-8 escape such as %E9
+    }
+  }
+  return url?.host || DEFAULT_TITLE
+}
+
+/** Runs the viewer start-up; anything it throws becomes a message for `fail` instead of a silent rejected promise. */
+export async function settle(run: () => Promise<void> | void, fail: (message: string) => void): Promise<void> {
+  try {
+    await run()
+  } catch (err) {
+    const why = err instanceof Error && err.message ? `: ${err.message}` : '.'
+    fail(`Could not open this PDF${why}`)
+  }
+}
