@@ -294,7 +294,11 @@ export class PlaybackController {
         if (run !== this.run) return
         this.playerActive = false
         this.started = false
+        // End of document wins even if paused: the last sentence finished, so we go idle at 0.
         if (i + 1 >= this.items.length) { this.finish(); return }
+        // A real <audio> can deliver a queued `ended` after pause(): honour the pause. Move to the
+        // next index but start nothing; resume() takes the startSentence() path (playerActive=false).
+        if (this.st.status === 'paused') { this.set({ index: i + 1 }); return }
         this.patch({ index: i + 1 })
         this.startSentence()
       },

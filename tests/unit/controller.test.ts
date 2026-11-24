@@ -70,7 +70,8 @@ class FakePlayer implements Player {
   pauses = 0
   resumes = 0
   stops = 0
-  constructor(private synth: FakeSynth) {}
+  // stopResolvesEnded: model a player whose `ended` resolves (instead of rejecting) after stop().
+  constructor(private synth: FakeSynth, private stopResolvesEnded = false) {}
   play(blob: Blob, rate: number): PlayHandle {
     let s!: () => void, e!: () => void, x!: (err: unknown) => void
     const started = new Promise<void>((r) => { s = r })
@@ -87,7 +88,7 @@ class FakePlayer implements Player {
   pause(): void { this.pauses++ }
   resume(): void { this.resumes++ }
   setRate(rate: number): void { this.rates.push(rate) }
-  stop(): void { this.stops++; for (const p of this.plays) p.abort() }
+  stop(): void { this.stops++; for (const p of this.plays) this.stopResolvesEnded ? p.finish() : p.abort() }
   last(): PlayRec { const p = this.plays.at(-1); if (!p) throw new Error('nothing played'); return p }
   labels(): string[] { return this.plays.map((p) => p.label) }
 }
@@ -96,9 +97,9 @@ function makeItems(paragraphs: number[], prefix = 's'): SentenceItem[] {
   return paragraphs.map((paragraph, id) => ({ id, text: `${prefix}${id}`, paragraph }))
 }
 
-function setup(opts: { voice?: string; speed?: number; prefetch?: number } = {}) {
+function setup(opts: { voice?: string; speed?: number; prefetch?: number; stopResolvesEnded?: boolean } = {}) {
   const synth = new FakeSynth()
-  const player = new FakePlayer(synth)
+  const player = new FakePlayer(synth, opts.stopResolvesEnded)
   const states: PlaybackState[] = []
   const sentences: number[] = []
   const c = new PlaybackController({
@@ -251,7 +252,6 @@ describe('PlaybackController', () => {
     h.c.read(makeItems([0, 0, 0, 0, 0]))
     h.synth.resolve('s1') // item 1 already cached with the old voice
     await h.reach('s0')
-    const old1 = h.synth.callsFor('s1')[0]!
     const old2 = h.synth.callsFor('s2')[0]!
     h.c.setVoice('Hadley')
     expect(h.c.state.voice).toBe('Hadley')
@@ -259,7 +259,6 @@ describe('PlaybackController', () => {
     expect(h.synth.calls.map((c) => `${c.text}|${c.voice}`)).toEqual([
       's0|Aria', 's1|Aria', 's2|Aria', 's1|Hadley', 's2|Hadley',
     ])
-    expect(old1.settled).toBe(true)
     expect(h.player.plays).toHaveLength(1) // current sentence untouched
     await h.finish()
     await h.reach('s1')
@@ -483,5 +482,90 @@ describe('PlaybackController', () => {
     expect(h.states).toHaveLength(0)
     h.c.setSpeed(1.25)
     expect(h.states).toHaveLength(1)
+  })
+  test('ended arriving after pause() does not start the next sentence; resume() plays it once', async () => {
+    const h = setup()
+    h.c.read(makeItems([0, 0, 0]))
+    await h.reach('s0')
+    h.synth.resolve('s1')
+    h.c.pause()
+    await h.finish() // the audio element's queued `ended` fires after the pause
+    expect(h.player.plays).toHaveLength(1)
+    expect(h.c.state).toMatchObject({ status: 'paused', index: 1 })
+    expect(h.states.at(-1)).toMatchObject({ status: 'paused', index: 1 })
+    expect(h.sentences).toEqual([0])
+    h.c.resume()
+    await flush()
+    expect(h.player.labels()).toEqual(['s0|Aria', 's1|Aria'])
+    h.player.last().start()
+    await flush()
+    expect(h.c.state).toMatchObject({ status: 'playing', index: 1 })
+    expect(h.sentences).toEqual([0, 1])
+    expect(h.player.plays).toHaveLength(2)
+  })
+
+  test('ended after pause() on the last sentence finishes the document; resume() is then a safe no-op', async () => {
+    const h = setup()
+    h.c.read(makeItems([0, 0]))
+    await h.reach('s0')
+    await h.finish()
+    await h.reach('s1')
+    h.c.pause()
+    await h.finish()
+    expect(h.c.state).toMatchObject({ status: 'idle', index: 0 })
+    expect(h.player.plays).toHaveLength(2)
+    expect(() => h.c.resume()).not.toThrow()
+    await flush()
+    expect(h.player.plays).toHaveLength(2)
+    expect(h.c.state.status).toBe('idle')
+  })
+
+  test('pause in the gap between sentences (next blob pending): nothing starts until resume()', async () => {
+    const h = setup()
+    h.c.read(makeItems([0, 0, 0]))
+    await h.reach('s0')
+    await h.finish()
+    expect(h.c.state).toMatchObject({ status: 'loading', index: 1 })
+    h.c.pause()
+    h.synth.resolve('s1')
+    await flush()
+    expect(h.player.plays).toHaveLength(1)
+    h.c.resume()
+    await flush()
+    expect(h.player.labels()).toEqual(['s0|Aria', 's1|Aria'])
+  })
+
+  test('a late old-voice blob arriving after setVoice never plays', async () => {
+    const h = setup()
+    h.c.read(makeItems([0, 0, 0]))
+    await h.reach('s0')
+    const old1 = h.synth.callsFor('s1')[0]!
+    h.c.setVoice('Hadley')
+    old1.resolve() // late result for the aborted request
+    await flush()
+    await h.finish()
+    expect(h.player.plays).toHaveLength(1) // s1|Hadley still pending
+    await h.reach('s1')
+    expect(h.player.labels()).toEqual(['s0|Aria', 's1|Hadley'])
+  })
+
+  test('next() with a player whose ended resolves after stop() does not double-advance', async () => {
+    const h = setup({ stopResolvesEnded: true })
+    h.c.read(makeItems([0, 0, 0, 0]))
+    await h.reach('s0')
+    h.c.next()
+    await flush()
+    await h.reach('s1')
+    expect(h.player.labels()).toEqual(['s0|Aria', 's1|Aria'])
+    expect(h.c.state).toMatchObject({ status: 'playing', index: 1 })
+    expect(h.sentences).toEqual([0, 1])
+  })
+
+  test.each([['str', 'str'], [undefined, 'undefined']])('synth rejecting with non-Error %p -> synthesis-failed', async (reason, message) => {
+    const h = setup()
+    h.c.read(makeItems([0]))
+    h.synth.reject('s0', reason)
+    await flush()
+    expect(h.c.state).toMatchObject({ status: 'error', error: { kind: 'synthesis-failed', message } })
   })
 })
