@@ -3,6 +3,7 @@ import { build, defineConfig, type Plugin } from 'vite'
 import { crx } from '@crxjs/vite-plugin'
 import preact from '@preact/preset-vite'
 import manifest from './manifest.config'
+import { writeThirdPartyNotices } from './scripts/third-party-notices'
 
 /**
  * Builds src/content/index.ts as ONE self-contained classic script (IIFE) at dist/src/content/content.js, which
@@ -37,8 +38,26 @@ function contentScript(): Plugin {
   }
 }
 
+/** Copies the bundled dependencies' licenses into dist/licenses/ and writes dist/THIRD_PARTY_NOTICES.txt; a missing
+ * license fails the build. Not referenced by the manifest (no web_accessible_resources): they ship for the reader. */
+function thirdPartyNotices(): Plugin {
+  let root = '.'
+  let outDir = 'dist'
+  return {
+    name: 'openspeech:third-party-notices',
+    apply: 'build',
+    configResolved(c) {
+      root = c.root
+      outDir = path.resolve(c.root, c.build.outDir)
+    },
+    closeBundle() {
+      writeThirdPartyNotices({ root, outDir })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [preact(), crx({ manifest }), contentScript()],
+  plugins: [preact(), crx({ manifest }), contentScript(), thirdPartyNotices()],
   build: {
     rollupOptions: {
       // Pages the manifest does not reference directly.
