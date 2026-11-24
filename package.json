@@ -9,7 +9,9 @@
     "build": "vite build",
     "test": "vitest run",
     "e2e": "vite build && playwright test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "proxy": "node proxy/server.mjs",
+    "test:proxy": "node --test \"proxy/*.test.mjs\""
   },
   "dependencies": {
     "pdfjs-dist": "6.5.438",
