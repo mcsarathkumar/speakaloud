@@ -42,14 +42,19 @@ function splitLong(raw: string, start: number, end: number, maxLen: number, out:
     let e = cut
     while (e > pos && /\s/.test(raw[e - 1])) e--
     out.push({ text: collapse(raw.slice(pos, e)), start: pos, end: e })
-    pos = cut
+    pos = Math.max(cut, pos + 1) // always advance
   }
 }
 
 export function segmentText(raw: string, opts: { locale?: string; maxLen?: number } = {}): Segment[] {
-  const maxLen = opts.maxLen ?? 300
+  const maxLen = Number.isFinite(opts.maxLen) && opts.maxLen! >= 1 ? Math.floor(opts.maxLen!) : 300
   if (!raw.trim()) return []
-  const seg = new Intl.Segmenter(opts.locale, { granularity: 'sentence' })
+  let seg: Intl.Segmenter
+  try {
+    seg = new Intl.Segmenter(opts.locale || undefined, { granularity: 'sentence' })
+  } catch {
+    seg = new Intl.Segmenter(undefined, { granularity: 'sentence' }) // malformed locale tag
+  }
   const spans: { start: number; end: number }[] = []
   for (const s of seg.segment(raw)) {
     const start = s.index

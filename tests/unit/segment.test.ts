@@ -97,4 +97,33 @@ describe('segmentText', () => {
   it('honours a custom maxLen', () => {
     expectContract('one two three four five six seven eight nine ten', { maxLen: 10 })
   })
+
+  it.each([
+    [0, 300],
+    [NaN, 300],
+    [-3, 300],
+    [Infinity, 300],
+    [2.7, 2],
+  ])('terminates with valid segments for maxLen %s (effective %s)', (maxLen, effective) => {
+    const raw = 'abc def'
+    const segs = segmentText(raw, { maxLen })
+    expect(segs.length).toBeGreaterThan(0)
+    expect(segs.length).toBeLessThanOrEqual(raw.length)
+    let prevEnd = 0
+    for (const s of segs) {
+      expect(s.start).toBeGreaterThanOrEqual(prevEnd)
+      expect(s.end).toBeGreaterThan(s.start)
+      expect(collapse(raw.slice(s.start, s.end))).toBe(s.text)
+      expect(s.text.length).toBeLessThanOrEqual(effective)
+      prevEnd = s.end
+    }
+    expect(segs.map((s) => s.text).join(' ').replace(/ /g, '')).toBe('abcdef')
+  })
+
+  it.each(['xx-invalid-!', ''])('falls back to the default locale for %j', (locale) => {
+    const raw = 'Hello world. Bye.'
+    expect(() => segmentText(raw, { locale })).not.toThrow()
+    expect(segmentText(raw, { locale })).toEqual(segmentText(raw))
+    expect(texts(raw, { locale })).toEqual(['Hello world.', 'Bye.'])
+  })
 })
