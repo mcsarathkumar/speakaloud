@@ -23,6 +23,16 @@ class FakeArea {
     }
     this.emit(changes, this.name)
   }
+
+  async remove(key: string | string[]): Promise<void> {
+    const changes: Changes = {}
+    for (const k of Array.isArray(key) ? key : [key]) {
+      if (!(k in this.data)) continue
+      changes[k] = { oldValue: this.data[k] }
+      delete this.data[k]
+    }
+    if (Object.keys(changes).length > 0) this.emit(changes, this.name)
+  }
 }
 
 /** Installs a minimal in-memory chrome.storage (sync, session, onChanged) on globalThis. */

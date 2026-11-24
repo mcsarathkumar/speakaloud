@@ -1,2 +1,86 @@
-// Offscreen audio document; wired up in a later task.
-export {}
+// Offscreen audio document. Uses chrome.runtime ONLY (offscreen documents get no other chrome.* API):
+// settings arrive via 'cmd/configure', a recreated document is rehydrated via 'cmd/restore'.
+import type { PlaybackCommand, PlaybackEvent, Snapshot } from '../shared/messages'
+import { DEFAULT_SETTINGS } from '../shared/settings'
+import type { SentenceItem } from '../shared/types'
+import { OllamaClient } from '../ollama/client'
+import { PlaybackController, type Synth } from './controller'
+import { AudioEngine } from './engine'
+
+const engine = new AudioEngine()
+let baseUrl = DEFAULT_SETTINGS.baseUrl
+let client = new OllamaClient(baseUrl)
+let items: SentenceItem[] = []
+let sourceTabId: number | null = null
+
+// The controller keeps this adapter; swapping `client` retargets every later request.
+const synth: Synth = { synthesize: (text, voice, signal) => client.synthesize(text, voice, signal) }
+
+/** Broadcast that never throws or rejects (nobody may be listening). */
+function emit(evt: PlaybackEvent): void {
+  try {
+    chrome.runtime.sendMessage(evt).catch(() => {})
+  } catch {
+    /* extension context invalidated */
+  }
+}
+
+const controller = new PlaybackController({
+  synth,
+  player: engine,
+  voice: DEFAULT_SETTINGS.voice,
+  speed: DEFAULT_SETTINGS.speed,
+  onState: (state) => emit({ type: 'evt/state', state, sourceTabId }),
+  onSentence: (index) => emit({ type: 'evt/sentence', index, sourceTabId }),
+})
+
+function load(next: SentenceItem[], tab: number | null): void {
+  items = [...next]
+  sourceTabId = tab
+  emit({ type: 'evt/doc', items, sourceTabId })
+}
+
+function handle(cmd: PlaybackCommand, reply: (r: Snapshot) => void): void {
+  switch (cmd.type) {
+    case 'cmd/read': load(cmd.items, cmd.sourceTabId); controller.read(items, cmd.startIndex ?? 0); break
+    case 'cmd/restore': load(cmd.items, cmd.sourceTabId); controller.restore(items, cmd.index); break
+    case 'cmd/configure':
+      if (cmd.baseUrl !== baseUrl) { baseUrl = cmd.baseUrl; client = new OllamaClient(baseUrl) }
+      controller.setVoice(cmd.voice)
+      controller.setSpeed(cmd.speed)
+      break
+    case 'cmd/get-snapshot': reply({ state: controller.state, items: [...items], sourceTabId }); break
+    case 'cmd/toggle': controller.toggle(); break
+    case 'cmd/pause': controller.pause(); break
+    case 'cmd/resume': controller.resume(); break
+    case 'cmd/stop': controller.stop(); break
+    case 'cmd/next': controller.next(); break
+    case 'cmd/prev': controller.prev(); break
+    case 'cmd/next-paragraph': controller.nextParagraph(); break
+    case 'cmd/prev-paragraph': controller.prevParagraph(); break
+    case 'cmd/jump': controller.jump(cmd.index); break
+    case 'cmd/set-voice': controller.setVoice(cmd.voice); break
+    case 'cmd/set-speed': controller.setSpeed(cmd.speed); break
+  }
+}
+
+chrome.runtime.onMessage.addListener((msg: { type?: unknown }, _sender, sendResponse) => {
+  if (typeof msg?.type !== 'string' || !msg.type.startsWith('cmd/')) return undefined
+  handle(msg as PlaybackCommand, sendResponse)
+  return undefined // get-snapshot is answered synchronously
+})
+
+// Read-only hook for the e2e harness. The offscreen document is reachable only from the extension itself.
+;(globalThis as { __openspeech?: unknown }).__openspeech = {
+  AudioEngine,
+  audioState: () => ({
+    playbackRate: engine.audio.playbackRate,
+    preservesPitch: engine.audio.preservesPitch,
+    paused: engine.audio.paused,
+    readyState: engine.audio.readyState,
+    currentTime: engine.audio.currentTime,
+    error: engine.audio.error?.code ?? null,
+    state: controller.state,
+    baseUrl,
+  }),
+}

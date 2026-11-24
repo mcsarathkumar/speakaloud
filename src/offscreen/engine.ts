@@ -1,0 +1,132 @@
+import type { PlayHandle, Player } from './controller'
+
+type PitchAudio = HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean }
+
+interface Active {
+  /** Settle both promises with `err` (no-op once settled) and release the element and URL. */
+  fail(err: unknown): void
+}
+
+function isAbort(err: unknown): boolean {
+  return (err as { name?: unknown } | null)?.name === 'AbortError'
+}
+
+/**
+ * The single `<audio>` element of the offscreen document. Plays one fully buffered WAV Blob at a time.
+ * `ended` rejects with an AbortError only after stop() (or a superseding play()); media errors reject
+ * `started`/`ended` with a plain Error so the controller reports synthesis-failed.
+ */
+export class AudioEngine implements Player {
+  readonly audio: PitchAudio
+  private active: Active | null = null
+
+  constructor(doc: Document = document) {
+    this.audio = doc.createElement('audio') as PitchAudio
+    this.keepPitch()
+  }
+
+  play(blob: Blob, rate: number): PlayHandle {
+    this.abortActive()
+    const a = this.audio
+    const url = URL.createObjectURL(blob)
+    let resolveStarted!: () => void
+    let resolveEnded!: () => void
+    let rejectStarted!: (e: unknown) => void
+    let rejectEnded!: (e: unknown) => void
+    const started = new Promise<void>((res, rej) => { resolveStarted = res; rejectStarted = rej })
+    const ended = new Promise<void>((res, rej) => { resolveEnded = res; rejectEnded = rej })
+    // Callers may not observe both handles; never leave an unhandled rejection behind.
+    started.catch(() => {})
+    ended.catch(() => {})
+
+    let done = false
+    const release = () => {
+      done = true
+      a.removeEventListener('playing', onPlaying)
+      a.removeEventListener('ended', onEnded)
+      a.removeEventListener('error', onError)
+      URL.revokeObjectURL(url)
+      if (this.active === handle) this.active = null
+    }
+    const onPlaying = () => resolveStarted()
+    const onEnded = () => {
+      if (done) return
+      release()
+      resolveStarted()
+      resolveEnded()
+    }
+    const fail = (err: unknown) => {
+      if (done) return
+      release()
+      rejectStarted(err)
+      rejectEnded(err)
+    }
+    const onError = () => {
+      const code = a.error?.code
+      fail(new Error(`Audio playback failed${code !== undefined ? ` (media error ${code})` : ''}.`))
+    }
+    const handle: Active = { fail }
+    this.active = handle
+
+    a.addEventListener('playing', onPlaying)
+    a.addEventListener('ended', onEnded)
+    a.addEventListener('error', onError)
+    a.src = url
+    // Setting src runs the load algorithm, which resets playbackRate to defaultPlaybackRate: set both now.
+    this.applyRate(rate)
+    this.startElement(handle)
+    return { started, ended }
+  }
+
+  pause(): void {
+    this.audio.pause()
+  }
+
+  resume(): void {
+    if (this.active) this.startElement(this.active)
+  }
+
+  setRate(rate: number): void {
+    this.applyRate(rate)
+  }
+
+  stop(): void {
+    this.audio.pause()
+    this.abortActive()
+  }
+
+  private abortActive(): void {
+    const h = this.active
+    if (!h) return
+    h.fail(new DOMException('Aborted', 'AbortError'))
+    this.audio.removeAttribute('src')
+    try { this.audio.load() } catch { /* nothing loaded */ }
+  }
+
+  private startElement(h: Active): void {
+    let p: Promise<void> | undefined
+    try {
+      p = this.audio.play()
+    } catch (err) {
+      h.fail(new Error(`Audio playback failed: ${String((err as Error)?.message ?? err)}`))
+      return
+    }
+    // An AbortError here means play() was interrupted by pause()/stop()/a new src; not a failure.
+    Promise.resolve(p).catch((err) => {
+      if (!isAbort(err)) h.fail(new Error(`Audio playback failed: ${String((err as Error)?.message ?? err)}`))
+    })
+  }
+
+  private applyRate(rate: number): void {
+    this.audio.defaultPlaybackRate = rate
+    this.audio.playbackRate = rate
+    this.keepPitch()
+  }
+
+  private keepPitch(): void {
+    const a = this.audio
+    a.preservesPitch = true
+    a.webkitPreservesPitch = true
+    a.mozPreservesPitch = true
+  }
+}
