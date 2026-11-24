@@ -1,9 +1,10 @@
 // Service worker: offscreen lifecycle, config push, snapshot persistence and tab routing
 // (content script injection, tab/read, event relay to the source tab, source tab lifecycle).
-import type { PlaybackCommand, PlaybackEvent, Snapshot, TabRequest } from '../shared/messages'
+import type { ContentResult, PlaybackCommand, PlaybackEvent, ReadMode, Snapshot, TabRequest } from '../shared/messages'
 import { loadSettings, onSettingsChanged } from '../shared/settings'
-import type { SentenceItem } from '../shared/types'
+import type { PlaybackStatus, SentenceItem } from '../shared/types'
 import { viewerUrl } from '../popup/pdf-action'
+import { createMenus, createShortcuts } from './shortcuts'
 import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
 
 export const OFFSCREEN_PATH = 'src/offscreen/offscreen.html'
@@ -166,8 +167,15 @@ async function broadcast(evt: PlaybackEvent): Promise<void> {
   }
 }
 
-async function readTab(tabId: number, mode: 'page' | 'selection'): Promise<void> {
-  const [result, s] = await Promise.all([extractFromTab(tabId, mode), loadSettings()])
+/** 'auto' extracts the selection and falls back to the page when there is none (no-text). */
+async function extract(tabId: number, mode: ReadMode): Promise<ContentResult> {
+  if (mode !== 'auto') return extractFromTab(tabId, mode)
+  const sel = await extractFromTab(tabId, 'selection')
+  return sel.items.length === 0 && (!sel.error || sel.error.kind === 'no-text') ? extractFromTab(tabId, 'page') : sel
+}
+
+async function readTab(tabId: number, mode: ReadMode): Promise<void> {
+  const [result, s] = await Promise.all([extract(tabId, mode), loadSettings()])
   if (result.error || result.items.length === 0) {
     const error = result.error ?? { kind: 'no-text' as const, message: 'Nothing to read on this page.' }
     await broadcast({ type: 'evt/state', state: errorState(s, error), sourceTabId: tabId })
@@ -191,9 +199,13 @@ async function openPdf(tabId: number): Promise<void> {
   await chrome.tabs.update(tabId, { url: viewerUrl(chrome.runtime.getURL(''), url) })
 }
 
+const READ_MODES: readonly ReadMode[] = ['page', 'selection', 'auto']
+
 function onTabRequest(req: TabRequest): void {
   if (!Number.isInteger(req.tabId)) return
-  if (req.type === 'tab/read') void readTab(req.tabId, req.mode).catch(() => {})
+  if (req.type === 'tab/read') {
+    if (READ_MODES.includes(req.mode)) void readTab(req.tabId, req.mode).catch(() => {})
+  }
   else if (req.type === 'tab/open-pdf') void openPdf(req.tabId).catch(() => {})
 }
 
@@ -251,5 +263,30 @@ onSettingsChanged((s) => {
   void send({ type: 'cmd/configure', baseUrl: s.baseUrl, voice: s.voice, speed: s.speed })
 })
 
-// Read-only hook for the e2e harness (tests/e2e): the worker global is unreachable from web pages.
-;(globalThis as { __openspeech?: unknown }).__openspeech = { ensureOffscreen, hasOffscreen, readSnapshot }
+/** Status of the read: the open document's own, else what the stored snapshot implies (paused, or idle). */
+async function playbackStatus(): Promise<PlaybackStatus> {
+  return (creating || (await hasOffscreen()) ? await relaySnapshot() : await snapshotFromStorage()).state.status
+}
+
+const shortcuts = createShortcuts({ status: playbackStatus, readTab, deliver })
+
+chrome.commands.onCommand.addListener((command) => {
+  void shortcuts.onCommand(command).catch(() => {})
+})
+chrome.contextMenus.onClicked.addListener((info, tab) => {
+  void shortcuts.onContextMenuClicked(info, tab).catch(() => {})
+})
+// Chrome persists the menus across restarts, so they are (re)created on install/update/reload only.
+chrome.runtime.onInstalled.addListener(() => {
+  void createMenus().catch(() => {})
+})
+
+// Read-only hook for the e2e harness (tests/e2e): the worker global is unreachable from web pages. Playwright cannot
+// press extension shortcuts or click context-menu items, so the tests call the same handlers through it.
+;(globalThis as { __openspeech?: unknown }).__openspeech = {
+  ensureOffscreen,
+  hasOffscreen,
+  readSnapshot,
+  onCommand: shortcuts.onCommand,
+  onContextMenuClicked: shortcuts.onContextMenuClicked,
+}

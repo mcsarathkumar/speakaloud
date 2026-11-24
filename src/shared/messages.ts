@@ -9,8 +9,10 @@ export type PlaybackCommand =
   | { type: 'cmd/set-speed'; speed: number }
   | { type: 'cmd/configure'; baseUrl: string; voice: string; speed: number } // worker → offscreen: offscreen has no chrome.storage
   | { type: 'cmd/restore'; items: SentenceItem[]; index: number; sourceTabId: number | null } // worker → fresh offscreen after it was closed
+/** What tab/read extracts: the page, the selection, or 'auto' (the selection, else the page when nothing is selected). */
+export type ReadMode = 'page' | 'selection' | 'auto'
 export type TabRequest =
-  | { type: 'tab/read'; tabId: number; mode: 'page' | 'selection' }
+  | { type: 'tab/read'; tabId: number; mode: ReadMode }
   | { type: 'tab/open-pdf'; tabId: number }
 export type PlaybackEvent =
   | { type: 'evt/state'; state: PlaybackState; sourceTabId: number | null }

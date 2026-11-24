@@ -1,4 +1,4 @@
 import { render } from 'preact'
+import { SidePanel } from './SidePanel'
 
-// Placeholder UI (sidepanel); replaced by a later task.
-render(<p>openspeech_phonon</p>, document.getElementById('app')!)
+render(<SidePanel />, document.getElementById('app')!)

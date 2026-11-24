@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { installChromeFake } from '../support/chrome-fake'
+import { FakeEvent, installChromeFake } from '../support/chrome-fake'
 import { DEFAULT_SETTINGS, saveSettings } from '../../src/shared/settings'
 import type { SentenceItem } from '../../src/shared/types'
 import { CONTENT_SCRIPT } from '../../src/background/tabs'
@@ -31,6 +31,7 @@ beforeEach(async () => {
   const c = globalThis.chrome as unknown as Record<string, unknown>
   c.runtime = {
     onMessage: { addListener: (l: Listener) => void listeners.push(l) },
+    onInstalled: new FakeEvent(),
     sendMessage: vi.fn(async (m: { type: string }) => {
       sent.push(m)
       if (!offscreenOpen) throw new Error('Could not establish connection. Receiving end does not exist.')

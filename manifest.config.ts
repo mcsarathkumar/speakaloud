@@ -30,7 +30,16 @@ export default defineManifest({
   commands: {
     'toggle-play': {
       suggested_key: { default: 'Alt+A' },
-      description: 'Play / pause reading',
+      description: 'Play / pause reading (reads the selection, else the page)',
+    },
+    // Not Alt+Left/Right: those navigate history on Windows and Linux.
+    'next-sentence': {
+      suggested_key: { default: 'Alt+Shift+Period' },
+      description: 'Next sentence',
+    },
+    'prev-sentence': {
+      suggested_key: { default: 'Alt+Shift+Comma' },
+      description: 'Previous sentence',
     },
   },
   // No web_accessible_resources: the PDF viewer (built from vite.config.ts) is only opened by the extension itself

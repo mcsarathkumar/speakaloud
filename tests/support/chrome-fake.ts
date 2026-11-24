@@ -65,9 +65,43 @@ function makeScripting() {
   return { executeScript: async (_o: object): Promise<unknown[]> => [] }
 }
 
+type MenuListener = (...args: never[]) => unknown
+
+/** chrome.contextMenus: records created items (removeAll clears them, as Chrome does). */
+function makeContextMenus() {
+  const menus = {
+    items: [] as Record<string, unknown>[],
+    calls: [] as string[],
+    create: (props: Record<string, unknown>) => {
+      menus.calls.push(`create:${String(props.id)}`)
+      if (menus.items.some((i) => i.id === props.id)) throw new Error(`Cannot create item with duplicate id ${String(props.id)}`)
+      menus.items.push(props)
+      return props.id
+    },
+    removeAll: async () => {
+      menus.calls.push('removeAll')
+      menus.items = []
+    },
+    onClicked: new FakeEvent<MenuListener>(),
+  }
+  return menus
+}
+
+function makeCommands() {
+  return { onCommand: new FakeEvent<(command: string) => unknown>() }
+}
+
+function makeSidePanel() {
+  return {
+    open: async (_o: object): Promise<void> => {},
+    setOptions: async (_o: object): Promise<void> => {},
+  }
+}
+
 /**
  * Installs a minimal in-memory chrome.storage (sync, session, onChanged) plus chrome.tabs
- * (sendMessage, get, query, onRemoved, onUpdated) and chrome.scripting.executeScript on globalThis.
+ * (sendMessage, get, query, onRemoved, onUpdated), chrome.scripting.executeScript, chrome.contextMenus
+ * (create, removeAll, onClicked), chrome.commands.onCommand and chrome.sidePanel (open, setOptions) on globalThis.
  */
 export function installChromeFake(): { reset(): void } {
   const listeners = new Set<ChangeListener>()
@@ -80,7 +114,14 @@ export function installChromeFake(): { reset(): void } {
     addListener: (l: ChangeListener) => void listeners.add(l),
     removeListener: (l: ChangeListener) => void listeners.delete(l),
   }
-  const c = { storage: { sync, session, onChanged }, tabs: makeTabs(), scripting: makeScripting() }
+  const c = {
+    storage: { sync, session, onChanged },
+    tabs: makeTabs(),
+    scripting: makeScripting(),
+    contextMenus: makeContextMenus(),
+    commands: makeCommands(),
+    sidePanel: makeSidePanel(),
+  }
   ;(globalThis as unknown as { chrome: unknown }).chrome = c
   return {
     reset() {
@@ -89,6 +130,9 @@ export function installChromeFake(): { reset(): void } {
       listeners.clear()
       c.tabs = makeTabs()
       c.scripting = makeScripting()
+      c.contextMenus = makeContextMenus()
+      c.commands = makeCommands()
+      c.sidePanel = makeSidePanel()
     },
   }
 }

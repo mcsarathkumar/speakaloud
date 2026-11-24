@@ -20,4 +20,16 @@ describe('manifest', () => {
     expect(m.commands['toggle-play'].suggested_key.default).toBe('Alt+A')
     expect(Object.keys(m.commands).length).toBeLessThanOrEqual(4)
   })
+  test('next/previous sentence commands use keys that do not clash with browser history (Alt+Left/Right)', () => {
+    expect(Object.keys(m.commands).sort()).toEqual(['next-sentence', 'prev-sentence', 'toggle-play'])
+    expect(m.commands['next-sentence'].suggested_key.default).toBe('Alt+Shift+Period')
+    expect(m.commands['prev-sentence'].suggested_key.default).toBe('Alt+Shift+Comma')
+    for (const c of Object.values(m.commands) as { description: string; suggested_key: { default: string } }[]) {
+      expect(c.description).toBeTruthy()
+      expect(c.suggested_key.default).not.toMatch(/Alt\+(Left|Right)$/)
+    }
+  })
+  test('the side panel page is the reader', () => {
+    expect(m.side_panel.default_path).toBe('src/sidepanel/index.html')
+  })
 })

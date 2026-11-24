@@ -9,6 +9,7 @@ import { currentPlatform } from '../ui/platform'
 import { SpeedSlider } from '../ui/SpeedSlider'
 import { Transport } from '../ui/Transport'
 import { VoiceSelect } from '../ui/VoiceSelect'
+import { openReaderPanel } from './panel-action'
 import { openInPdfReader, pdfActionFor, type PdfAction } from './pdf-action'
 
 const PLATFORM = currentPlatform()
@@ -79,6 +80,16 @@ function Popup() {
     })
   }
 
+  // sidePanel.open needs this click's gesture: openReaderPanel calls it before any await.
+  const openPanel = () => {
+    if (tabId === null) return
+    setPdfNote(null)
+    void openReaderPanel(chrome.sidePanel, tabId, () => window.close()).then((r) => {
+      if (r === 'manual') setPdfNote('Open “openspeech_phonon” from Chrome’s side panel menu.')
+      else if (r === 'failed') setPdfNote('The reader panel could not be opened.')
+    })
+  }
+
   return (
     <main class="popup">
       <h1>openspeech_phonon</h1>
@@ -95,6 +106,9 @@ function Popup() {
           Open current tab in PDF reader
         </button>
       )}
+      <button type="button" class="popup-link" data-open-panel disabled={tabId === null} onClick={openPanel}>
+        Open reader panel
+      </button>
       {pdfNote && <p class="popup-note" role="status">{pdfNote}</p>}
       {settings && (
         <div class="popup-settings">
