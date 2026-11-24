@@ -46,8 +46,12 @@ and `Cookie` are not forwarded.
 
 With `--cache-dir`, successful `POST /v1/audio/speech` responses are stored as
 `<sha256(model\nvoice\ninput)>.wav` plus a small `.json`, and replayed with
-`X-OpenSpeech-Cache: hit` (misses say `miss`; without a cache dir the header is
-absent). Only complete `200` responses are stored: truncated, non-200 and
+`X-OpenSpeech-Cache: hit` (misses say `miss`). Only bodies with exactly the
+fields `model`, `voice` and `input` (strings; no newline in model/voice) are
+cacheable; any other speech request (extra fields such as `speed` or
+`response_format`, invalid JSON, other types) is forwarded untouched with
+`X-OpenSpeech-Cache: bypass` and never stored. Without a cache dir the header is
+absent. Only complete `200` responses are stored: truncated, non-200 and
 client-aborted responses leave nothing behind. The directory is created if
 missing; a path that is a file is refused. When the total would exceed
 `--cache-max-mb`, the oldest entries are deleted first. The cache contains the

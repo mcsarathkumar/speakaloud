@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import net from 'node:net'
 import { createProxy } from './server.mjs'
+import { cacheKey } from './cache.mjs'
 
 const ID = 'a'.repeat(32)
 const OTHER_ID = 'b'.repeat(32)
@@ -263,16 +265,45 @@ test('upstream timeout -> 504', async () => {
   assert.equal(r.status, 504)
 })
 
-test('request body over 1 MiB -> 413 and nothing forwarded', async () => {
+test('Content-Length over 1 MiB with no body sent -> 413 immediately, nothing forwarded', async () => {
   const up = await startUpstream()
   const px = await startProxy({ upstream: up.url })
-  const r = await req(px.port, {
-    method: 'POST',
-    path: '/v1/audio/speech',
-    headers: { 'Content-Type': 'application/json' },
-    body: Buffer.alloc(1024 * 1024 + 1, 'a'),
-  }).catch((e) => ({ status: e.code })) // server may reset after replying
-  assert.ok(r.status === 413 || typeof r.status === 'string', String(r.status))
+  const raw = await new Promise((resolve, reject) => {
+    const sock = net.connect(px.port, '127.0.0.1')
+    let data = ''
+    sock.on('data', (d) => {
+      data += d
+      if (data.includes('\r\n\r\n')) {
+        sock.destroy()
+        resolve(data)
+      }
+    })
+    sock.on('error', reject)
+    sock.write(
+      'POST /v1/audio/speech HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: 1048577\r\n\r\n',
+    )
+  })
+  assert.match(raw, /^HTTP\/1\.1 413 /)
+  assert.equal(up.seen.length, 0)
+})
+
+test('chunked body over 1 MiB -> 413 or connection error, nothing forwarded', async () => {
+  const up = await startUpstream()
+  const px = await startProxy({ upstream: up.url })
+  const r = await new Promise((resolve) => {
+    const rq = http.request(
+      { host: '127.0.0.1', port: px.port, method: 'POST', path: '/v1/audio/speech', headers: { 'Content-Type': 'application/json' } },
+      (res) => {
+        res.resume()
+        res.on('end', () => resolve({ status: res.statusCode }))
+        res.on('error', (e) => resolve({ error: e.code }))
+      },
+    )
+    rq.on('error', (e) => resolve({ error: e.code }))
+    rq.write(Buffer.alloc(600 * 1024, 'a'))
+    rq.end(Buffer.alloc(600 * 1024, 'a'))
+  })
+  assert.ok(r.status === 413 || r.error, JSON.stringify(r))
   assert.equal(up.seen.length, 0)
 })
 
@@ -338,6 +369,11 @@ test('cache off: no X-OpenSpeech-Cache header', async () => {
   assert.equal(r.headers['x-openspeech-cache'], undefined)
 })
 
+/** The client must see an error (reset/aborted), never a clean short 200. */
+async function assertTruncated(promise) {
+  await assert.rejects(promise, (e) => /ECONNRESET|aborted|socket hang up|premature/i.test(`${e.code} ${e.message}`))
+}
+
 test('truncated upstream response is not cached; later request goes upstream again', async () => {
   const dir = await tmpDir()
   let n = 0
@@ -352,7 +388,7 @@ test('truncated upstream response is not cached; later request goes upstream aga
     }
   })
   const px = await startProxy({ upstream: up.url, cacheDir: dir })
-  await post(px.port, speech()).catch(() => {})
+  await assertTruncated(post(px.port, speech()))
   await new Promise((r) => setTimeout(r, 150))
   assert.deepEqual(await cacheFiles(dir), [])
   const second = await post(px.port, speech())
@@ -369,7 +405,7 @@ test('truncated response with Content-Length mismatch is not cached', async () =
     setTimeout(() => res.socket.destroy(), 30)
   })
   const px = await startProxy({ upstream: up.url, cacheDir: dir })
-  await post(px.port, speech()).catch(() => {})
+  await assertTruncated(post(px.port, speech()))
   await new Promise((r) => setTimeout(r, 150))
   assert.deepEqual(await cacheFiles(dir), [])
 })
@@ -416,34 +452,128 @@ test('non-200 upstream is not cached', async () => {
   assert.deepEqual(await cacheFiles(dir), [])
 })
 
-test('cache eviction with a tiny cap deletes the oldest entries', async () => {
+test('cache eviction deletes the OLDEST entry (by mtime), not the first written', async () => {
   const dir = await tmpDir()
-  const up = await startUpstream((r, res, body) => {
+  const up = await startUpstream((r, res) => {
     res.writeHead(200, { 'Content-Type': 'audio/wav' })
     res.end(Buffer.alloc(400 * 1024, 7))
   })
-  // cap 1 MiB: three 400 KiB entries cannot all fit
+  // cap 1 MiB: two 400 KiB entries fit, three do not
   const px = await startProxy({ upstream: up.url, cacheDir: dir, cacheMaxMb: 1 })
-  const sizes = []
-  for (const v of ['v1', 'v2', 'v3']) {
-    await post(px.port, speech({ voice: v }))
-    await new Promise((r) => setTimeout(r, 30))
-    // age earlier entries so mtime ordering is unambiguous
-    for (const f of await readdir(dir)) {
-      const p = path.join(dir, f)
-      const old = new Date(Date.now() - (4 - sizes.length) * 10000)
-      if (!f.includes(v)) await utimes(p, old, old).catch(() => {})
-    }
-    sizes.push(v)
-  }
-  const wavs = (await cacheFiles(dir)).filter((f) => f.endsWith('.wav'))
-  assert.ok(wavs.length >= 1 && wavs.length <= 2, `expected eviction, got ${wavs.length}`)
+  const wav = (voice) => path.join(dir, `${cacheKey('phonon', voice, 'Hello there.')}.wav`)
+  await post(px.port, speech({ voice: 'v1' }))
+  await post(px.port, speech({ voice: 'v2' }))
+  // v2 was written later but is given the OLDEST mtime; v1 is newer
+  const now = Date.now()
+  await utimes(wav('v2'), new Date(now - 100_000), new Date(now - 100_000))
+  await utimes(wav('v1'), new Date(now - 10_000), new Date(now - 10_000))
+  await post(px.port, speech({ voice: 'v3' }))
+  const files = await cacheFiles(dir)
+  assert.ok(!files.includes(path.basename(wav('v2'))), 'oldest entry (v2) should be evicted')
+  assert.ok(!files.includes(path.basename(wav('v2')).replace('.wav', '.json')), 'its metadata too')
+  assert.ok(files.includes(path.basename(wav('v1'))), 'newer entry v1 stays')
+  assert.ok(files.includes(path.basename(wav('v3'))), 'new entry v3 stored')
   let total = 0
-  for (const f of await readdir(dir)) total += (await stat(path.join(dir, f))).size
+  for (const f of files) total += (await stat(path.join(dir, f))).size
   assert.ok(total <= 1024 * 1024, `total ${total} exceeds cap`)
-  // newest entry survives
-  const again = await post(px.port, speech({ voice: 'v3' }))
-  assert.equal(again.headers['x-openspeech-cache'], 'hit')
+  assert.equal((await post(px.port, speech({ voice: 'v1' }))).headers['x-openspeech-cache'], 'hit')
+  assert.equal((await post(px.port, speech({ voice: 'v3' }))).headers['x-openspeech-cache'], 'hit')
+})
+
+// ---------- cache key safety ----------
+
+async function bypassSetup(handler) {
+  const dir = await tmpDir()
+  const up = await startUpstream(handler ?? ((r, res, body) => {
+    const j = (() => { try { return JSON.parse(body.toString()) } catch { return null } })()
+    if (j && j.speed !== undefined && j.speed !== 1) {
+      res.writeHead(400, { 'Content-Type': 'application/json' })
+      return res.end('{"error":"speed must be 1"}')
+    }
+    res.writeHead(200, { 'Content-Type': 'audio/wav' })
+    res.end(Buffer.from('WAV:' + body.toString()))
+  }))
+  const px = await startProxy({ upstream: up.url, cacheDir: dir })
+  return { dir, up, px }
+}
+
+test('keyed fields only: cached (miss then hit)', async () => {
+  const { up, px } = await bypassSetup()
+  assert.equal((await post(px.port, speech())).headers['x-openspeech-cache'], 'miss')
+  assert.equal((await post(px.port, speech())).headers['x-openspeech-cache'], 'hit')
+  assert.equal(up.seen.length, 1)
+})
+
+test('same body plus speed: 2 is not served from cache and gets the upstream 400', async () => {
+  const { dir, up, px } = await bypassSetup()
+  await post(px.port, speech())
+  const before = await cacheFiles(dir)
+  const r = await post(px.port, speech({ speed: 2 }))
+  assert.equal(r.status, 400)
+  assert.equal(r.headers['x-openspeech-cache'], 'bypass')
+  assert.equal(up.seen.length, 2)
+  assert.deepEqual(await cacheFiles(dir), before)
+})
+
+test('extra keys (response_format, speed: 1) bypass and are never written to the cache', async () => {
+  const { dir, up, px } = await bypassSetup()
+  for (const extra of [{ response_format: 'pcm' }, { response_format: 'wav' }, { speed: 1 }]) {
+    for (let i = 0; i < 2; i++) {
+      const r = await post(px.port, speech(extra))
+      assert.equal(r.status, 200)
+      assert.equal(r.headers['x-openspeech-cache'], 'bypass')
+    }
+  }
+  assert.equal(up.seen.length, 6)
+  assert.deepEqual(await cacheFiles(dir), [])
+  // a keyed-only request after bypasses is still a normal miss (nothing poisoned)
+  assert.equal((await post(px.port, speech())).headers['x-openspeech-cache'], 'miss')
+})
+
+test('non-string model/voice/input and non-object bodies bypass the cache', async () => {
+  const { dir, up, px } = await bypassSetup()
+  const bodies = [
+    { model: 1, voice: 'Freya', input: 'x' },
+    { model: 'phonon', voice: null, input: 'x' },
+    { model: 'phonon', voice: 'Freya', input: ['x'] },
+    { model: 'phonon', voice: 'Freya' },
+    ['phonon', 'Freya', 'x'],
+    'just a string',
+    null,
+  ]
+  for (const b of bodies) {
+    const r = await post(px.port, JSON.stringify(b))
+    assert.equal(r.headers['x-openspeech-cache'], 'bypass', JSON.stringify(b))
+  }
+  assert.equal(up.seen.length, bodies.length)
+  assert.deepEqual(await cacheFiles(dir), [])
+})
+
+test('invalid JSON bypasses the cache and is forwarded unchanged', async () => {
+  const { dir, up, px } = await bypassSetup()
+  const r = await post(px.port, '{not json')
+  assert.equal(r.headers['x-openspeech-cache'], 'bypass')
+  assert.equal(up.seen[0].body.toString(), '{not json')
+  assert.deepEqual(await cacheFiles(dir), [])
+})
+
+test('newline-ambiguous model/voice do not collide', async () => {
+  const { dir, up, px } = await bypassSetup()
+  const a = await post(px.port, JSON.stringify({ model: 'phonon', voice: 'Freya\nhi', input: '' }))
+  const b = await post(px.port, JSON.stringify({ model: 'phonon\nFreya', voice: 'hi', input: '' }))
+  assert.equal(a.headers['x-openspeech-cache'], 'bypass')
+  assert.equal(b.headers['x-openspeech-cache'], 'bypass')
+  assert.notDeepEqual(a.body, b.body)
+  assert.equal(up.seen.length, 2)
+  assert.deepEqual(await cacheFiles(dir), [])
+})
+
+test('bypass header is absent for non-speech routes and when the cache is off', async () => {
+  const { px } = await bypassSetup()
+  assert.equal((await req(px.port, { path: '/api/tags' })).headers['x-openspeech-cache'], undefined)
+  const up = await startUpstream()
+  const off = await startProxy({ upstream: up.url })
+  assert.equal((await post(off.port, speech({ speed: 2 }))).headers['x-openspeech-cache'], undefined)
 })
 
 test('cache survives a proxy restart', async () => {

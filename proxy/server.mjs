@@ -29,6 +29,20 @@ const empty = (res, status) => {
   res.end()
 }
 
+function speechKey(body) {
+  let j
+  try {
+    j = JSON.parse(body.toString('utf8'))
+  } catch {
+    return null
+  }
+  if (j === null || typeof j !== 'object' || Array.isArray(j)) return null
+  if (Object.keys(j).sort().join(',') !== 'input,model,voice') return null
+  if (![j.model, j.voice, j.input].every((v) => typeof v === 'string')) return null
+  if (j.model.includes('\n') || j.voice.includes('\n')) return null
+  return cacheKey(j.model, j.voice, j.input)
+}
+
 export function createProxy(options = {}) {
   const {
     port = 11435,
@@ -107,14 +121,12 @@ export function createProxy(options = {}) {
     const body = await readBody(req, res)
     if (!body) return
 
+    // Only a body of exactly {model, voice, input} (all strings, no newline in model/voice,
+    // which would make the key ambiguous) is cacheable; anything else bypasses the cache.
     let key = null
     if (cache && pathname === '/v1/audio/speech') {
-      try {
-        const j = JSON.parse(body.toString('utf8'))
-        if ([j.model, j.voice, j.input].every((v) => typeof v === 'string')) {
-          key = cacheKey(j.model, j.voice, j.input)
-        }
-      } catch { /* not cacheable */ }
+      key = speechKey(body)
+      if (!key) setCache('bypass')
     }
     if (key) {
       const hit = await cache.lookup(key)
@@ -133,7 +145,7 @@ export function createProxy(options = {}) {
       }
       setCache('miss')
     }
-    forward(req, res, pathname, body, key)
+    forward(req, res, pathname, body, key, cache && pathname === '/v1/audio/speech' && !key)
   }
 
   function readBody(req, res) {
@@ -161,7 +173,7 @@ export function createProxy(options = {}) {
     })
   }
 
-  function forward(req, res, pathname, body, key) {
+  function forward(req, res, pathname, body, key, bypassed) {
     const headers = {}
     for (const [k, v] of Object.entries(req.headers)) {
       if (!HOP_BY_HOP.has(k) && !STRIP_UP.has(k)) headers[k] = v
@@ -177,6 +189,7 @@ export function createProxy(options = {}) {
           if (!HOP_BY_HOP.has(k) && !k.startsWith('access-control-')) rh[k] = v
         }
         let writer = null
+        if (bypassed) rh['x-openspeech-cache'] = 'bypass'
         if (key && ur.statusCode === 200) {
           writer = cache.beginWrite(key, ur.headers['content-type'] || 'audio/wav')
           rh['x-openspeech-cache'] = 'miss'
