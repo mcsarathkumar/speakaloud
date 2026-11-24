@@ -3,9 +3,11 @@ import { installChromeFake } from '../support/chrome-fake'
 import {
   DEFAULT_SETTINGS,
   clampSpeed,
+  isLocalBaseUrl,
   loadSettings,
   onSettingsChanged,
   saveSettings,
+  validateBaseUrl,
 } from '../../src/shared/settings'
 
 const fake = installChromeFake()
@@ -58,5 +60,43 @@ describe('settings storage', () => {
     onSettingsChanged(cb)
     await chrome.storage.session.set({ settings: { voice: 'x' } })
     expect(cb).not.toHaveBeenCalled()
+  })
+})
+
+describe('validateBaseUrl', () => {
+  it.each(['', '   '])('rejects an empty value %j', (input) => {
+    const r = validateBaseUrl(input)
+    expect(r.ok).toBe(false)
+  })
+
+  it('rejects a URL without a scheme and hints to add http://', () => {
+    const r = validateBaseUrl('localhost:11434')
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.message).toContain('http://')
+  })
+
+  it.each(['ftp://x', 'javascript:alert(1)', 'file:///etc/passwd', 'http://', 'not a url'])('rejects %s', (input) => {
+    expect(validateBaseUrl(input).ok).toBe(false)
+  })
+
+  it.each([
+    ['http://localhost:11434/', 'http://localhost:11434/'],
+    ['http://127.0.0.1:11435', 'http://127.0.0.1:11435'],
+    ['https://example.com', 'https://example.com'],
+    ['  http://localhost:11434  ', 'http://localhost:11434'],
+  ])('accepts %s', (input, url) => {
+    expect(validateBaseUrl(input)).toEqual({ ok: true, url })
+  })
+})
+
+describe('isLocalBaseUrl', () => {
+  it.each([
+    ['http://localhost:11434', true],
+    ['http://127.0.0.1:11435/', true],
+    ['https://localhost', false], // host permissions cover http:// only
+    ['https://example.com', false],
+    ['http://192.168.1.2:11434', false],
+  ])('%s → %s', (url, local) => {
+    expect(isLocalBaseUrl(url)).toBe(local)
   })
 })

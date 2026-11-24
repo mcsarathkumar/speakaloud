@@ -3,7 +3,14 @@ import { useEffect, useState } from 'preact/hooks'
 import type { PlaybackCommand, PlaybackEvent, Snapshot, TabRequest } from '../shared/messages'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
+import { HealthBanner } from '../ui/HealthBanner'
+import { useHealth, useSettings } from '../ui/hooks'
+import { currentPlatform } from '../ui/platform'
+import { SpeedSlider } from '../ui/SpeedSlider'
 import { Transport } from '../ui/Transport'
+import { VoiceSelect } from '../ui/VoiceSelect'
+
+const PLATFORM = currentPlatform()
 
 const INITIAL: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
 
@@ -26,6 +33,9 @@ function send(msg: PlaybackCommand | TabRequest): void {
 function Popup() {
   const [state, setState] = useState<PlaybackState>(INITIAL)
   const [tabId, setTabId] = useState<number | null>(null)
+  const [settings, update] = useSettings()
+  // Checked on open; "Read page" stays enabled when it fails (the reading itself reports the error too).
+  const [health, retry] = useHealth(settings?.baseUrl)
 
   useEffect(() => {
     let live = false // an evt/state arrived: it is newer than the snapshot reply
@@ -51,7 +61,18 @@ function Popup() {
   return (
     <main class="popup">
       <h1>openspeech_phonon</h1>
+      {health && <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />}
       <Transport state={state} tabId={tabId} onCommand={send} />
+      {settings && (
+        <div class="popup-settings">
+          <VoiceSelect
+            voices={health?.ok ? health.voices : []}
+            value={settings.voice}
+            onChange={(voice) => update({ voice })}
+          />
+          <SpeedSlider value={settings.speed} onChange={(speed) => update({ speed })} />
+        </div>
+      )}
     </main>
   )
 }

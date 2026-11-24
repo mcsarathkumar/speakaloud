@@ -21,7 +21,8 @@ export function clampSpeed(n: number): number {
   return Math.min(3, Math.max(0.5, n))
 }
 
-function sanitise(raw: unknown): Settings {
+/** Coerces stored (or patched) settings into a valid Settings, e.g. trailing slashes off baseUrl, speed clamped. */
+export function sanitise(raw: unknown): Settings {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const d = DEFAULT_SETTINGS
   return {
@@ -53,4 +54,35 @@ export function onSettingsChanged(cb: (s: Settings) => void): () => void {
   }
   chrome.storage.onChanged.addListener(listener)
   return () => chrome.storage.onChanged.removeListener(listener)
+}
+
+export type BaseUrlCheck = { ok: true; url: string } | { ok: false; message: string }
+
+const URL_HINT = 'Use a full http:// or https:// address, e.g. http://localhost:11434.'
+
+/** Validates a user-typed Ollama base URL before it is saved (trailing slashes are stripped by saveSettings). */
+export function validateBaseUrl(input: string): BaseUrlCheck {
+  const url = input.trim()
+  if (url === '') return { ok: false, message: `Enter the Ollama address. ${URL_HINT}` }
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    return { ok: false, message: `That is not a valid address. ${URL_HINT}` }
+  }
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(url) || (parsed.protocol !== 'http:' && parsed.protocol !== 'https:')) {
+    return { ok: false, message: `Only http:// and https:// addresses are supported. ${URL_HINT}` }
+  }
+  if (parsed.hostname === '') return { ok: false, message: `The address has no host. ${URL_HINT}` }
+  return { ok: true, url }
+}
+
+/** True when the extension's default host permissions (http://localhost/*, http://127.0.0.1/*) cover the URL. */
+export function isLocalBaseUrl(url: string): boolean {
+  try {
+    const u = new URL(url)
+    return u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')
+  } catch {
+    return false
+  }
 }

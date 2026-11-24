@@ -3,7 +3,24 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>openspeech_phonon</title>
+    <title>openspeech_phonon settings</title>
+    <style>
+      body { margin: 0; font: 14px/1.5 system-ui, sans-serif; color: #222; background: #fff; }
+      .options { max-width: 640px; margin: 0 auto; padding: 16px; }
+      h1 { font-size: 20px; }
+      h2 { font-size: 16px; margin: 20px 0 8px; }
+      section { border-top: 1px solid #ddd; }
+      .base-url, .row, .voice-select, .speed-slider { display: flex; gap: 8px; align-items: center; margin: 6px 0; flex-wrap: wrap; }
+      .base-url input { flex: 1; min-width: 200px; }
+      .field-error { color: #b00020; margin: 4px 0; }
+      .base-url-note { color: #6a4a00; margin: 4px 0; }
+      .check { display: block; margin: 4px 0; }
+      .health-banner { border: 1px solid #e0b4b4; background: #fff6f6; padding: 8px; margin: 8px 0; }
+      .health-fix { white-space: pre-wrap; background: #f4f4f4; padding: 6px; font-size: 13px; }
+      .health-actions { display: flex; gap: 6px; align-items: center; }
+      .speed-slider output { min-width: 3em; }
+      button { padding: 4px 10px; }
+    </style>
   </head>
   <body>
     <div id="app"></div>

@@ -40,12 +40,15 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
   url: string
   calls: { voice: string; input: string; origin?: string }[]
   rawBodies: Record<string, unknown>[]
+  /** Paths of requests refused with 403 by originPolicy 'block' (they never reach `calls`). */
+  rejected: string[]
   close(): Promise<void>
 }> {
   const voices = o.voices ?? ['alba', 'marius', 'jean']
   const models = o.models ?? ['phonon:latest']
   const calls: { voice: string; input: string; origin?: string }[] = []
   const rawBodies: Record<string, unknown>[] = []
+  const rejected: string[] = []
   let synthCount = 0
 
   const json = (res: ServerResponse, status: number, body: unknown) => {
@@ -62,6 +65,7 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
   const server = createServer(async (req, res) => {
     const origin = req.headers.origin
     if (o.originPolicy === 'block' && origin !== undefined) {
+      rejected.push((req.url ?? '').split('?')[0]!)
       res.writeHead(403)
       res.end()
       return
@@ -115,6 +119,7 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
     url: `http://127.0.0.1:${port}`,
     calls,
     rawBodies,
+    rejected,
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve())
