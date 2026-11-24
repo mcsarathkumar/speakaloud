@@ -1,0 +1,69 @@
+// Content-script message handling, free of chrome.* so it can be unit tested with jsdom.
+// Page text leaves the page only as the reply to 'content/extract' (to the extension's own worker).
+import type { ContentRequest, ContentResult, PlaybackEvent } from '../shared/messages'
+import type { SentenceItem } from '../shared/types'
+import { extractPage, extractSelection } from '../text/extract'
+
+export interface HighlightLike { show(range: Range | undefined): void; clear(): void }
+
+export interface ContentDeps {
+  doc: Document
+  /** Called once per extraction; null when highlighting is turned off in the settings. */
+  makeHighlighter(): Promise<HighlightLike | null>
+}
+
+type Reply = (r: ContentResult) => void
+
+export function createContentHandler(deps: ContentDeps) {
+  let items: SentenceItem[] = []
+  let ranges = new Map<number, Range>() // by item id, from the last extraction
+  let highlighter: HighlightLike | null = null
+
+  const safely = (fn: () => void) => {
+    try { fn() } catch { /* highlighting must never break the page or playback */ }
+  }
+
+  async function extract(mode: ContentRequest['mode'], reply: Reply): Promise<void> {
+    const prev = highlighter
+    safely(() => prev?.clear())
+    const doc = mode === 'selection' ? extractSelection(deps.doc) : extractPage(deps.doc)
+    if ('error' in doc) {
+      items = []
+      ranges = new Map()
+      reply({ items: [], error: doc.error })
+      return
+    }
+    items = doc.items
+    ranges = new Map(doc.items.map((it, i) => [it.id, doc.ranges[i]!]))
+    try {
+      highlighter = await deps.makeHighlighter()
+    } catch {
+      highlighter = null
+    }
+    // Items only: ranges stay in the page.
+    reply({ items: items.map(({ id, text, paragraph }) => ({ id, text, paragraph })) })
+  }
+
+  function onEvent(evt: PlaybackEvent): void {
+    if (evt.type === 'evt/sentence') {
+      const item = Number.isInteger(evt.index) ? items[evt.index] : undefined
+      safely(() => highlighter?.show(item ? ranges.get(item.id) : undefined))
+    } else if (evt.type === 'evt/state' && (evt.state?.status === 'idle' || evt.state?.status === 'error')) {
+      safely(() => highlighter?.clear())
+    }
+  }
+
+  return {
+    /** chrome.runtime.onMessage-shaped: returns true only when it will reply asynchronously. */
+    handle(msg: unknown, reply: Reply): true | undefined {
+      const type = (msg as { type?: unknown } | null)?.type
+      if (type === 'content/extract') {
+        const mode = (msg as ContentRequest).mode === 'selection' ? 'selection' : 'page'
+        void extract(mode, reply).catch(() => reply({ items: [], error: { kind: 'no-text', message: 'This page cannot be read.' } }))
+        return true
+      }
+      if (type === 'evt/sentence' || type === 'evt/state') onEvent(msg as PlaybackEvent)
+      return undefined
+    },
+  }
+}

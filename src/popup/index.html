@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>openspeech_phonon</title>
+    <style>
+      body { margin: 0; font: 13px/1.4 system-ui, sans-serif; min-width: 280px; }
+      .popup { padding: 12px; }
+      .popup h1 { font-size: 14px; margin: 0 0 8px; }
+      .transport-status { display: flex; justify-content: space-between; margin-bottom: 8px; }
+      .transport-controls { display: flex; gap: 4px; margin-bottom: 8px; }
+      .transport-controls button[data-main] { flex: 1; }
+      .transport-error { color: #b00020; }
+      .transport-fix { white-space: pre-wrap; background: #f4f4f4; color: #222; padding: 6px; font-size: 12px; }
+      button { padding: 4px 8px; }
+    </style>
   </head>
   <body>
     <div id="app"></div>

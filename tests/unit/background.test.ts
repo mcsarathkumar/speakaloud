@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
 import { DEFAULT_SETTINGS, saveSettings } from '../../src/shared/settings'
 import type { SentenceItem } from '../../src/shared/types'
+import { CONTENT_SCRIPT } from '../../src/background/tabs'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
 
@@ -219,5 +220,210 @@ describe('settings push', () => {
     await saveSettings({ voice: 'marius' })
     await flush()
     expect(sent).toHaveLength(1)
+  })
+})
+
+describe('tab/read', () => {
+  type TabMsg = { tabId: number; msg: { type: string; [k: string]: unknown } }
+  let tabSent: TabMsg[]
+  let extractReply: unknown
+  let executeScript: ReturnType<typeof vi.fn>
+  const errorState = (error: object) => ({
+    type: 'evt/state',
+    state: { status: 'error', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed, error },
+    sourceTabId: 7,
+  })
+
+  beforeEach(() => {
+    tabSent = []
+    extractReply = { items }
+    const tabs = chrome.tabs as unknown as Record<string, unknown>
+    tabs.sendMessage = vi.fn(async (tabId: number, msg: TabMsg['msg']) => {
+      tabSent.push({ tabId, msg })
+      if (msg.type === 'content/extract') return extractReply
+      return undefined
+    })
+    executeScript = vi.fn(async () => [])
+    ;(chrome.scripting as unknown as Record<string, unknown>).executeScript = executeScript
+  })
+
+  it('injects the content script, extracts and sends cmd/read for that tab (no response channel kept open)', async () => {
+    const d = dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    expect(d.returned).toBeUndefined()
+    await flush()
+    expect(executeScript).toHaveBeenCalledWith({ target: { tabId: 7 }, files: [CONTENT_SCRIPT] })
+    expect(tabSent).toEqual([{ tabId: 7, msg: { type: 'content/extract', mode: 'page' } }])
+    // No document yet: the worker creates it and delivers the read exactly once.
+    expect(createDocument).toHaveBeenCalledTimes(1)
+    expect(sent.map((m) => m.type)).toEqual(['cmd/configure', 'cmd/read'])
+    expect(sent[1]).toEqual({ type: 'cmd/read', items, sourceTabId: 7 })
+  })
+
+  it('passes the selection mode to the content script', async () => {
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'selection' })
+    await flush()
+    expect(tabSent[0]!.msg).toEqual({ type: 'content/extract', mode: 'selection' })
+  })
+
+  it('delivers cmd/read once when the document already exists', async () => {
+    offscreenOpen = true
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(createDocument).not.toHaveBeenCalled()
+    expect(sent).toEqual([{ type: 'cmd/read', items, sourceTabId: 7 }])
+  })
+
+  it('broadcasts a no-text error when the page cannot be injected (e.g. chrome:// pages)', async () => {
+    executeScript.mockRejectedValueOnce(new Error('Cannot access a chrome:// URL'))
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(sent).toEqual([errorState({ kind: 'no-text', message: 'This page cannot be read.' })])
+    expect(tabSent).toEqual([])
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it('broadcasts the same error when the content script does not answer', async () => {
+    ;(chrome.tabs as unknown as { sendMessage: ReturnType<typeof vi.fn> }).sendMessage.mockRejectedValueOnce(
+      new Error('Receiving end does not exist.'),
+    )
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(sent).toEqual([errorState({ kind: 'no-text', message: 'This page cannot be read.' })])
+  })
+
+  it('broadcasts the extraction error with the current voice and speed and does not read', async () => {
+    await saveSettings({ voice: 'alba', speed: 2 })
+    sent.length = 0
+    const error = { kind: 'no-text', message: 'Nothing to read on this page.' }
+    extractReply = { items: [], error }
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(sent).toEqual([
+      { type: 'evt/state', state: { status: 'error', index: 0, total: 0, voice: 'alba', speed: 2, error }, sourceTabId: 7 },
+    ])
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it('tells the previous source tab to clear its highlight before reading another tab', async () => {
+    offscreenOpen = true
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 5 } })
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(tabSent).toContainEqual({
+      tabId: 5,
+      msg: {
+        type: 'evt/state',
+        state: { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed },
+        sourceTabId: 5,
+      },
+    })
+    expect(sent).toEqual([{ type: 'cmd/read', items, sourceTabId: 7 }])
+  })
+
+  it('does not clear the tab it is about to read, and swallows a failed clear', async () => {
+    offscreenOpen = true
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 7 } })
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(tabSent.filter((m) => m.msg.type === 'evt/state')).toEqual([])
+
+    const tabs = chrome.tabs as unknown as { sendMessage: ReturnType<typeof vi.fn> }
+    tabs.sendMessage.mockImplementation(async (tabId: number, msg: TabMsg['msg']) => {
+      if (msg.type === 'evt/state') throw new Error('No tab with id: 5')
+      return extractReply
+    })
+    sent.length = 0
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 5 } })
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(sent).toEqual([{ type: 'cmd/read', items, sourceTabId: 7 }])
+  })
+})
+
+describe('source tab lifecycle', () => {
+  type TabEvent = { dispatch(...a: unknown[]): void }
+  const tabs = () => chrome.tabs as unknown as { onRemoved: TabEvent; onUpdated: TabEvent }
+
+  beforeEach(async () => {
+    offscreenOpen = true
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 5 } })
+  })
+
+  it('stops playback when the source tab is closed', async () => {
+    tabs().onRemoved.dispatch(5, { windowId: 1, isWindowClosing: false })
+    await flush()
+    expect(sent).toEqual([{ type: 'cmd/stop' }])
+  })
+
+  it('ignores other tabs being closed', async () => {
+    tabs().onRemoved.dispatch(6, { windowId: 1, isWindowClosing: false })
+    await flush()
+    expect(sent).toEqual([])
+  })
+
+  it('a stop with no document still clears the persisted snapshot', async () => {
+    offscreenOpen = false
+    tabs().onRemoved.dispatch(5, { windowId: 1, isWindowClosing: false })
+    await flush()
+    expect(await snapshot()).toBeUndefined()
+    expect(createDocument).not.toHaveBeenCalled()
+  })
+
+  it('stops playback when the source tab navigates to another URL', async () => {
+    tabs().onUpdated.dispatch(5, { status: 'loading', url: 'http://localhost/other.html' }, { id: 5 })
+    await flush()
+    expect(sent).toEqual([{ type: 'cmd/stop' }])
+  })
+
+  it('stops when the source tab starts loading and the URL is not visible to the extension', async () => {
+    tabs().onUpdated.dispatch(5, { status: 'loading' }, { id: 5 })
+    await flush()
+    expect(sent).toEqual([{ type: 'cmd/stop' }])
+  })
+
+  it('ignores loading events of other tabs, completed loads and same-document hash changes', async () => {
+    await chrome.storage.session.set({ sourceUrl: { tabId: 5, url: 'http://localhost/a.html' } })
+    tabs().onUpdated.dispatch(6, { status: 'loading', url: 'http://localhost/x' }, { id: 6 })
+    tabs().onUpdated.dispatch(5, { status: 'complete' }, { id: 5 })
+    tabs().onUpdated.dispatch(5, { title: 'New title' }, { id: 5 })
+    tabs().onUpdated.dispatch(5, { status: 'loading', url: 'http://localhost/a.html#section' }, { id: 5 })
+    await flush()
+    expect(sent).toEqual([])
+  })
+
+  it('remembers the URL of the tab it reads', async () => {
+    const tabs2 = chrome.tabs as unknown as Record<string, unknown>
+    tabs2.sendMessage = vi.fn(async () => ({ items }))
+    dispatch({ type: 'tab/read', tabId: 9, mode: 'page' })
+    await flush()
+    expect((await chrome.storage.session.get('sourceUrl')).sourceUrl).toEqual({ tabId: 9, url: 'http://localhost/9' })
+  })
+})
+
+describe('event relay to the source tab', () => {
+  let tabSent: { tabId: number; msg: unknown }[]
+  beforeEach(() => {
+    tabSent = []
+    ;(chrome.tabs as unknown as Record<string, unknown>).sendMessage = vi.fn(async (tabId: number, msg: unknown) => {
+      tabSent.push({ tabId, msg })
+      throw new Error('Receiving end does not exist.') // a tab without the content script must not break anything
+    })
+  })
+
+  it('relays evt/state, evt/sentence and evt/doc to sourceTabId', async () => {
+    const evts = [
+      { type: 'evt/doc', items, sourceTabId: 4 },
+      { type: 'evt/state', state: { status: 'playing', index: 1, total: 3, voice: 'v', speed: 1 }, sourceTabId: 4 },
+      { type: 'evt/sentence', index: 1, sourceTabId: 4 },
+    ]
+    for (const e of evts) expect(dispatch(e).returned).toBeUndefined()
+    await flush()
+    expect(tabSent).toEqual(evts.map((msg) => ({ tabId: 4, msg })))
+  })
+
+  it('does not relay events without a source tab', async () => {
+    dispatch({ type: 'evt/sentence', index: 1, sourceTabId: null })
+    await flush()
+    expect(tabSent).toEqual([])
   })
 })

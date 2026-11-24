@@ -33,6 +33,7 @@ export interface MockOptions {
   failFromCall?: number
   voices?: string[]
   models?: string[]
+  audioMs?: number // length of every synthesized WAV, default 300
 }
 
 export async function startMockOllama(o: MockOptions = {}): Promise<{
@@ -99,7 +100,7 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
       }
       if (o.synthDelayMs) await new Promise((r) => setTimeout(r, o.synthDelayMs))
       if (res.destroyed) return
-      const wav = makeWav(300, 440, true)
+      const wav = makeWav(o.audioMs ?? 300, 440, true)
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Transfer-Encoding': 'chunked' })
       res.write(wav.subarray(0, 44))
       res.end(wav.subarray(44))

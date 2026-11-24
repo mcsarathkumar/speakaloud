@@ -33,8 +33,19 @@ async function serveFixtures(): Promise<{ server: Server; port: number }> {
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] ?? 'application/octet-stream' })
     createReadStream(file).pipe(res)
   })
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  // Same host as pageUrl(), so the `http://localhost/*` host permission matches deterministically.
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, 'localhost', resolve)
+  })
   return { server, port: (server.address() as AddressInfo).port }
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise<void>((resolve) => {
+    server.close(() => resolve())
+    server.closeAllConnections()
+  })
 }
 
 export async function launchWithExtension(o?: Parameters<typeof startMockOllama>[0]): Promise<{
@@ -50,19 +61,35 @@ export async function launchWithExtension(o?: Parameters<typeof startMockOllama>
     throw new Error(`No built extension in ${EXTENSION_PATH}: run \`npx vite build\` (or \`npm run e2e\`).`)
   }
   const mock = await startMockOllama(o)
-  const { server, port } = await serveFixtures()
-  const userDataDir = await mkdtemp(path.join(tmpdir(), 'openspeech-e2e-'))
-  const context = await chromium.launchPersistentContext(userDataDir, extensionLaunchOptions)
-  const sw = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'))
-  const extensionId = new URL(sw.url()).host
-
-  const setSettings = async (p: Partial<Settings>) => {
-    await sw.evaluate(async (patch) => {
-      const cur = ((await chrome.storage.sync.get('settings')).settings ?? {}) as object
-      await chrome.storage.sync.set({ settings: { ...cur, ...patch } })
-    }, p)
+  let fixtures: { server: Server; port: number } | undefined
+  let userDataDir: string | undefined
+  let context: BrowserContext | undefined
+  let sw: Worker
+  let setSettings: (p: Partial<Settings>) => Promise<void>
+  try {
+    fixtures = await serveFixtures()
+    userDataDir = await mkdtemp(path.join(tmpdir(), 'openspeech-e2e-'))
+    context = await chromium.launchPersistentContext(userDataDir, extensionLaunchOptions)
+    const ctx = context
+    sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'))
+    const worker = sw
+    setSettings = async (p: Partial<Settings>) => {
+      await worker.evaluate(async (patch) => {
+        const cur = ((await chrome.storage.sync.get('settings')).settings ?? {}) as object
+        await chrome.storage.sync.set({ settings: { ...cur, ...patch } })
+      }, p)
+    }
+    await setSettings({ baseUrl: mock.url })
+  } catch (err) {
+    // Partial failure: release whatever was started, without masking the original error.
+    try { await context?.close() } catch { /* ignore */ }
+    try { await mock.close() } catch { /* ignore */ }
+    try { if (fixtures) await closeServer(fixtures.server) } catch { /* ignore */ }
+    try { if (userDataDir) await rm(userDataDir, { recursive: true, force: true }) } catch { /* ignore */ }
+    throw err
   }
-  await setSettings({ baseUrl: mock.url })
+  const { server, port } = fixtures
+  const extensionId = new URL(sw.url()).host
 
   return {
     context,
@@ -74,10 +101,7 @@ export async function launchWithExtension(o?: Parameters<typeof startMockOllama>
     async close() {
       await context.close().catch(() => {})
       await mock.close()
-      await new Promise<void>((resolve) => {
-        server.close(() => resolve())
-        server.closeAllConnections()
-      })
+      await closeServer(server)
       await rm(userDataDir, { recursive: true, force: true })
     },
   }

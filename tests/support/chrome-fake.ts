@@ -35,7 +35,40 @@ class FakeArea {
   }
 }
 
-/** Installs a minimal in-memory chrome.storage (sync, session, onChanged) on globalThis. */
+/** A chrome.events.Event stand-in whose listeners tests can fire synchronously. */
+export class FakeEvent<L extends (...args: never[]) => unknown> {
+  listeners: L[] = []
+  addListener = (l: L) => void this.listeners.push(l)
+  removeListener = (l: L) => void (this.listeners = this.listeners.filter((x) => x !== l))
+  hasListener = (l: L) => this.listeners.includes(l)
+  dispatch(...args: Parameters<L>): void {
+    for (const l of [...this.listeners]) l(...args)
+  }
+}
+
+type TabListener = (...args: never[]) => unknown
+
+function makeTabs() {
+  return {
+    // Tests replace these with spies; the defaults behave like a tab with no receiver.
+    sendMessage: async (_tabId: number, _msg: unknown): Promise<unknown> => {
+      throw new Error('Could not establish connection. Receiving end does not exist.')
+    },
+    get: async (tabId: number) => ({ id: tabId, url: `http://localhost/${tabId}` }),
+    query: async (_q: object): Promise<{ id?: number }[]> => [],
+    onRemoved: new FakeEvent<TabListener>(),
+    onUpdated: new FakeEvent<TabListener>(),
+  }
+}
+
+function makeScripting() {
+  return { executeScript: async (_o: object): Promise<unknown[]> => [] }
+}
+
+/**
+ * Installs a minimal in-memory chrome.storage (sync, session, onChanged) plus chrome.tabs
+ * (sendMessage, get, query, onRemoved, onUpdated) and chrome.scripting.executeScript on globalThis.
+ */
 export function installChromeFake(): { reset(): void } {
   const listeners = new Set<ChangeListener>()
   const emit = (changes: Changes, area: string) => {
@@ -47,14 +80,15 @@ export function installChromeFake(): { reset(): void } {
     addListener: (l: ChangeListener) => void listeners.add(l),
     removeListener: (l: ChangeListener) => void listeners.delete(l),
   }
-  ;(globalThis as unknown as { chrome: unknown }).chrome = {
-    storage: { sync, session, onChanged },
-  }
+  const c = { storage: { sync, session, onChanged }, tabs: makeTabs(), scripting: makeScripting() }
+  ;(globalThis as unknown as { chrome: unknown }).chrome = c
   return {
     reset() {
       sync.data = {}
       session.data = {}
       listeners.clear()
+      c.tabs = makeTabs()
+      c.scripting = makeScripting()
     },
   }
 }

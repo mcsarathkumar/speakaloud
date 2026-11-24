@@ -1,11 +1,14 @@
-// Service worker: offscreen lifecycle, config push and snapshot persistence.
-// Task 9 adds tab routing, content scripts, context menu and commands.
-import type { PlaybackCommand, PlaybackEvent, Snapshot } from '../shared/messages'
+// Service worker: offscreen lifecycle, config push, snapshot persistence and tab routing
+// (content script injection, tab/read, event relay to the source tab, source tab lifecycle).
+import type { PlaybackCommand, PlaybackEvent, Snapshot, TabRequest } from '../shared/messages'
 import { loadSettings, onSettingsChanged } from '../shared/settings'
 import type { SentenceItem } from '../shared/types'
+import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
 
 export const OFFSCREEN_PATH = 'src/offscreen/offscreen.html'
 const SNAPSHOT_KEY = 'snapshot'
+/** URL of the tab last read ({tabId, url}), to tell a same-document #hash change from a navigation. */
+const SOURCE_URL_KEY = 'sourceUrl'
 
 /** What survives the offscreen document being closed (Chrome closes it ~30 s after audio stops). */
 export interface StoredSnapshot { items: SentenceItem[]; index: number; sourceTabId: number | null }
@@ -69,6 +72,7 @@ function persist(fn: () => Promise<void>): void {
 }
 
 function onEvent(evt: PlaybackEvent): void {
+  relayToTab(evt)
   if (evt.type === 'evt/doc') {
     const snap: StoredSnapshot = { items: evt.items, index: 0, sourceTabId: evt.sourceTabId }
     persist(() => chrome.storage.session.set({ [SNAPSHOT_KEY]: snap }))
@@ -133,14 +137,86 @@ async function onCommand(cmd: PlaybackCommand, reply: (r: Snapshot) => void): Pr
   if (await ensureOffscreen()) await send(cmd)
 }
 
+/**
+ * A command the worker itself issues. The worker never receives its own runtime.sendMessage, so it takes the
+ * route a broadcast would: an existing document gets it directly; otherwise onCommand creates the document
+ * (or, for stop/pause, waits for one being created) and delivers it once.
+ * Known limitation (no dedupe protocol): a command *broadcast by a UI page* while the document is being
+ * created can reach the new document directly and again via onCommand's re-send. That is harmless for the
+ * idempotent commands; UI pages therefore never send navigation commands while idle (see src/ui/Transport.tsx).
+ */
+async function deliver(cmd: PlaybackCommand): Promise<void> {
+  if (!creating && (await hasOffscreen())) await send(cmd)
+  await onCommand(cmd, () => {})
+}
+
+/** Broadcast a state that did not come from the document (UI pages listen for evt/state). */
+async function broadcast(evt: PlaybackEvent): Promise<void> {
+  try {
+    await chrome.runtime.sendMessage(evt)
+  } catch {
+    /* no UI open */
+  }
+}
+
+async function readTab(tabId: number, mode: 'page' | 'selection'): Promise<void> {
+  const [result, s] = await Promise.all([extractFromTab(tabId, mode), loadSettings()])
+  if (result.error || result.items.length === 0) {
+    const error = result.error ?? { kind: 'no-text' as const, message: 'Nothing to read on this page.' }
+    await broadcast({ type: 'evt/state', state: errorState(s, error), sourceTabId: tabId })
+    return
+  }
+  // The read below replaces whatever was playing; the tab that was being read must drop its highlight.
+  const prev = (await readSnapshot())?.sourceTabId
+  if (prev != null && prev !== tabId) await clearTab(prev, s)
+  const url = await tabUrl(tabId)
+  if (url) await chrome.storage.session.set({ [SOURCE_URL_KEY]: { tabId, url } })
+  await deliver({ type: 'cmd/read', items: result.items, sourceTabId: tabId })
+}
+
+function onTabRequest(req: TabRequest): void {
+  if (req.type === 'tab/read' && Number.isInteger(req.tabId)) void readTab(req.tabId, req.mode).catch(() => {})
+  // 'tab/open-pdf' arrives with the PDF viewer (Task 11).
+}
+
+/** The worker may have been suspended since the read started, so the source tab comes from storage. */
+async function sourceTabId(): Promise<number | null> {
+  return (await readSnapshot())?.sourceTabId ?? null
+}
+
 chrome.runtime.onMessage.addListener((msg: { type?: unknown }, _sender, sendResponse) => {
   const type = typeof msg?.type === 'string' ? msg.type : ''
   if (type.startsWith('cmd/')) {
     void onCommand(msg as PlaybackCommand, sendResponse).catch(() => {})
     return type === 'cmd/get-snapshot' ? true : undefined
   }
-  if (type.startsWith('evt/')) onEvent(msg as PlaybackEvent)
+  if (type.startsWith('tab/')) onTabRequest(msg as TabRequest)
+  else if (type.startsWith('evt/')) onEvent(msg as PlaybackEvent)
   return undefined
+})
+
+// Closing the tab being read ends the reading.
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void (async () => {
+    if ((await sourceTabId()) === tabId) await deliver({ type: 'cmd/stop' })
+  })().catch(() => {})
+})
+
+// Navigating the tab being read ends the reading too: its text and highlight ranges are gone. A reload counts as
+// well, and so does any load whose URL the extension cannot see (activeTab is revoked by the navigation itself).
+// A #fragment change on the same document does not.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (changeInfo.status !== 'loading') return
+  void (async () => {
+    if ((await sourceTabId()) !== tabId) return
+    const src = (await chrome.storage.session.get(SOURCE_URL_KEY))[SOURCE_URL_KEY] as
+      | { tabId: number; url: string }
+      | undefined
+    if (changeInfo.url && src?.tabId === tabId && changeInfo.url !== src.url && sameDocument(changeInfo.url, src.url)) {
+      return
+    }
+    await deliver({ type: 'cmd/stop' })
+  })().catch(() => {})
 })
 
 onSettingsChanged((s) => {
