@@ -115,6 +115,15 @@ async function relaySnapshot(): Promise<Snapshot> {
 
 async function onCommand(cmd: PlaybackCommand, reply: (r: Snapshot) => void): Promise<void> {
   if (NO_CREATE.has(cmd.type)) {
+    // A document being created missed this broadcast (or is not listening yet): deliver stop/pause after
+    // creation, or the command re-sent by the creation would start playback after the user stopped it.
+    // Both are idempotent, so a duplicate delivery is harmless.
+    if (creating && (cmd.type === 'cmd/stop' || cmd.type === 'cmd/pause')) {
+      await creating.catch(() => false)
+      await send(cmd)
+      if (cmd.type === 'cmd/stop') persist(() => chrome.storage.session.remove(SNAPSHOT_KEY))
+      return
+    }
     const open = await hasOffscreen()
     if (cmd.type === 'cmd/get-snapshot') reply(open ? await relaySnapshot() : await snapshotFromStorage())
     else if (cmd.type === 'cmd/stop' && !open) persist(() => chrome.storage.session.remove(SNAPSHOT_KEY))

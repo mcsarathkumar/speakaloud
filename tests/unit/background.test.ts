@@ -111,6 +111,27 @@ describe('worker command routing', () => {
     dispatch({ type: 'cmd/stop' })
     await flush()
     expect(await snapshot()).toBeUndefined()
+    expect(createDocument).not.toHaveBeenCalled()
+    expect(sent).toEqual([])
+  })
+
+  it.each(['cmd/stop', 'cmd/pause'])('delivers %s that arrives while the document is being created', async (type) => {
+    dispatch({ type: 'cmd/read', items, sourceTabId: 7 })
+    dispatch({ type })
+    await flush()
+    expect(createDocument).toHaveBeenCalledTimes(1)
+    expect(sent.map((m) => m.type)).toEqual(['cmd/configure', 'cmd/read', type])
+  })
+
+  it('a stop during creation leaves no persisted snapshot', async () => {
+    // The fake has no offscreen document, so its `evt/state idle` never arrives; the worker's own
+    // handling of the delivered stop must leave the snapshot cleared.
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 5 } })
+    dispatch({ type: 'cmd/read', items, sourceTabId: 7 })
+    dispatch({ type: 'cmd/stop' })
+    await flush()
+    expect(sent.map((m) => m.type)).toEqual(['cmd/configure', 'cmd/restore', 'cmd/read', 'cmd/stop'])
+    expect(await snapshot()).toBeUndefined()
   })
 })
 
