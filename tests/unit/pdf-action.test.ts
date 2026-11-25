@@ -31,10 +31,15 @@ describe('pdfActionFor', () => {
 })
 
 describe('originPattern', () => {
-  it('is the origin match pattern for http(s) and null for file URLs', () => {
+  it('is the origin match pattern for http(s), file:///* for file URLs, and null for anything else', () => {
     expect(originPattern('https://example.com:8443/a/b.pdf?q')).toBe('https://example.com:8443/*')
     expect(originPattern('http://localhost:3000/x.pdf')).toBe('http://localhost:3000/*')
-    expect(originPattern('file:///a.pdf')).toBeNull()
+    expect(originPattern('http://x/a.pdf')).toBe('http://x/*')
+    expect(originPattern('file:///a/b.pdf')).toBe('file:///*')
+    expect(originPattern('file:///a.pdf')).toBe('file:///*')
+    for (const u of ['chrome://settings', 'data:application/pdf;base64,AA', 'blob:x', 'ftp://e.com/a.pdf', 'nope', '']) {
+      expect(originPattern(u)).toBeNull()
+    }
   })
 })
 
@@ -83,12 +88,28 @@ describe('openInPdfReader', () => {
     expect(send).not.toHaveBeenCalled()
   })
 
-  it('asks no host permission for file URLs (the viewer explains file access)', async () => {
-    const p = perms(false, false)
+  it('asks for file:///* when a file URL is not yet allowed, and opens only when granted', async () => {
+    const p = perms(false, true)
     const send = vi.fn()
     expect(await openInPdfReader(9, 'file:///Users/me/a.pdf', p, send)).toBe('opened')
-    expect(p.contains).not.toHaveBeenCalled()
+    expect(p.contains).toHaveBeenCalledWith({ origins: ['file:///*'] })
+    expect(p.request).toHaveBeenCalledWith({ origins: ['file:///*'] })
+    expect(send).toHaveBeenCalledWith({ type: 'tab/open-pdf', tabId: 9 })
+  })
+
+  it('opens a file URL without asking when file:///* is already granted', async () => {
+    const p = perms(true, false)
+    const send = vi.fn()
+    expect(await openInPdfReader(9, 'file:///Users/me/a.pdf', p, send)).toBe('opened')
     expect(p.request).not.toHaveBeenCalled()
     expect(send).toHaveBeenCalledWith({ type: 'tab/open-pdf', tabId: 9 })
+  })
+
+  it('does not open a file URL when the user declines local-file access', async () => {
+    const p = perms(false, false)
+    const send = vi.fn()
+    expect(await openInPdfReader(9, 'file:///Users/me/a.pdf', p, send)).toBe('denied')
+    expect(p.request).toHaveBeenCalledWith({ origins: ['file:///*'] })
+    expect(send).not.toHaveBeenCalled()
   })
 })

@@ -1,5 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
-import { describeLoadError, parseSrc, pdfTitleFrom, settle, FILE_ACCESS_HINT, NO_TEXT_MESSAGE } from '../../src/pdf/pdf-errors'
+import {
+  describeLoadError,
+  parseSrc,
+  pdfTitleFrom,
+  settle,
+  FILE_ACCESS_HINT,
+  FILE_PERMISSION_MESSAGE,
+  FILE_UNREADABLE_MESSAGE,
+  NO_TEXT_MESSAGE,
+} from '../../src/pdf/pdf-errors'
 
 const named = (name: string, message = 'x') => Object.assign(new Error(message), { name })
 
@@ -24,6 +33,42 @@ describe('describeLoadError', () => {
     expect(e.message).toContain('Allow access to file URLs')
     expect(e.detail).toContain('chrome://extensions/?id=abc')
     expect(FILE_ACCESS_HINT).toContain('Allow access to file URLs')
+  })
+  it('file URL, "Allow access to file URLs" off: tells the user to turn the toggle on', () => {
+    const e = describeLoadError(named('LoadError'), src('file:///a.pdf'), 'abc', { allowed: false, granted: true })
+    expect(e.kind).toBe('file-access')
+    expect(e.message).toBe(FILE_ACCESS_HINT)
+    expect(e.message).toContain('reload this tab')
+    expect(e.detail).toContain('chrome://extensions/?id=abc')
+  })
+  it('file URL, toggle on but file:///* not granted: asks for permission, not the toggle', () => {
+    const e = describeLoadError(named('LoadError'), src('file:///a.pdf'), 'abc', { allowed: true, granted: false })
+    expect(e.kind).toBe('file-permission')
+    expect(e.message).toBe('openspeech_phonon needs permission to read local files.')
+    expect(e.message).toBe(FILE_PERMISSION_MESSAGE)
+    expect(e.message).not.toContain('Allow access to file URLs')
+  })
+  it('file URL, toggle on and permission granted: the file itself could not be read', () => {
+    const e = describeLoadError(named('LoadError'), src('file:///a.pdf'), 'abc', { allowed: true, granted: true })
+    expect(e.kind).toBe('file-unreadable')
+    expect(e.message).toBe('Could not read the file. It may have been moved, deleted or is not readable.')
+    expect(e.message).toBe(FILE_UNREADABLE_MESSAGE)
+  })
+  it('file URL that read as zero bytes is unreadable whatever the access state', () => {
+    const empty = Object.assign(named('LoadError'), { reason: 'empty' })
+    expect(describeLoadError(empty, src('file:///a.pdf'), 'abc')).toMatchObject({ kind: 'file-unreadable' })
+    expect(describeLoadError(empty, src('file:///a.pdf'), 'abc', { allowed: false, granted: false })).toMatchObject({
+      kind: 'file-unreadable',
+    })
+  })
+  it('keeps the technical reason of a failed read as debug', () => {
+    const err = Object.assign(named('LoadError'), { reason: 'error', debug: 'XHR failed (status 0)' })
+    expect(describeLoadError(err, src('file:///a.pdf'), 'abc', { allowed: true, granted: false }).debug).toBe(
+      'XHR failed (status 0)',
+    )
+    expect(describeLoadError(err, src('file:///a.pdf'), 'abc', { allowed: true, granted: true }).debug).toBe(
+      'XHR failed (status 0)',
+    )
   })
   it('reports password-protected and invalid PDFs clearly', () => {
     expect(describeLoadError(named('PasswordException'), src('https://e.com/a.pdf'), 'abc')).toMatchObject({

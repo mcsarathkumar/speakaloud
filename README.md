@@ -137,8 +137,16 @@ listened to, so keep that directory private.
 - **PDFs**: on a tab showing a `.pdf`, the popup offers **Read this PDF**, which opens it in the extension's viewer
   (for other pages it offers **Open current tab in PDF reader**). For a website's PDF, Chrome asks once for access to
   that site: the viewer has to download the file. In the viewer, click **Read PDF**.
-- **Local PDFs** (`file://`): turn on **Allow access to file URLs** on the extension's details page in
-  `chrome://extensions`, then reload the tab.
+- **Local PDFs** (`file://`): Chrome needs two things before the extension can read a file from your computer, and
+  both are required:
+  1. **Allow access to file URLs** turned on for openspeech_phonon (its details page in `chrome://extensions`).
+     Without it the viewer says so and links to that page; turn it on, then reload the viewer tab.
+  2. Access to local files granted to the extension. Click **Read this PDF** in the popup and Chrome asks to allow
+     access to your local files: accept. (If you open the viewer some other way, it shows
+     **Allow access to local files**, which asks the same and reloads the tab.)
+
+  If both are on and the PDF still does not open, the viewer says the file could not be read (it may have been moved,
+  deleted or is not readable), with the technical reason in small print.
 - **Scanned PDFs** have no text layer and are not read. There is no OCR in v1.
 - **Options page**: Ollama address, voice (with **Test voice**), speed, sentence highlight and scroll-follow toggles.
 
@@ -150,7 +158,8 @@ listened to, so keep that directory private.
     and the voice name, and asks for the model list and voices;
   - the PDF you chose to read, which the viewer downloads (or reads from disk for `file://`).
 
-  These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/pdf/viewer.ts`).
+  These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/pdf/viewer.ts`,
+  `src/pdf/file-access.ts`).
   PDF.js is bundled, not loaded from a CDN.
 - Settings (Ollama address, voice, speed, highlight and scroll toggles) live in `chrome.storage.sync`. If Chrome sync is
   on, Chrome may copy them to your other signed-in devices. They contain nothing else.
@@ -176,8 +185,8 @@ listened to, so keep that directory private.
 - Only the top frame of a page is read. Text inside iframes and shadow DOM is not.
 - In incognito windows the extension works only if you allow it there (**Allow in Incognito** on its details page in
   `chrome://extensions`).
-- Access you grant to a site for reading its PDFs stays until you remove it (the extension's details page in
-  `chrome://extensions`, **Site access**).
+- Access you grant to a site (or to local files) for reading its PDFs stays until you remove it (the extension's
+  details page in `chrome://extensions`, **Site access**).
 - The read's sentences are rewritten to `chrome.storage.session` (10 MB quota) as the read moves on. A very long PDF
   could exceed that quota; the read still plays, but it may then not survive Chrome closing the audio document while
   paused.

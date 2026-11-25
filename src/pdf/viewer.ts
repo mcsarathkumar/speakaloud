@@ -9,9 +9,9 @@ import { DEFAULT_SETTINGS, loadSettings, type Settings } from '../shared/setting
 import type { PlaybackState } from '../shared/types'
 import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from './pdf-errors'
+import { loadError, loadErrorNotice, readFileUrl } from './file-access'
 import { buildPdfItems, groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from './pdf-text'
-import { renderToolbar, type Notice, type ViewerToolbarProps } from './viewer-ui'
-import { originPattern } from '../popup/pdf-action'
+import { renderToolbar, type ViewerToolbarProps } from './viewer-ui'
 
 GlobalWorkerOptions.workerSrc = workerSrc
 
@@ -22,30 +22,6 @@ const MAX_PAGES = 2000
 const READING = 'os-reading'
 
 type Span = { page: number; itemIndexes: number[] }
-
-function loadError(message: string): Error {
-  return Object.assign(new Error(message), { name: 'LoadError' })
-}
-
-/** fetch() cannot read file: URLs; an extension page can with XHR once "Allow access to file URLs" is on. */
-function readFileUrl(url: string): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest()
-    xhr.open('GET', url)
-    xhr.responseType = 'arraybuffer'
-    xhr.onload = () => {
-      const buf = xhr.response as ArrayBuffer | null
-      if ((xhr.status === 0 || xhr.status === 200) && buf && buf.byteLength > 0) resolve(new Uint8Array(buf))
-      else reject(loadError(`Could not read ${url}`))
-    }
-    xhr.onerror = () => reject(loadError(`Could not read ${url}`))
-    try {
-      xhr.send()
-    } catch {
-      reject(loadError(`Could not read ${url}`))
-    }
-  })
-}
 
 async function loadBytes(src: URL): Promise<Uint8Array> {
   if (src.protocol === 'file:') return readFileUrl(src.href)
@@ -242,17 +218,12 @@ async function main(): Promise<void> {
     const data = await loadBytes(src)
     doc = await getDocument({ data, useWasm: false }).promise
   } catch (err) {
-    const e = describeLoadError(err, src, chrome.runtime.id)
-    const notice: Notice = { kind: e.kind, message: e.message, detail: e.detail }
-    const pattern = originPattern(src.href)
-    if (e.kind === 'network' && pattern) {
-      notice.action = {
-        label: `Allow access to ${src.host}`,
-        run: () => {
-          chrome.permissions.request({ origins: [pattern] }).then((ok) => ok && location.reload()).catch(() => {})
-        },
-      }
-    }
+    const notice = await loadErrorNotice(err, src, {
+      extensionId: chrome.runtime.id,
+      isAllowedFileSchemeAccess: () => chrome.extension.isAllowedFileSchemeAccess(),
+      permissions: chrome.permissions,
+      reload: () => location.reload(),
+    })
     show({ notice })
     return
   }

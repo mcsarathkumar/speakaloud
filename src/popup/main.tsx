@@ -76,7 +76,10 @@ function Popup() {
     if (tabId === null || !target.url) return
     setPdfNote(null)
     void openInPdfReader(tabId, target.url, chrome.permissions, send).then((r) => {
-      if (r === 'denied') setPdfNote('Without access to this site the PDF cannot be read.')
+      if (r === 'denied') {
+        const local = target.url!.startsWith('file:')
+        setPdfNote(`Without access to ${local ? 'local files' : 'this site'} the PDF cannot be read.`)
+      }
     })
   }
 

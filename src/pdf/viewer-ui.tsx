@@ -21,7 +21,10 @@ export interface Notice {
   kind: string
   message: string
   detail?: string
-  action?: { label: string; run(): void }
+  /** A short technical note on the failure (e.g. "XHR failed (status 0)"), shown small. */
+  debug?: string
+  /** A button; when run() resolves to a message (e.g. the user declined), it is shown under the button. */
+  action?: { label: string; run(): void | Promise<string | undefined | void> }
 }
 
 export interface ViewerToolbarProps {
@@ -51,6 +54,8 @@ export function ViewerToolbar({ tabId, items, notice, localState, onSentence, on
   const [health, retry] = useHealth(settings?.baseUrl)
   const settingsRef = useRef<Settings>(DEFAULT_SETTINGS)
   settingsRef.current = settings ?? DEFAULT_SETTINGS
+  const [actionNote, setActionNote] = useState<string | null>(null)
+  useEffect(() => setActionNote(null), [notice])
   const cb = useRef({ onSentence, onIdle })
   cb.current = { onSentence, onIdle }
 
@@ -139,9 +144,21 @@ export function ViewerToolbar({ tabId, items, notice, localState, onSentence, on
           <p role={notice.kind === 'loading' ? 'status' : 'alert'}>{notice.message}</p>
           {notice.detail && <p class="pdf-notice-detail">{notice.detail}</p>}
           {notice.action && (
-            <button type="button" onClick={notice.action.run}>
+            <button
+              type="button"
+              onClick={() => {
+                const run = notice.action!.run()
+                if (run) void run.then((note) => note && setActionNote(note))
+              }}
+            >
               {notice.action.label}
             </button>
+          )}
+          {actionNote && <p class="pdf-notice-result" role="status">{actionNote}</p>}
+          {notice.debug && (
+            <p class="pdf-notice-debug">
+              <small>{notice.debug}</small>
+            </p>
           )}
         </section>
       )}

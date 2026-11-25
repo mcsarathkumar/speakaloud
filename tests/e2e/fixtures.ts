@@ -2,7 +2,7 @@
 // `npx vite build` first) against a mock Ollama (launchWithExtension) or a real one (launchWithOllama). Set OPENSPEECH_CHROME to a Chrome/Chromium binary
 // when Playwright's own chromium is not installed (e.g. a cached Chrome for Testing).
 import { createReadStream, existsSync, statSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -111,17 +111,54 @@ async function launchCore(baseUrl: string, launchOptions: LaunchOptions = extens
   }
 }
 
-/** `launchOptions` defaults to extensionLaunchOptions (the autoplay-policy spec launches without that flag). */
+export interface PatchedExtension {
+  /** Match patterns appended to the manifest's host_permissions, e.g. ['file:///*'] (as if the user had granted them). */
+  extraHostPermissions?: string[]
+}
+
+/**
+ * Copies dist/ to a temp dir with the manifest patched as `patch` says, and returns that dir plus `launchOptions` with
+ * the extension path pointing at it. Used where a permission prompt would be needed: Playwright cannot click one.
+ */
+async function patchedExtension(patch: PatchedExtension, launchOptions: LaunchOptions): Promise<{ dir: string; launchOptions: LaunchOptions }> {
+  const dir = await mkdtemp(path.join(tmpdir(), 'openspeech-ext-'))
+  try {
+    await cp(EXTENSION_PATH, dir, { recursive: true })
+    const file = path.join(dir, 'manifest.json')
+    const manifest = JSON.parse(await readFile(file, 'utf8')) as { host_permissions?: string[] }
+    manifest.host_permissions = [...(manifest.host_permissions ?? []), ...(patch.extraHostPermissions ?? [])]
+    await writeFile(file, JSON.stringify(manifest, null, 2))
+  } catch (err) {
+    await rm(dir, { recursive: true, force: true }).catch(() => {})
+    throw err
+  }
+  const args = (launchOptions.args ?? []).map((a) => a.split(EXTENSION_PATH).join(dir))
+  return { dir, launchOptions: { ...launchOptions, args } }
+}
+
+/**
+ * `launchOptions` defaults to extensionLaunchOptions (the autoplay-policy spec launches without that flag). With
+ * `patch`, a patched copy of dist/ is loaded instead of dist/ itself (see PatchedExtension).
+ */
 export async function launchWithExtension(
   o?: Parameters<typeof startMockOllama>[0],
   launchOptions?: LaunchOptions,
+  patch?: PatchedExtension,
 ): Promise<Launched & { mock: Awaited<ReturnType<typeof startMockOllama>> }> {
   const mock = await startMockOllama(o)
   let core: Launched
+  let patchedDir: string | undefined
   try {
-    core = await launchCore(mock.url, launchOptions)
+    let opts = launchOptions
+    if (patch) {
+      const p = await patchedExtension(patch, launchOptions ?? extensionLaunchOptions)
+      patchedDir = p.dir
+      opts = p.launchOptions
+    }
+    core = await launchCore(mock.url, opts)
   } catch (err) {
     try { await mock.close() } catch { /* ignore */ }
+    try { if (patchedDir) await rm(patchedDir, { recursive: true, force: true }) } catch { /* ignore */ }
     throw err
   }
   return {
@@ -130,6 +167,7 @@ export async function launchWithExtension(
     async close() {
       await core.close()
       await mock.close()
+      if (patchedDir) await rm(patchedDir, { recursive: true, force: true })
     },
   }
 }

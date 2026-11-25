@@ -28,10 +28,18 @@ export function pdfActionFor(tabUrl: string | undefined, ownOrigin: string): Pdf
   return web ? 'offer-open' : 'none'
 }
 
-/** Host permission pattern for just this URL's origin, or null where host permissions do not apply (file:). */
+/** The match pattern that grants access to every local file. */
+export const FILE_PATTERN = 'file:///*'
+
+/**
+ * Host permission pattern needed to read this URL: just its origin for http(s), `file:///*` for file URLs (Chrome needs
+ * this permission granted as well as "Allow access to file URLs" turned on), null for anything else.
+ */
 export function originPattern(url: string): string | null {
   const u = parse(url)
-  return u && (u.protocol === 'http:' || u.protocol === 'https:') ? `${u.origin}/*` : null
+  if (!u) return null
+  if (u.protocol === 'file:') return FILE_PATTERN
+  return u.protocol === 'http:' || u.protocol === 'https:' ? `${u.origin}/*` : null
 }
 
 /** The viewer page for `src`; `base` is chrome.runtime.getURL('') (with its trailing slash). */
@@ -45,8 +53,8 @@ export interface PermissionsApi {
 }
 
 /**
- * Makes sure the extension may download the PDF (asking for just the tab's origin, a subset of the optional
- * `<all_urls>`), then asks the worker to open the tab in the viewer. Must run inside the click handler.
+ * Makes sure the extension may download the PDF (asking for just the tab's origin, or `file:///*` for a local file:
+ * both subsets of the optional `<all_urls>`), then asks the worker to open the tab in the viewer. Must run inside the click handler.
  */
 export async function openInPdfReader(
   tabId: number,
