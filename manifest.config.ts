@@ -25,7 +25,6 @@ export default defineManifest({
   background: { service_worker: 'src/background/index.ts', type: 'module' },
   permissions: ['activeTab', 'scripting', 'storage', 'contextMenus', 'offscreen', 'sidePanel'],
   host_permissions: ['http://localhost/*', 'http://127.0.0.1/*'],
-  // @ts-expect-error optional_host_permissions is missing from the CRXJS manifest type
   optional_host_permissions: ['<all_urls>'],
   commands: {
     'toggle-play': {
