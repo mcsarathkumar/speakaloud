@@ -87,6 +87,21 @@ describe('useSettings speed debounce', () => {
     expect(setSpy).toHaveBeenCalledOnce()
   })
 
+  it('pagehide writes the pending speed synchronously, from the settings already loaded (no read first)', () => {
+    act(() => update({ speed: 2 }))
+    expect(setSpy).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(setSpy).toHaveBeenCalledOnce() // in the same task: a closing popup gets no later turn
+    expect(setSpy.mock.calls[0]![0]).toEqual({ settings: expect.objectContaining({ speed: 2, voice: 'default' }) })
+  })
+
+  it('a non-speed change is written synchronously too, keeping a pending speed', () => {
+    act(() => update({ speed: 1.5 }))
+    act(() => update({ voice: 'alba' }))
+    expect(setSpy).toHaveBeenCalledOnce()
+    expect(setSpy.mock.calls[0]![0]).toEqual({ settings: expect.objectContaining({ speed: 1.5, voice: 'alba' }) })
+  })
+
   it('visibilitychange to visible does not flush', async () => {
     act(() => update({ speed: 1.3 }))
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible')

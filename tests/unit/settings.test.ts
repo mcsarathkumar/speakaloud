@@ -55,6 +55,24 @@ describe('settings storage', () => {
     expect(cb).toHaveBeenCalledTimes(1)
   })
 
+  it('overlapping saves are serialised: neither patch is lost', async () => {
+    await Promise.all([saveSettings({ speed: 2 }), saveSettings({ voice: 'alba' }), saveSettings({ highlight: false })])
+    const s = await loadSettings()
+    expect(s).toMatchObject({ speed: 2, voice: 'alba', highlight: false })
+  })
+
+  it('a save after a failed one still runs', async () => {
+    const sync = chrome.storage.sync as unknown as { set(i: object): Promise<void> }
+    const spy = vi.spyOn(sync, 'set').mockRejectedValueOnce(new Error('quota'))
+    try {
+      await expect(saveSettings({ speed: 2 })).rejects.toThrow('quota')
+      await saveSettings({ voice: 'alba' })
+      expect((await loadSettings()).voice).toBe('alba')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('ignores non-sync areas', async () => {
     const cb = vi.fn()
     onSettingsChanged(cb)

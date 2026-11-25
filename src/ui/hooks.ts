@@ -2,7 +2,7 @@
 // via OllamaClient). The components in this folder stay props-driven; only the page entry points use these.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { OllamaClient, type Health } from '../ollama/client'
-import { loadSettings, onSettingsChanged, sanitise, saveSettings, type Settings } from '../shared/settings'
+import { loadSettings, onSettingsChanged, sanitise, saveSettings, storeSettings, type Settings } from '../shared/settings'
 
 /**
  * Current settings (null until loaded), kept in sync with chrome.storage. `update` shows the change at once and
@@ -11,24 +11,35 @@ import { loadSettings, onSettingsChanged, sanitise, saveSettings, type Settings 
  * and chrome.storage.sync limits writes per minute.
  */
 export function useSettings(): [Settings | null, (patch: Partial<Settings>) => void] {
-  const [settings, setSettings] = useState<Settings | null>(null)
+  const [settings, setState] = useState<Settings | null>(null)
   const pending = useRef<Partial<Settings>>({})
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  /** The settings this page shows (pending changes included), readable synchronously by flush. */
+  const latest = useRef<Settings | null>(null)
+  const setSettings = useCallback((s: Settings) => {
+    latest.current = s
+    setState(s)
+  }, [])
 
-  /** Saves whatever is pending now (also cancels a scheduled save, so nothing is saved twice). */
+  /**
+   * Saves whatever is pending now (also cancels a scheduled save, so nothing is saved twice). Once the settings are
+   * loaded the write is issued synchronously from them: a popup closing on pagehide gets no later turn for a read.
+   */
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current)
     timer.current = null
     const patch = pending.current
     pending.current = {}
-    if (Object.keys(patch).length > 0) saveSettings(patch).catch(() => {})
+    if (Object.keys(patch).length === 0) return
+    const base = latest.current
+    ;(base ? storeSettings({ ...base, ...patch }) : saveSettings(patch)).catch(() => {})
   }, [])
 
   useEffect(() => {
     let live = true
-    const off = onSettingsChanged((s) => setSettings({ ...s, ...pending.current }))
+    const off = onSettingsChanged((s) => setSettings(sanitise({ ...s, ...pending.current })))
     loadSettings()
-      .then((s) => live && setSettings((cur) => cur ?? s))
+      .then((s) => { if (live && !latest.current) setSettings(s) })
       .catch(() => {})
     // A closing popup may never run effect cleanup: save a debounced value when the page goes away or hides.
     const onHidden = () => {
@@ -43,17 +54,17 @@ export function useSettings(): [Settings | null, (patch: Partial<Settings>) => v
       document.removeEventListener('visibilitychange', onHidden)
       flush()
     }
-  }, [flush])
+  }, [flush, setSettings])
 
   const update = useCallback(
     (patch: Partial<Settings>) => {
-      setSettings((cur) => (cur ? sanitise({ ...cur, ...patch }) : cur)) // as saveSettings will store it
+      if (latest.current) setSettings(sanitise({ ...latest.current, ...patch })) // as it will be stored
       pending.current = { ...pending.current, ...patch }
       if (timer.current) clearTimeout(timer.current)
       if ('speed' in patch) timer.current = setTimeout(flush, 150)
       else flush()
     },
-    [flush],
+    [flush, setSettings],
   )
 
   return [settings, update]

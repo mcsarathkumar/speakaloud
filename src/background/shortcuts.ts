@@ -35,20 +35,34 @@ async function activeTabId(): Promise<number | null> {
 
 export function createShortcuts(deps: ShortcutDeps) {
   /**
+   * Set while a toggle-play is being handled, the tab read included (extraction can take a while on a big page):
+   * a second press in that window is ignored, or a double Alt+A would start two reads. Held from the start, since
+   * two presses could otherwise both see "idle" before either read begins.
+   */
+  let pendingRead = false
+
+  /**
    * toggle-play: pause while loading/playing, resume while paused (or retry after an error mid-read), otherwise
    * read the active tab (its selection, else the whole page). next-sentence / prev-sentence only act on a loaded
    * read: while idle the worker would bring up an offscreen document for nothing.
    */
   async function onCommand(command: string): Promise<void> {
     if (command !== 'toggle-play' && command !== 'next-sentence' && command !== 'prev-sentence') return
-    const status = await deps.state()
     if (command === 'toggle-play') {
-      if (status.status === 'paused' || retryable(status)) return deps.deliver({ type: 'cmd/resume' })
-      if (active(status)) return deps.deliver({ type: 'cmd/pause' })
-      const tabId = await activeTabId()
-      if (tabId !== null) await deps.readTab(tabId, 'auto')
+      if (pendingRead) return
+      pendingRead = true
+      try {
+        const status = await deps.state()
+        if (status.status === 'paused' || retryable(status)) return await deps.deliver({ type: 'cmd/resume' })
+        if (active(status)) return await deps.deliver({ type: 'cmd/pause' })
+        const tabId = await activeTabId()
+        if (tabId !== null) await deps.readTab(tabId, 'auto')
+      } finally {
+        pendingRead = false
+      }
       return
     }
+    const status = await deps.state()
     if (active(status)) await deps.deliver({ type: command === 'next-sentence' ? 'cmd/next' : 'cmd/prev' })
   }
 

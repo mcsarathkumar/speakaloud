@@ -205,6 +205,37 @@ describe('toggle-play', () => {
     expect(commands()).toEqual([{ type: 'cmd/resume' }])
   })
 
+  it('a second toggle-play while the first is still reading the tab is ignored (one read, not two)', async () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    const tabs = chrome.tabs as unknown as { sendMessage: (tabId: number, msg: Msg) => Promise<unknown> }
+    const real = tabs.sendMessage
+    tabs.sendMessage = async (tabId, msg) => {
+      if (msg.type === 'content/extract') await gate // a slow page
+      return real(tabId, msg)
+    }
+    const first = hook().onCommand('toggle-play')
+    await flush()
+    const second = hook().onCommand('toggle-play')
+    await flush()
+    release()
+    await Promise.all([first, second])
+    await flush()
+    expect(extracts()).toEqual([[7, 'selection'], [7, 'page']])
+    expect(commands().filter((m) => m.type === 'cmd/read')).toHaveLength(1)
+  })
+
+  it('after a read started, toggle-play works again (the guard is released)', async () => {
+    await hook().onCommand('toggle-play')
+    await flush()
+    expect(commands().filter((m) => m.type === 'cmd/read')).toHaveLength(1)
+    offscreenOpen = true
+    docStatus = 'playing'
+    await hook().onCommand('toggle-play')
+    await flush()
+    expect(commands().at(-1)).toEqual({ type: 'cmd/pause' })
+  })
+
   it('paused with the document closed: restores the stored snapshot and resumes', async () => {
     await storePausedSnapshot()
     await hook().onCommand('toggle-play')

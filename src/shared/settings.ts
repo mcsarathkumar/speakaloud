@@ -42,10 +42,28 @@ export async function loadSettings(): Promise<Settings> {
   return sanitise(stored[KEY])
 }
 
-export async function saveSettings(patch: Partial<Settings>): Promise<Settings> {
-  const next = sanitise({ ...(await loadSettings()), ...patch })
-  await chrome.storage.sync.set({ [KEY]: next })
-  return next
+/** Settings writes of this page, in order: a save's read-modify-write never interleaves with another's. */
+let writes: Promise<unknown> = Promise.resolve()
+
+/** Merges `patch` into the stored settings. Overlapping calls are serialised, so no patch is lost. */
+export function saveSettings(patch: Partial<Settings>): Promise<Settings> {
+  const run = writes.then(async () => {
+    const next = sanitise({ ...(await loadSettings()), ...patch })
+    await chrome.storage.sync.set({ [KEY]: next })
+    return next
+  })
+  writes = run.catch(() => {})
+  return run
+}
+
+/**
+ * Writes complete settings now: chrome.storage.sync.set is called synchronously, with no read first, so a page that
+ * is closing (pagehide) still gets the write out. Later saveSettings calls wait for it.
+ */
+export function storeSettings(settings: Settings): Promise<void> {
+  const p = chrome.storage.sync.set({ [KEY]: sanitise(settings) })
+  writes = writes.then(() => p).catch(() => {})
+  return p
 }
 
 export function onSettingsChanged(cb: (s: Settings) => void): () => void {
