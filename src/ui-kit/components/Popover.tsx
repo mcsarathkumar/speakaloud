@@ -38,7 +38,19 @@ export interface PopoverProps {
   anchor: HTMLElement | null
   label: string
   placement?: Placement
+  /** An element around the anchor the popover must not cover (the player pill): it clears it vertically. */
+  avoid?: HTMLElement | null
   children: ComponentChildren
+}
+
+/** The anchor's rect stretched vertically to cover `avoid` too (horizontal centring stays on the anchor). */
+function anchorRect(anchor: HTMLElement, avoid: HTMLElement | null | undefined): RectLike {
+  const a = anchor.getBoundingClientRect()
+  if (!avoid) return a
+  const v = avoid.getBoundingClientRect()
+  const top = Math.min(a.top, v.top)
+  const bottom = Math.max(a.bottom, v.bottom)
+  return { top, bottom, height: bottom - top, left: a.left, right: a.right, width: a.width }
 }
 
 export function Popover(p: PopoverProps): JSX.Element | null {
@@ -52,7 +64,7 @@ export function Popover(p: PopoverProps): JSX.Element | null {
     const place = (): void => {
       const r = ref.current!.getBoundingClientRect()
       setPos(placePopover(
-        p.anchor!.getBoundingClientRect(), { width: r.width, height: r.height },
+        anchorRect(p.anchor!, p.avoid), { width: r.width, height: r.height },
         { width: window.innerWidth, height: window.innerHeight }, p.placement ?? 'bottom',
       ))
     }
@@ -63,7 +75,7 @@ export function Popover(p: PopoverProps): JSX.Element | null {
       window.removeEventListener('resize', place)
       window.removeEventListener('scroll', place, true)
     }
-  }, [p.open, p.anchor, p.placement])
+  }, [p.open, p.anchor, p.avoid, p.placement])
 
   useLayoutEffect(() => {
     if (!p.open || !p.anchor) return

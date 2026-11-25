@@ -152,6 +152,23 @@ describe('Popover', () => {
     mount(ui(false))
     expect(document.activeElement).toBe(anchor)
   })
+  it('clears the `avoid` element vertically (the whole pill), still centred on the anchor', () => {
+    const anchor = document.createElement('button')
+    const pill = document.createElement('div')
+    document.body.append(pill, anchor)
+    const r = (top: number, left: number, w: number, h: number) =>
+      ({ top, left, width: w, height: h, bottom: top + h, right: left + w, x: left, y: top, toJSON: () => ({}) }) as DOMRect
+    anchor.getBoundingClientRect = () => r(700, 500, 40, 32) // the speed chip inside the pill
+    pill.getBoundingClientRect = () => r(686, 300, 400, 60)
+    vi.stubGlobal('innerWidth', 1000)
+    vi.stubGlobal('innerHeight', 760)
+    mount(<Popover open onClose={() => {}} anchor={anchor} avoid={pill} label="Speed" placement="top"><p>x</p></Popover>)
+    const d = root.querySelector<HTMLElement>('[role="dialog"]')!
+    // jsdom measures the popover as 0 x 0: its top is the pill's top minus the gap, not the chip's.
+    expect(d.style.top).toBe('678px')
+    expect(d.style.left).toBe('520px')
+    vi.unstubAllGlobals()
+  })
 })
 
 describe('placePopover', () => {

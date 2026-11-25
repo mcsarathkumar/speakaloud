@@ -38,6 +38,7 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
   const [menu, setMenu] = useState<Menu>(null)
   const [voiceBtn, setVoiceBtn] = useState<HTMLElement | null>(null)
   const [speedBtn, setSpeedBtn] = useState<HTMLElement | null>(null)
+  const [pill, setPill] = useState<HTMLElement | null>(null)
   const { status, total, speed } = p.state
   const retry = status === 'error' && total > 0
   const active = status === 'loading' || status === 'playing' || status === 'paused' || retry
@@ -54,7 +55,7 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
   const speedText = String(Number(speed.toFixed(2)))
 
   return (
-    <div class="rd-pill" role="group" aria-label="Reader controls" data-status={status}>
+    <div class="rd-pill" ref={setPill} role="group" aria-label="Reader controls" data-status={status}>
       <IconButton icon={p.muted ? 'volume-x' : 'volume-2'} label={p.muted ? 'Unmute' : 'Mute'} pressed={p.muted} onClick={() => p.onMuted(!p.muted)} />
       <button
         type="button"
@@ -87,9 +88,9 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
       </button>
       <IconButton icon="x" label="Close player" onClick={() => { if (active) p.onCommand({ type: 'cmd/stop' }); p.onClose() }} />
       <span class="rd-sr-only" role="status" aria-live="polite">{announce}</span>
-      <VoiceMenu open={menu === 'voice'} onClose={() => setMenu(null)} anchor={voiceBtn} voices={p.voices} voice={p.voice} onVoice={p.onVoice} />
+      <VoiceMenu open={menu === 'voice'} onClose={() => setMenu(null)} anchor={voiceBtn} avoid={pill} voices={p.voices} voice={p.voice} onVoice={p.onVoice} />
       <SpeedPopover
-        open={menu === 'speed'} onClose={() => setMenu(null)} anchor={speedBtn} speed={speed} onSpeed={p.onSpeed}
+        open={menu === 'speed'} onClose={() => setMenu(null)} anchor={speedBtn} avoid={pill} speed={speed} onSpeed={p.onSpeed}
         wordsLeft={p.wordsLeft} autoSpeed={p.autoSpeed} onAutoSpeed={p.onAutoSpeed}
       />
     </div>

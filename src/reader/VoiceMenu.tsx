@@ -6,6 +6,8 @@ export interface VoiceMenuProps {
   open: boolean
   onClose(): void
   anchor: HTMLElement | null
+  /** Kept clear by the popover (the player pill). */
+  avoid?: HTMLElement | null
   voices: string[]
   voice: string
   onVoice(v: string): void
@@ -18,7 +20,7 @@ export function VoiceMenu(p: VoiceMenuProps): JSX.Element | null {
   const q = query.trim().toLowerCase()
   const shown = useMemo(() => (q ? p.voices.filter((v) => v.toLowerCase().includes(q)) : p.voices), [p.voices, q])
   return (
-    <Popover open={p.open} onClose={p.onClose} anchor={p.anchor} label="Voices" placement="top">
+    <Popover open={p.open} onClose={p.onClose} anchor={p.anchor} avoid={p.avoid} label="Voices" placement="top">
       <div class="rd-voices">
         <input
           type="search"

@@ -9,6 +9,8 @@ export interface SpeedPopoverProps {
   open: boolean
   onClose(): void
   anchor: HTMLElement | null
+  /** Kept clear by the popover (the player pill). */
+  avoid?: HTMLElement | null
   speed: number
   onSpeed(v: number): void
   wordsLeft: number
@@ -24,7 +26,7 @@ const sameSpeed = (a: number, b: number): boolean => Math.round(a * 20) === Math
 export function SpeedPopover(p: SpeedPopoverProps): JSX.Element | null {
   const left = p.wordsLeft > 0 ? formatDuration(estimateSeconds(p.wordsLeft, p.speed)) : null
   return (
-    <Popover open={p.open} onClose={p.onClose} anchor={p.anchor} label="Playback speed" placement="top">
+    <Popover open={p.open} onClose={p.onClose} anchor={p.anchor} avoid={p.avoid} label="Playback speed" placement="top">
       <div class="rd-speed">
         <div class="rd-speed__head">
           <div class="rd-speed__title">{speedLabel(p.speed)}</div>
