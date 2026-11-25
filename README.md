@@ -152,6 +152,39 @@ listened to, so keep that directory private.
 - **Scanned PDFs** have no text layer and are not read. There is no OCR in v1.
 - **Options page**: Ollama address, voice (with **Test voice**), speed, sentence highlight and scroll-follow toggles.
 
+## The PDF reader
+
+The PDF viewer is a themed reader. This is phase A of the reader UI; what is listed here is what exists.
+
+- **Theme:** the header has a **Theme** control with System, Light and Dark. System follows the browser. The choice
+  is stored in your settings. Pages stay white in every theme.
+- **Floating player:** a pill at the bottom of the window with, left to right: mute, voice, previous sentence,
+  play/pause (it becomes **Retry** after an error), next sentence, the speed chip, and close. Closing stops the read
+  and hides the pill; the **Show player** button brings it back.
+- **Voice:** opens a list of your Ollama voices with a search box.
+- **Speed:** the speed chip opens the speed panel: a minus/plus stepper (0.05 steps), the presets 0.8×, 1×, 1.2×,
+  1.5×, 2× and 2.5×, a vertical slider from 0.5× to 3×, and an estimate of the time left. **Speed up
+  automatically** raises the speed by 0.05× every 650 words read, up to 2.5×. It is off by default.
+- **Hover and click:** hovering any sentence tints it grey. Click it to jump there. A single click without selected
+  text is acted on after a short 300 ms delay, so that a double-click (select a word) and a drag-select still select
+  text and do not jump.
+- **Reading band:** the sentence being read is marked with a lilac band.
+- **Scroll to listening:** while a read is active and the sentence is out of view, a **Scroll to listening** button
+  appears; click it to return to the reading. With follow-scroll on (options page), the viewer keeps the sentence in
+  view. When you scroll away yourself, following pauses until you press the button, use the player's next/previous
+  controls, or scroll back to the reading.
+- **Where Play starts:** Play begins at the first sentence of the first page in view, not always at page 1.
+
+Limits of phase A:
+
+- No search inside the document, no zoom, thumbnails or go-to-page.
+- No voice filters or favourites. The voice list is a plain searchable list; a richer voice browser is planned.
+- The reader is designed for Chrome 124 and later. The vertical speed slider renders vertically from Chrome 124. On
+  Chrome 116 to 123 it renders horizontally but still works.
+- Word counts and the time estimate assume about 150 words per minute at 1×. They undercount languages written
+  without spaces (Chinese, Japanese).
+- Speed is applied in the browser (see Limitations below).
+
 ## Privacy
 
 - No accounts, no telemetry, no analytics, no ads, no remote code or remote configuration.
@@ -258,6 +291,7 @@ being read, and no new runtime dependencies without a good reason.
 
 - [PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla (`pdfjs-dist`), Apache-2.0.
 - [Preact](https://preactjs.com), MIT.
+- [Lucide](https://lucide.dev) icons through `lucide-preact`, ISC.
 - The Phonon text-to-speech model by Gradium, distributed through Ollama. The model is not included here: you pull it
   with Ollama under its own terms.
 
