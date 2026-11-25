@@ -33,3 +33,21 @@ describe('reader.css pill', () => {
     expect(rule('.rd-pill')).toMatch(/position:\s*relative/)
   })
 })
+
+describe('reader.css speed popover', () => {
+  it('draws the speed slider as a wide bar filled up to the value', () => {
+    const r = rule('.rd-speed .os-range--vertical')
+    expect(r).toMatch(/appearance:\s*none/)
+    expect(r).toMatch(/width:\s*40px/)
+    expect(r).toContain('var(--os-range-fill')
+    expect(r).toContain('var(--os-accent)')
+    expect(rule('.rd-speed .os-range--vertical::-webkit-slider-thumb')).toMatch(/appearance:\s*none/)
+  })
+  it('keeps a visible keyboard focus ring on the restyled slider', () => {
+    expect(rule('.rd-speed .os-range--vertical:focus-visible')).toMatch(/outline:\s*2px solid var\(--os-focus\)/)
+  })
+  it('gives the stepper round filled buttons; the preset chips keep their border (visible on the dark overlay)', () => {
+    expect(rule('.rd-speed__stepper .os-iconbtn')).toContain('var(--os-surface-raised)')
+    expect(rule('.rd-speed__presets .os-chip')).not.toMatch(/border-color:\s*transparent/)
+  })
+})

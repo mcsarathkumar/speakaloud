@@ -16,6 +16,8 @@ export interface VerticalSliderProps {
  *  so keyboard, pointer, touch and screen-reader behaviour are all the browser's own. */
 export function VerticalSlider(p: VerticalSliderProps): JSX.Element {
   const ticks = p.ticks && p.ticks > 1 ? p.ticks : 0
+  /** How full the slider is (0-100%), for hosts that draw it as a filled bar. */
+  const fill = p.max > p.min ? Math.min(100, Math.max(0, ((p.value - p.min) / (p.max - p.min)) * 100)) : 0
   return (
     <div class="os-vslider">
       <input
@@ -28,6 +30,7 @@ export function VerticalSlider(p: VerticalSliderProps): JSX.Element {
         step={p.step}
         value={p.value}
         aria-valuetext={p.format?.(p.value)}
+        style={{ '--os-range-fill': `${Math.round(fill * 10) / 10}%` }}
         onInput={(e) => p.onChange(snapToStep(Number(e.currentTarget.value), p.min, p.max, p.step))}
       />
       {ticks ? (

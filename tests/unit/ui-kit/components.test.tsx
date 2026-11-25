@@ -108,6 +108,16 @@ it('VerticalSlider is marked vertical', () => {
   expect(root.querySelector('input')!.getAttribute('aria-orientation')).toBe('vertical')
 })
 
+it('VerticalSlider exposes how full it is as --os-range-fill (for a filled-bar style), clamped', () => {
+  const fill = () => root.querySelector('input')!.style.getPropertyValue('--os-range-fill')
+  mount(<VerticalSlider value={1.75} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" />)
+  expect(fill()).toBe('50%')
+  mount(<VerticalSlider value={9} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" />)
+  expect(fill()).toBe('100%')
+  mount(<VerticalSlider value={0.5} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" />)
+  expect(fill()).toBe('0%')
+})
+
 it('VerticalSlider exposes format as aria-valuetext, and none without it', () => {
   mount(<VerticalSlider value={1.25} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" format={(v) => `${v} times`} />)
   expect(root.querySelector('input')!.getAttribute('aria-valuetext')).toBe('1.25 times')
