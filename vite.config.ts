@@ -11,6 +11,8 @@ import { writeThirdPartyNotices } from './scripts/third-party-notices'
  * `?script&iife` is unimplemented ("IIFE content scripts are not implemented") and the default loader format
  * dynamic-imports shared chunks, which forces web_accessible_resources for http://* / https://* (exposing extension
  * files to every site). This needs no manifest entry at all.
+ * `apply: 'build'`: the dev server (`npm run dev`) does not produce content.js, so reading a page (and the popup's
+ * and Alt+A's page reads) works only from `npm run build`.
  */
 function contentScript(): Plugin {
   let outDir = 'dist'

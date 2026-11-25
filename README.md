@@ -24,7 +24,9 @@ No accounts, no telemetry. The extension talks only to the Ollama (or proxy) add
 
   At the time of writing, Ollama's announcement lists `phonon` for Apple Silicon Macs. Whether it runs on Windows
   and Linux depends on Ollama's support for those platforms. The extension does not hard-code a platform.
-- Node.js 18 or later and npm, to build the extension (developed with Node 24).
+- Node.js and npm, to build the extension: Node 22.22.2 or later on the 22 line, 24.15 or later on the 24 line, or 26
+  and later (the floor of the build and test toolchain, set in `package.json` `engines`; developed with Node 24.19).
+  The optional proxy alone runs on Node 18.3 or later.
 
 ## Install
 
@@ -94,8 +96,9 @@ Then quit and restart Ollama.
 **Caveat and a safer variant:** `chrome-extension://*` lets *every* installed extension call your Ollama. Once you
 know this extension's ID (`chrome://extensions`, Developer mode, the 32-letter ID on its card), you can scope the
 setting to it alone, e.g. `launchctl setenv OLLAMA_ORIGINS "chrome-extension://<your-extension-id>"`, and restart
-Ollama. An unpacked extension's ID depends on the folder it was loaded from, so it changes if you load it from
-another path.
+Ollama. The same scoped value works in the Linux and Windows commands above: put
+`chrome-extension://<your-extension-id>` where they have `chrome-extension://*`. An unpacked extension's ID depends on
+the folder it was loaded from, so it changes if you load it from another path.
 
 ## Optional: the local proxy (no `OLLAMA_ORIGINS` needed)
 
@@ -151,9 +154,9 @@ listened to, so keep that directory private.
   PDF.js is bundled, not loaded from a CDN.
 - Settings (Ollama address, voice, speed, highlight and scroll toggles) live in `chrome.storage.sync`. If Chrome sync is
   on, Chrome may copy them to your other signed-in devices. They contain nothing else.
-- While a read is active, its sentences and source tab are kept in `chrome.storage.session`. This is held in memory
-  and cleared when the browser closes, and it lets a paused read survive Chrome closing the audio document. Nothing
-  else is stored.
+- While a read is active, its sentences, the source tab and that tab's URL are kept in `chrome.storage.session`. This
+  is held in memory, removed when the read ends or is stopped, and cleared when the browser closes. It lets a paused
+  read survive Chrome closing the audio document. Nothing else is stored.
 - The optional proxy stores audio on disk only if you pass `--cache-dir` (see above). It never logs the text.
 
 ## Limitations (v1)
@@ -170,6 +173,14 @@ listened to, so keep that directory private.
 - Chrome closes the extension's audio (offscreen) document about 30 seconds after playback stops. A paused read is
   restored automatically. On resume, the paused sentence is synthesized again and plays from its beginning.
 - The default `chrome-extension://*` value of `OLLAMA_ORIGINS` admits all extensions (see the safer variant above).
+- Only the top frame of a page is read. Text inside iframes and shadow DOM is not.
+- In incognito windows the extension works only if you allow it there (**Allow in Incognito** on its details page in
+  `chrome://extensions`).
+- Access you grant to a site for reading its PDFs stays until you remove it (the extension's details page in
+  `chrome://extensions`, **Site access**).
+- The read's sentences are rewritten to `chrome.storage.session` (10 MB quota) as the read moves on. A very long PDF
+  could exceed that quota; the read still plays, but it may then not survive Chrome closing the audio document while
+  paused.
 - Audio plays in the extension's offscreen document without a click there. Chrome's autoplay policy exempts it (checked
   in headless Chrome 156 by `tests/e2e/autoplay-policy.spec.ts`; headed Chrome is checked by hand). If Chrome ever
   blocks it, the popup says "Chrome blocked audio playback." rather than blaming Ollama.
@@ -178,7 +189,7 @@ listened to, so keep that directory private.
 
 | Command | What it does |
 |---------|--------------|
-| `npm run dev` | Vite dev server (CRXJS) |
+| `npm run dev` | Vite dev server (CRXJS). Page reading works only from `npm run build`: the content script is built only there |
 | `npm run build` | Production build into `dist/`, including `dist/licenses/` and `dist/THIRD_PARTY_NOTICES.txt` |
 | `npm test` | Unit tests (Vitest, jsdom) |
 | `npm run typecheck` | `tsc --noEmit` |

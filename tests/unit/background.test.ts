@@ -238,6 +238,29 @@ describe('snapshot persistence', () => {
     expect(await snapshot()).toBeUndefined()
   })
 
+  it('the URL of the tab read (sourceUrl) is removed with the snapshot when the read ends (idle)', async () => {
+    await chrome.storage.session.set({ sourceUrl: { tabId: 4, url: 'http://localhost/4' } })
+    dispatch({ type: 'evt/doc', items, sourceTabId: 4 })
+    dispatch({ type: 'evt/state', state: state('idle', 0), sourceTabId: 4 })
+    await flush()
+    expect(await chrome.storage.session.get(null)).toEqual({})
+  })
+
+  it('cmd/stop with no document removes the snapshot and sourceUrl', async () => {
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 4 }, sourceUrl: { tabId: 4, url: 'http://localhost/4' } })
+    dispatch({ type: 'cmd/stop' })
+    await flush()
+    expect(await chrome.storage.session.get(null)).toEqual({})
+  })
+
+  it('cmd/stop while the document is being created removes the snapshot and sourceUrl', async () => {
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 4 }, sourceUrl: { tabId: 4, url: 'http://localhost/4' } })
+    dispatch({ type: 'cmd/resume' })
+    dispatch({ type: 'cmd/stop' })
+    await flush()
+    expect(await chrome.storage.session.get(null)).toEqual({})
+  })
+
   it('ignores evt/state when no document was announced', async () => {
     dispatch({ type: 'evt/state', state: state('paused', 2), sourceTabId: 4 })
     await flush()

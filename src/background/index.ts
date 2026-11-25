@@ -84,6 +84,11 @@ export function ensureOffscreen(): Promise<boolean> {
   return creating
 }
 
+/** The read is over: drop its snapshot and the URL of the tab it came from (nothing of it stays stored). */
+function clearRead(): Promise<void> {
+  return chrome.storage.session.remove([SNAPSHOT_KEY, SOURCE_URL_KEY])
+}
+
 // Snapshot writes are serialised so evt/doc → evt/state ordering is preserved.
 let writes: Promise<void> = Promise.resolve()
 function persist(fn: () => Promise<void>): void {
@@ -106,7 +111,7 @@ function onEvent(evt: PlaybackEvent): void {
     showStateOnBadge(evt.state)
     if (status === 'idle' && restoring) return // the fresh document's pre-restore state, not the end of the read
     persist(async () => {
-      if (status === 'idle') return chrome.storage.session.remove(SNAPSHOT_KEY)
+      if (status === 'idle') return clearRead()
       const snap = await readSnapshot()
       if (!snap) return
       await chrome.storage.session.set({ [SNAPSHOT_KEY]: { ...snap, index, sourceTabId: evt.sourceTabId } })
@@ -152,12 +157,12 @@ async function onCommand(cmd: PlaybackCommand, reply: (r: Snapshot) => void): Pr
     if (creating && (cmd.type === 'cmd/stop' || cmd.type === 'cmd/pause')) {
       await creating.catch(() => false)
       await send(cmd)
-      if (cmd.type === 'cmd/stop') persist(() => chrome.storage.session.remove(SNAPSHOT_KEY))
+      if (cmd.type === 'cmd/stop') persist(clearRead)
       return
     }
     const open = await hasOffscreen()
     if (cmd.type === 'cmd/get-snapshot') reply(open ? await relaySnapshot() : await snapshotFromStorage())
-    else if (cmd.type === 'cmd/stop' && !open) persist(() => chrome.storage.session.remove(SNAPSHOT_KEY))
+    else if (cmd.type === 'cmd/stop' && !open) persist(clearRead)
     return // otherwise the document received the broadcast and handles it
   }
   // The broadcast reached the document only if it already existed; otherwise deliver it now.

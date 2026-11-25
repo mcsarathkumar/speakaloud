@@ -14,7 +14,7 @@ node proxy/server.mjs --allow-extension <extension-id>
 
 Options: `--port 11435`, `--upstream http://127.0.0.1:11434`, `--host 127.0.0.1`,
 `--cache-dir <dir>`, `--cache-max-mb 512`, `--timeout-ms 120000`, `--quiet`.
-Multiple `--allow-extension` flags are allowed. Needs Node 18+ (tested on 24).
+Multiple `--allow-extension` flags are allowed. Needs Node 18.3 or later (`util.parseArgs`; tested on 18.19 and 24.19).
 
 **Extension ID:** open `chrome://extensions`, enable Developer mode, and copy the
 32-letter ID shown on the OpenSpeech card.
