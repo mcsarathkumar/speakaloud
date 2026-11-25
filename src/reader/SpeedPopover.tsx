@@ -43,8 +43,7 @@ export function SpeedPopover(p: SpeedPopoverProps): JSX.Element | null {
               ))}
             </div>
           </div>
-          {/* VerticalSlider has no `format`, so its value text is the native number. */}
-          <VerticalSlider value={p.speed} min={SPEED_MIN} max={SPEED_MAX} step={SPEED_STEP} label="Speed" ticks={9} onChange={p.onSpeed} />
+          <VerticalSlider value={p.speed} min={SPEED_MIN} max={SPEED_MAX} step={SPEED_STEP} label="Speed" ticks={9} format={(v) => `${fmt(v)} speed`} onChange={p.onSpeed} />
         </div>
         <Toggle
           checked={p.autoSpeed}

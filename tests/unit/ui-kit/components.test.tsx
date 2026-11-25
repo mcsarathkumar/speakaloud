@@ -108,6 +108,13 @@ it('VerticalSlider is marked vertical', () => {
   expect(root.querySelector('input')!.getAttribute('aria-orientation')).toBe('vertical')
 })
 
+it('VerticalSlider exposes format as aria-valuetext, and none without it', () => {
+  mount(<VerticalSlider value={1.25} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" format={(v) => `${v} times`} />)
+  expect(root.querySelector('input')!.getAttribute('aria-valuetext')).toBe('1.25 times')
+  mount(<VerticalSlider value={1.25} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" />)
+  expect(root.querySelector('input')!.hasAttribute('aria-valuetext')).toBe(false)
+})
+
 describe('Popover', () => {
   function setup(open = true) {
     const onClose = vi.fn()

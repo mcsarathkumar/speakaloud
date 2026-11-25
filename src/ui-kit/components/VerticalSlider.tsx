@@ -9,6 +9,7 @@ export interface VerticalSliderProps {
   onChange(v: number): void
   label: string
   ticks?: number
+  format?(v: number): string
 }
 
 /** A native range input laid out vertically with `writing-mode: vertical-lr; direction: rtl` (max on top),
@@ -26,6 +27,7 @@ export function VerticalSlider(p: VerticalSliderProps): JSX.Element {
         max={p.max}
         step={p.step}
         value={p.value}
+        aria-valuetext={p.format?.(p.value)}
         onInput={(e) => p.onChange(snapToStep(Number(e.currentTarget.value), p.min, p.max, p.step))}
       />
       {ticks ? (

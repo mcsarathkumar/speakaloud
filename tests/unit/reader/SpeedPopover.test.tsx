@@ -84,6 +84,14 @@ describe('SpeedPopover', () => {
     expect(value()).toBe('2×')
     setup({ speed: 0.5 })
     expect(value()).toBe('0.5×')
+    setup({ speed: 1.3 })
+    expect(value()).toBe('1.3×')
+    setup({ speed: 1.05 })
+    expect(value()).toBe('1.05×')
+    setup({ speed: 3 })
+    expect(value()).toBe('3×')
+    setup({ speed: 1.25 })
+    expect(root.querySelector('input[type="range"]')!.getAttribute('aria-valuetext')).toBe('1.25× speed')
   })
 
   it('shows the time left, updates with speed, and hides for no words', () => {
