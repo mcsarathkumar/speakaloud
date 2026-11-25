@@ -15,6 +15,8 @@ export interface ViewerEventHandlers {
   onSentence(index: number): void
   /** Reading of this tab ended (stopped, finished, failed, or another tab took over). */
   onIdle(): void
+  /** A new read of this tab began (evt/doc). Not a `loading` state: the controller also emits those mid-read. */
+  onNewRead?(): void
 }
 
 /**
@@ -59,6 +61,7 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
         sentence(evt.index)
       } else if (evt.type === 'evt/doc' && evt.sourceTabId === tabId) {
         setIndex(0) // a new read of this tab (its loading state follows with the start index)
+        cb.current.onNewRead?.()
       }
       return undefined
     }

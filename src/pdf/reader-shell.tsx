@@ -2,7 +2,10 @@
 // problems, the Ollama setup check, playback errors) and the floating player pill, wired to this tab. The popup's
 // "Read page" injects a content script, which extension pages do not allow, so the viewer sends cmd/read itself with
 // its own tab as the source. Voice, speed, mute and auto speed are only ever changed through the saved settings: the
-// worker pushes them to the offscreen document (cmd/configure), so nothing here sends cmd/set-*.
+// worker pushes them to the offscreen document (cmd/configure), so nothing here sends cmd/set-*. That includes the
+// automatic speed-up (auto-speed.ts): each step is an update({ speed }) of the settings, made from evt/sentence only
+// (never from a settings change, so the settings echo cannot step again). Follow-scroll pauses when the user scrolls
+// the reading away (follow-scroll.ts) and "Scroll to listening" brings it back (use-scroll-to-listening.ts).
 import { render, type JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { PlaybackCommand } from '../shared/messages'
@@ -14,11 +17,15 @@ import { currentPlatform } from '../ui/platform'
 import { Icon } from '../ui-kit/icons'
 import { Segmented } from '../ui-kit/components'
 import { applyTheme, type ThemeSetting } from '../ui-kit/theme'
-import { wordsRemaining } from '../reader/math'
+import { createAutoSpeed } from '../reader/auto-speed'
+import { countWords, wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
+import { ScrollToListening } from '../reader/ScrollToListening'
+import { FollowScroll } from './follow-scroll'
 import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
+import { useScrollToListening } from './use-scroll-to-listening'
 import { useViewerEvents } from './use-viewer-events'
 
 const PLATFORM = currentPlatform()
@@ -42,13 +49,15 @@ export interface ReaderShellProps {
   localState: PlaybackState | null
   /** Where Play (and Alt+A) starts: the first sentence of the first page in view. */
   startIndexForPlay(): number
-  /** Highlight sentence `index` (playback moved there). */
-  onSentence(index: number, settings: Settings): void
+  /** Highlight sentence `index` (playback moved there); scroll it into view only when `follow` is true. */
+  onSentence(index: number, settings: Settings, follow: boolean): void
   /** Reading of this tab ended (stopped, finished, failed, or another tab took over). */
   onIdle(): void
   /** The pages container and its text-layer spans: hover tint and click-to-jump. */
   pages?: HTMLElement | null
   targets?: SentenceTargets | null
+  /** Follow-scroll state shared with the viewer's own scrolling (created here when not given). */
+  follow?: FollowScroll
   /** Tests only: see CLICK_DELAY_MS. */
   clickDelayMs?: number
 }
@@ -70,6 +79,10 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const hostRef = useRef<HTMLDivElement>(null)
   /** Where focus goes after the pill collapses or comes back (only after a user action or while focus was there). */
   const moveFocus = useRef(false)
+  const ownFollow = useMemo(() => new FollowScroll(), [])
+  const follow = p.follow ?? ownFollow
+  const auto = useRef(createAutoSpeed())
+  useEffect(() => auto.current.reset(), [s.autoSpeed]) // switched off or on: count again from here
 
   /** Starts reading this PDF at `startIndex`; false when there is nothing to read yet. */
   const readFrom = (startIndex: number): boolean => {
@@ -77,12 +90,28 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     send({ type: 'cmd/read', items: p.items, sourceTabId: p.tabId, startIndex })
     return true
   }
-  const startHere = (): boolean => (p.items && p.items.length > 0 ? readFrom(p.startIndexForPlay()) : false)
+  const startHere = (): boolean => {
+    if (!p.items || p.items.length === 0) return false
+    follow.resume()
+    return readFrom(p.startIndexForPlay())
+  }
+  /** Auto speed: one settings update per 650-word boundary crossed in this read (never cmd/set-speed). */
+  const autoStep = (i: number, st: Settings): void => {
+    const item = p.items?.[i]
+    if (!st.autoSpeed || !item) return
+    const next = auto.current.onSentence(i, countWords(item.text), st.speed)
+    if (next !== null) update({ speed: next })
+  }
 
   const { state, index } = useViewerEvents(p.tabId, p.localState, {
     read: startHere,
-    onSentence: (i) => p.onSentence(i, settingsRef.current),
+    onSentence: (i) => {
+      const st = settingsRef.current
+      autoStep(i, st)
+      p.onSentence(i, st, follow.next())
+    },
     onIdle: p.onIdle,
+    onNewRead: () => auto.current.reset(),
   })
   const stateRef = useRef(state)
   stateRef.current = state
@@ -109,6 +138,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
 
   const clickRef = useRef((i: number) => {})
   clickRef.current = (i: number) => {
+    follow.resume()
     if (isLoaded(stateRef.current)) send({ type: 'cmd/jump', index: i })
     else readFrom(i)
   }
@@ -118,6 +148,8 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     return attachSentencePointer(pages, targets, { onSentenceClick: (i) => clickRef.current(i), clickDelayMs })
   }, [pages, targets, clickDelayMs])
 
+  const reading = state.status === 'loading' || state.status === 'playing' || state.status === 'paused'
+  const listening = useScrollToListening({ follow, targets, pages, index, reading, autoFollow: s.followScroll && s.highlight })
   const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])
   const voices = health?.ok ? health.voices : [s.voice]
   const error = state.status === 'error' ? state.error : undefined
@@ -143,6 +175,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
         {showError && <PlaybackErrorCard error={error} />}
       </div>
       <div class="rd-pill-host" ref={hostRef}>
+        <ScrollToListening visible={listening.visible && !closed} direction={listening.direction} onClick={listening.scrollToListening} />
         {closed ? (
           <button type="button" class="rd-listen" aria-label="Show player" onClick={() => collapse(false)}>
             <Icon name="play" size={18} />

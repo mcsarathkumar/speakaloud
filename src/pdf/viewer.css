@@ -81,10 +81,19 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
    window width and centres with flexbox instead; it lets clicks through outside the pill. */
 .rd-pill-host {
   position: fixed; left: 8px; right: 8px; bottom: var(--os-space-4); z-index: 30;
-  display: flex; justify-content: center; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: var(--os-space-2); pointer-events: none;
 }
 .rd-pill-host > * { pointer-events: auto; }
 .rd-pill-host .rd-pill { box-sizing: border-box; max-width: 100%; }
+.rd-scroll-to {
+  display: inline-flex; align-items: center; gap: var(--os-space-2); min-height: 32px; padding: 0 var(--os-space-3);
+  font: 600 13px var(--os-font); color: var(--os-text); background: var(--os-overlay);
+  border: 1px solid var(--os-border); border-radius: 999px; box-shadow: var(--os-shadow-2); cursor: pointer;
+}
+.rd-scroll-to:hover { background: var(--os-surface-raised); }
+.rd-scroll-to[data-direction='up'] svg { transform: rotate(180deg); } /* the sentence is above: the arrow points up */
+/* The main button is accent on accent-ish surroundings: a wider ring keeps keyboard focus obvious in both themes. */
+.rd-pill__main .os-iconbtn:focus-visible { outline-width: 3px; outline-offset: 2px; }
 .rd-listen {
   display: inline-flex; align-items: center; gap: var(--os-space-2); min-height: 44px; padding: 0 var(--os-space-4);
   font: 600 14px var(--os-font); color: var(--os-accent-contrast); background: var(--os-accent);

@@ -19,17 +19,30 @@ export class SentenceTargets {
   private pages = new Map<number, HTMLElement[]>()
   private spans: SentenceSpan[] = []
   private index = new Map<string, number>()
+  private subs = new Set<() => void>()
 
   /** The sentences' pages and items (known once the whole PDF's text is extracted). */
   setSpans(spans: SentenceSpan[]): void {
     this.spans = spans
     this.index = buildSentenceIndex(spans)
+    this.changed()
   }
 
   /** Page `page`'s text-layer spans: span i is text item i (marked content is excluded). */
   register(page: number, divs: HTMLElement[]): void {
     this.pages.set(page, divs)
     divs.forEach((el, item) => this.items.set(el, { page, item }))
+    this.changed()
+  }
+
+  /** Calls `cb` whenever spans are set or a page's text layer is registered; returns the unsubscribe. */
+  onChange(cb: () => void): () => void {
+    this.subs.add(cb)
+    return () => void this.subs.delete(cb)
+  }
+
+  private changed(): void {
+    for (const cb of [...this.subs]) cb()
   }
 
   /** The sentence read by the text-layer span `target`, if it is one. */
@@ -37,6 +50,11 @@ export class SentenceTargets {
     if (!(target instanceof HTMLElement)) return undefined
     const at = this.items.get(target)
     return at ? sentenceAt(this.index, at.page, at.item) : undefined
+  }
+
+  /** The page sentence `index` is on (undefined for an unknown sentence). */
+  pageOf(index: number): number | undefined {
+    return this.spans[index]?.page
   }
 
   /** The rendered spans of sentence `index` (none while its page has no text layer). */

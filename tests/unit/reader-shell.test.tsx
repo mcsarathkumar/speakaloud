@@ -178,7 +178,7 @@ describe('ReaderShell: header, theme and pill', () => {
     expect(button('Pause')).toBeTruthy()
     expect(root.querySelector('.rd-shell')?.getAttribute('data-position')).toBe('1 / 3')
     deliver({ type: 'evt/sentence', index: 1, sourceTabId: 12 })
-    expect(onSentence).toHaveBeenCalledWith(1, expect.objectContaining({ highlight: true }))
+    expect(onSentence).toHaveBeenCalledWith(1, expect.objectContaining({ highlight: true }), true) // true: follow (the user has not scrolled away)
   })
 
   it('Close stops reading and collapses into a "Show player" button that restores the pill', async () => {
