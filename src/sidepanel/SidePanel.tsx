@@ -17,7 +17,9 @@ const PLATFORM = currentPlatform()
 
 const INITIAL: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
 
-const active = (s: PlaybackState) => s.status === 'loading' || s.status === 'playing' || s.status === 'paused'
+/** A read is loaded: active, or stopped by an error mid-read (Retry and navigation still apply). */
+const active = (s: PlaybackState) =>
+  s.status === 'loading' || s.status === 'playing' || s.status === 'paused' || (s.status === 'error' && s.total > 0)
 
 function send(msg: PlaybackCommand | TabRequest): void {
   chrome.runtime.sendMessage(msg).catch(() => {})

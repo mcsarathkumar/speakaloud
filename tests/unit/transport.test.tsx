@@ -45,8 +45,24 @@ describe('Transport', () => {
     expect(onCommand).toHaveBeenCalledTimes(2)
   })
 
-  it('error: shows the message and the fix, offers "Read page", navigation disabled, stop allowed', () => {
-    mount({ state: state('error', { error: { kind: 'unreachable', message: 'Ollama is not running.', fix: 'ollama serve' } }) })
+  it('error mid-read (total > 0): "Retry" sends cmd/resume and navigation is enabled', () => {
+    mount({ state: state('error', { index: 2, total: 5, error: { kind: 'synthesis-failed', message: 'Speech synthesis failed (HTTP 500).' } }) })
+    expect(main().textContent).toBe('Retry')
+    act(() => main().click())
+    expect(onCommand).toHaveBeenLastCalledWith({ type: 'cmd/resume' })
+    for (const l of NAV) expect(button(l).disabled).toBe(false)
+    act(() => button('Next sentence').click())
+    expect(onCommand).toHaveBeenLastCalledWith({ type: 'cmd/next' })
+    expect(root.querySelector('[data-position]')!.textContent).toBe('3 / 5')
+  })
+
+  it('error mid-read shows "Retry" even when the idle read button is hidden (side panel)', () => {
+    mount({ showRead: false, state: state('error', { total: 5, error: { kind: 'synthesis-failed', message: 'x' } }) })
+    expect(main().textContent).toBe('Retry')
+  })
+
+  it('error from reading the tab (total 0): shows the message and the fix, offers "Read page", navigation disabled, stop allowed', () => {
+    mount({ state: state('error', { index: 0, total: 0, error: { kind: 'unreachable', message: 'Ollama is not running.', fix: 'ollama serve' } }) })
     expect(main().textContent).toBe('Read page')
     expect(root.querySelector('[data-error-kind]')!.getAttribute('data-error-kind')).toBe('unreachable')
     expect(root.textContent).toContain('Ollama is not running.')

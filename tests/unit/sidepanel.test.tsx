@@ -88,7 +88,13 @@ describe('jumpCommand', () => {
   it.each(['loading', 'playing', 'paused'] as const)('%s: jumps', (s) => {
     expect(jumpCommand(st(s), 2)).toEqual({ type: 'cmd/jump', index: 2 })
   })
-  it.each(['idle', 'error'] as const)('%s: nothing (the worker would create a document)', (s) => {
-    expect(jumpCommand(st(s), 2)).toBeNull()
+  it('error mid-read (total > 0): jumps, as a retry from that sentence', () => {
+    expect(jumpCommand(st('error'), 2)).toEqual({ type: 'cmd/jump', index: 2 })
+  })
+  it('idle: nothing (the worker would create a document)', () => {
+    expect(jumpCommand(st('idle'), 2)).toBeNull()
+  })
+  it('error with nothing loaded (total 0): nothing', () => {
+    expect(jumpCommand({ ...st('error'), total: 0 }, 2)).toBeNull()
   })
 })

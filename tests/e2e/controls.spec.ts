@@ -166,6 +166,29 @@ test.describe('controls mid-read', () => {
   })
 })
 
+test.describe('retry after an error mid-read', () => {
+  test('a sentence that fails with HTTP 500 can be retried with Retry once Ollama recovers', async () => {
+    h = await launchWithExtension({ audioMs: 400, failInputs: [ARTICLE[2]!] })
+    const { page, tabId } = await openFixture('article.html')
+    const popup = await openPopup(tabId)
+    await mainButton(popup).click()
+    await expect.poll(() => status(popup), { timeout: 10_000 }).toBe('error')
+    expect(await errorKind(popup)).toBe('synthesis-failed')
+    const position = popup.locator('[data-position]')
+    await expect(position).toHaveText(/^3 \/ \d+$/)
+    await expect(mainButton(popup)).toHaveText('Retry')
+    await expect(popup.getByRole('button', { name: 'Next sentence' })).toBeEnabled()
+
+    h.mock.failInputs.clear() // Ollama recovers
+    const calls = h.mock.calls.length
+    await mainButton(popup).click()
+    await expect.poll(() => status(popup), { timeout: 10_000 }).toBe('playing')
+    expect(h.mock.calls[calls]?.input).toBe(ARTICLE[2])
+    await expect(position).toHaveText(/^3 \/ \d+$/)
+    await expect.poll(() => highlightText(page), { timeout: 5000 }).toBe(ARTICLE[2])
+  })
+})
+
 test.describe('options page', () => {
   async function openOptions(): Promise<Page> {
     const page = await h.context.newPage()

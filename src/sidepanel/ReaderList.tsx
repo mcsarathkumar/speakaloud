@@ -18,10 +18,14 @@ export interface ReaderListProps {
   onSelect(index: number): void
 }
 
-/** cmd/jump only while a read is active: while idle the worker would create an offscreen document for nothing. */
+/**
+ * cmd/jump only while a read is loaded (active, or an error mid-read: jumping is then a retry from that sentence).
+ * While idle the worker would create an offscreen document for nothing.
+ */
 export function jumpCommand(state: PlaybackState, index: number): PlaybackCommand | null {
-  const active = state.status === 'loading' || state.status === 'playing' || state.status === 'paused'
-  return active ? { type: 'cmd/jump', index } : null
+  const s = state.status
+  const loaded = s === 'loading' || s === 'playing' || s === 'paused' || (s === 'error' && state.total > 0)
+  return loaded ? { type: 'cmd/jump', index } : null
 }
 
 interface Group { start: number; items: SentenceItem[] }

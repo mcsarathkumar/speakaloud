@@ -1,7 +1,7 @@
 // Keyboard commands (manifest `commands`) and context menus. The decisions live here; index.ts supplies the playback
 // plumbing (status, read, deliver) so this file stays free of listeners and can be unit tested through the worker.
 import type { PlaybackCommand, ReadMode } from '../shared/messages'
-import type { PlaybackStatus } from '../shared/types'
+import type { PlaybackState } from '../shared/types'
 
 export const MENU_READ_SELECTION = 'read-selection'
 export const MENU_READ_PAGE = 'read-page'
@@ -9,15 +9,18 @@ export const MENU_READ_PAGE = 'read-page'
 const MENU_MODES: Record<string, ReadMode> = { [MENU_READ_SELECTION]: 'selection', [MENU_READ_PAGE]: 'page' }
 
 export interface ShortcutDeps {
-  /** Current playback status: the live document's if one is open, else what the stored snapshot implies. */
-  status(): Promise<PlaybackStatus>
+  /** Current playback state: the live document's if one is open, else what the stored snapshot implies. */
+  state(): Promise<Pick<PlaybackState, 'status' | 'total'>>
   /** The same flow as the popup's tab/read. */
   readTab(tabId: number, mode: ReadMode): Promise<void>
   /** Delivers a command to the offscreen document (creating it, and restoring the snapshot, when needed). */
   deliver(cmd: PlaybackCommand): Promise<void>
 }
 
-const active = (s: PlaybackStatus) => s === 'loading' || s === 'playing' || s === 'paused'
+type Status = Pick<PlaybackState, 'status' | 'total'>
+/** An error mid-read (total > 0) keeps the read loaded: toggle retries it and next/prev skip past it. */
+const retryable = (s: Status) => s.status === 'error' && s.total > 0
+const active = (s: Status) => s.status === 'loading' || s.status === 'playing' || s.status === 'paused' || retryable(s)
 const validTab = (id: unknown): id is number => Number.isInteger(id) && (id as number) >= 0
 
 /** The active tab of the last focused window (the command also grants activeTab for it), or null. */
@@ -32,15 +35,15 @@ async function activeTabId(): Promise<number | null> {
 
 export function createShortcuts(deps: ShortcutDeps) {
   /**
-   * toggle-play: pause while loading/playing, resume while paused, otherwise read the active tab (its selection,
-   * else the whole page). next-sentence / prev-sentence only act on an active read: while idle the worker would
-   * bring up an offscreen document for nothing.
+   * toggle-play: pause while loading/playing, resume while paused (or retry after an error mid-read), otherwise
+   * read the active tab (its selection, else the whole page). next-sentence / prev-sentence only act on a loaded
+   * read: while idle the worker would bring up an offscreen document for nothing.
    */
   async function onCommand(command: string): Promise<void> {
     if (command !== 'toggle-play' && command !== 'next-sentence' && command !== 'prev-sentence') return
-    const status = await deps.status()
+    const status = await deps.state()
     if (command === 'toggle-play') {
-      if (status === 'paused') return deps.deliver({ type: 'cmd/resume' })
+      if (status.status === 'paused' || retryable(status)) return deps.deliver({ type: 'cmd/resume' })
       if (active(status)) return deps.deliver({ type: 'cmd/pause' })
       const tabId = await activeTabId()
       if (tabId !== null) await deps.readTab(tabId, 'auto')

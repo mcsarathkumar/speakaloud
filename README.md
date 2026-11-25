@@ -127,6 +127,8 @@ listened to, so keep that directory private.
 - **Keyboard**: `Alt+A` plays and pauses. It reads the selection if there is one, otherwise the page.
   `Alt+Shift+.` and `Alt+Shift+,` go to the next and previous sentence. Change them at `chrome://extensions/shortcuts`.
 - **Side panel**: the same controls plus the list of sentences. Click one to jump to it.
+- **After an error mid-read** (for example Ollama restarted, or one sentence could not be synthesized): **Retry** (or
+  `Alt+A`) tries the failed sentence again, and next/previous or a click in the sentence list skip past it.
 - **PDFs**: on a tab showing a `.pdf`, the popup offers **Read this PDF**, which opens it in the extension's viewer
   (for other pages it offers **Open current tab in PDF reader**). For a website's PDF, Chrome asks once for access to
   that site: the viewer has to download the file. In the viewer, click **Read PDF**.

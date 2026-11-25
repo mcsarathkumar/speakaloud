@@ -15,6 +15,7 @@ let sent: Msg[]
 let tabSent: { tabId: number; msg: Msg }[]
 let offscreenOpen: boolean
 let docStatus: string
+let docTotal: number
 let createDocument: ReturnType<typeof vi.fn>
 let onInstalled: FakeEvent<(d: { reason: string }) => unknown>
 let activeTabs: { id?: number }[]
@@ -35,6 +36,7 @@ beforeEach(async () => {
   tabSent = []
   offscreenOpen = false
   docStatus = 'playing'
+  docTotal = 2
   activeTabs = [{ id: 7 }]
   replies = { page: { items }, selection: NO_SELECTION }
   createDocument = vi.fn(async () => {
@@ -49,7 +51,7 @@ beforeEach(async () => {
       sent.push(m)
       if (!offscreenOpen) throw new Error('Could not establish connection. Receiving end does not exist.')
       return m.type === 'cmd/get-snapshot'
-        ? { state: { status: docStatus, index: 1, total: 2, voice: 'v', speed: 1 }, items, sourceTabId: 7 }
+        ? { state: { status: docStatus, index: 1, total: docTotal, voice: 'v', speed: 1 }, items, sourceTabId: 7 }
         : undefined
     }),
     getContexts: vi.fn(async () => (offscreenOpen ? [{ contextType: 'OFFSCREEN_DOCUMENT' }] : [])),
@@ -215,9 +217,19 @@ describe('toggle-play', () => {
     expect(tabSent).toEqual([])
   })
 
-  it('error: reads again', async () => {
+  it('error mid-read (total > 0): retries the failed sentence with cmd/resume, no re-extraction', async () => {
     offscreenOpen = true
     docStatus = 'error'
+    await hook().onCommand('toggle-play')
+    await flush()
+    expect(commands()).toEqual([{ type: 'cmd/resume' }])
+    expect(extracts()).toEqual([])
+  })
+
+  it('error with nothing loaded (total 0): reads again', async () => {
+    offscreenOpen = true
+    docStatus = 'error'
+    docTotal = 0
     await hook().onCommand('toggle-play')
     await flush()
     expect(extracts()).toEqual([[7, 'selection'], [7, 'page']])
@@ -246,14 +258,23 @@ describe('next-sentence / prev-sentence', () => {
     expect(createDocument).not.toHaveBeenCalled()
   })
 
-  it('sends nothing after an error or when the document reports idle', async () => {
+  it('sends nothing when the document reports idle, or an error with nothing loaded', async () => {
     offscreenOpen = true
-    for (const status of ['idle', 'error']) {
-      docStatus = status
-      await hook().onCommand('next-sentence')
-    }
+    docStatus = 'idle'
+    await hook().onCommand('next-sentence')
+    docStatus = 'error'
+    docTotal = 0
+    await hook().onCommand('next-sentence')
     await flush()
     expect(commands()).toEqual([])
+  })
+
+  it('moves on after a mid-read error (skips the failed sentence)', async () => {
+    offscreenOpen = true
+    docStatus = 'error'
+    await hook().onCommand('next-sentence')
+    await flush()
+    expect(commands()).toEqual([{ type: 'cmd/next' }])
   })
 
   it('with only a stored paused snapshot: restores it and moves on', async () => {

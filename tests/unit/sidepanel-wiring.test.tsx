@@ -187,6 +187,16 @@ describe('SidePanel', () => {
     expect(commands()).toEqual([])
   })
 
+  it('error mid-read (total > 0): Retry resumes and there is no start hint', async () => {
+    snapshot = { state: { ...st('error', 1, 3), error: { kind: 'synthesis-failed', message: 'x' } }, items, sourceTabId: 9 }
+    await mount()
+    const main = root.querySelector<HTMLButtonElement>('button[data-main]')!
+    expect(main.textContent).toBe('Retry')
+    expect(startHint()).toBeNull()
+    act(() => main.click())
+    expect(commands()).toEqual([{ type: 'cmd/resume' }])
+  })
+
   it('error: Stop stays usable', async () => {
     snapshot = { state: { ...st('error', 0, 0), error: { kind: 'unreachable', message: 'x' } }, items, sourceTabId: 9 }
     await mount()

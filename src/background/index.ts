@@ -4,7 +4,7 @@ import type {
   ContentResult, PlaybackCommand, PlaybackEvent, ReadMode, Snapshot, TabRequest, ViewerReadReply, ViewerRequest,
 } from '../shared/messages'
 import { loadSettings, onSettingsChanged } from '../shared/settings'
-import type { PlaybackStatus, SentenceItem } from '../shared/types'
+import type { PlaybackState, SentenceItem } from '../shared/types'
 import { VIEWER_PATH, viewerUrl } from '../popup/pdf-action'
 import { createMenus, createShortcuts } from './shortcuts'
 import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
@@ -304,12 +304,12 @@ onSettingsChanged((s) => {
   void send({ type: 'cmd/configure', baseUrl: s.baseUrl, voice: s.voice, speed: s.speed })
 })
 
-/** Status of the read: the open document's own, else what the stored snapshot implies (paused, or idle). */
-async function playbackStatus(): Promise<PlaybackStatus> {
-  return (creating || (await hasOffscreen()) ? await relaySnapshot() : await snapshotFromStorage()).state.status
+/** State of the read: the open document's own, else what the stored snapshot implies (paused, or idle). */
+async function playbackState(): Promise<PlaybackState> {
+  return (creating || (await hasOffscreen()) ? await relaySnapshot() : await snapshotFromStorage()).state
 }
 
-const shortcuts = createShortcuts({ status: playbackStatus, readTab, deliver })
+const shortcuts = createShortcuts({ state: playbackState, readTab, deliver })
 
 chrome.commands.onCommand.addListener((command) => {
   void shortcuts.onCommand(command).catch(() => {})

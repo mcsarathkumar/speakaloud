@@ -31,6 +31,8 @@ export interface MockOptions {
   originPolicy?: 'allow' | 'block'
   synthDelayMs?: number
   failFromCall?: number
+  /** Sentences answered with HTTP 500 (the returned `failInputs` set can be changed while the mock runs). */
+  failInputs?: string[]
   voices?: string[]
   models?: string[]
   audioMs?: number // length of every synthesized WAV, default 300
@@ -42,6 +44,7 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
   rawBodies: Record<string, unknown>[]
   /** Paths of requests refused with 403 by originPolicy 'block' (they never reach `calls`). */
   rejected: string[]
+  failInputs: Set<string>
   close(): Promise<void>
 }> {
   const voices = o.voices ?? ['alba', 'marius', 'jean']
@@ -49,6 +52,7 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
   const calls: { voice: string; input: string; origin?: string }[] = []
   const rawBodies: Record<string, unknown>[] = []
   const rejected: string[] = []
+  const failInputs = new Set(o.failInputs ?? [])
   let synthCount = 0
 
   const json = (res: ServerResponse, status: number, body: unknown) => {
@@ -99,7 +103,7 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
       synthCount++
       calls.push({ voice: String(body.voice), input: String(body.input), origin })
       rawBodies.push(body)
-      if (o.failFromCall !== undefined && synthCount >= o.failFromCall) {
+      if ((o.failFromCall !== undefined && synthCount >= o.failFromCall) || failInputs.has(String(body.input))) {
         return json(res, 500, { error: { message: 'synthesis failed' } })
       }
       if (o.synthDelayMs) await new Promise((r) => setTimeout(r, o.synthDelayMs))
@@ -120,6 +124,7 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
     calls,
     rawBodies,
     rejected,
+    failInputs,
     close: () =>
       new Promise<void>((resolve) => {
         server.close(() => resolve())

@@ -24,17 +24,20 @@ const STATUS_TEXT: Record<PlaybackStatus, string> = {
 }
 
 /**
- * While idle (or after an error) only tab/read is ever sent: the worker creates the offscreen document for
- * any other playback command, and there is nothing to navigate. Stop stays usable after an error.
+ * While idle (or after an error with nothing loaded, e.g. the page had no text) only tab/read is ever sent: the
+ * worker creates the offscreen document for any other playback command, and there is nothing to navigate.
+ * After an error mid-read (total > 0) the read is still loaded (the snapshot survives the error), so "Retry"
+ * re-attempts the failed sentence and navigation can skip past it. Stop stays usable after any error.
  */
 export function Transport({ state, tabId, onCommand, readLabel = 'Read page', showRead = true, showSelection = true }: TransportProps) {
   const { status } = state
-  const active = status === 'loading' || status === 'playing' || status === 'paused'
+  const retry = status === 'error' && state.total > 0
+  const active = status === 'loading' || status === 'playing' || status === 'paused' || retry
   const canRead = tabId !== null
 
   const main = active
-    ? status === 'paused'
-      ? { label: 'Resume', cmd: { type: 'cmd/resume' } as const }
+    ? status === 'paused' || retry
+      ? { label: retry ? 'Retry' : 'Resume', cmd: { type: 'cmd/resume' } as const }
       : { label: 'Pause', cmd: { type: 'cmd/pause' } as const }
     : canRead
       ? { label: readLabel, cmd: { type: 'tab/read', tabId, mode: 'page' } as const }
