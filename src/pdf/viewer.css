@@ -44,9 +44,11 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
 .health-actions { display: flex; flex-wrap: wrap; gap: var(--os-space-2); align-items: center; }
 
 /* Pages: white and centred on the canvas, with room at the bottom so the pill never covers the last lines. */
+/* No overflow clipping here: a page wider than the window overflows to the right (`safe center`) and the window's
+   own horizontal scrollbar reaches it. */
 #pages {
   display: flex; flex-direction: column; align-items: safe center; gap: var(--os-space-4);
-  padding: 24px var(--os-space-4) 128px; overflow-x: auto;
+  padding: 24px var(--os-space-4) 128px;
 }
 .os-page {
   position: relative; flex: none; background: #fff; border-radius: 2px;
@@ -72,12 +74,17 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
 .textLayer span.os-hover { background: var(--os-hover); border-radius: 2px; }
 .textLayer span.os-reading, .textLayer span.os-reading.os-hover { background: var(--os-reading-band); border-radius: 2px; }
 
-/* The player pill, fixed at the bottom centre; collapsed into a round "Listen" button after Close. */
+/* The player pill, fixed at the bottom centre; collapsed into a round "Listen" button after Close.
+   WARNING: no transform, filter, will-change, contain, perspective or backdrop-filter on the host, the pill or the
+   shell. Any of them makes the element the containing block of its position: fixed descendants, and the pill's
+   popovers (.os-popover, placed in viewport coordinates) would land relative to it, off-screen. The host spans the
+   window width and centres with flexbox instead; it lets clicks through outside the pill. */
 .rd-pill-host {
-  position: fixed; left: 50%; bottom: var(--os-space-4); z-index: 30; transform: translateX(-50%);
-  display: flex; justify-content: center; max-width: calc(100vw - 16px);
+  position: fixed; left: 8px; right: 8px; bottom: var(--os-space-4); z-index: 30;
+  display: flex; justify-content: center; pointer-events: none;
 }
-.rd-pill-host .rd-pill { box-sizing: border-box; max-width: calc(100vw - 16px); }
+.rd-pill-host > * { pointer-events: auto; }
+.rd-pill-host .rd-pill { box-sizing: border-box; max-width: 100%; }
 .rd-listen {
   display: inline-flex; align-items: center; gap: var(--os-space-2); min-height: 44px; padding: 0 var(--os-space-4);
   font: 600 14px var(--os-font); color: var(--os-accent-contrast); background: var(--os-accent);

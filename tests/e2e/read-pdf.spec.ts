@@ -2,7 +2,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { MAX_LIVE_CANVASES } from '../../src/pdf/page-cache'
-import { launchWithExtension } from './fixtures'
+import { evalInOffscreen, launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
 
@@ -322,23 +322,25 @@ test.describe('reader shell: themes, hover and click-to-jump', () => {
     expect(errors).toEqual([])
   })
 
-  test('clicking a sentence while playing jumps there (the band wins over the hover tint)', async () => {
+  test('clicking a sentence while playing jumps there, backwards too (the band wins over the hover tint)', async () => {
     h = await launchWithExtension({ audioMs: 4000 })
     const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
     await ready(page)
-    await mainButton(page).click()
+    // Start on page 2 (the last sentence): no prefetch can ever ask for sentence 0.
+    await span(page, 'Page two has one paragraph only.').click()
     await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
-    await expect.poll(() => h.mock.calls.length, { timeout: 5000 }).toBe(3) // sentence 0 plus the prefetch window
-    const first = 'Reading a PDF aloud is an exam-'
-    const band = await bg(page, first)
-    await span(page, first).hover()
-    await expect(span(page, first)).toHaveClass(/os-hover/)
-    expect(await bg(page, first)).toBe(band)
+    await expect.poll(() => readingText(page)).toEqual(['Page two has one paragraph only.'])
+    expect(h.mock.calls.map((c) => c.input)).toEqual([TEXT_PDF[3]])
+    const last = 'Page two has one paragraph only.'
+    const band = await bg(page, last)
+    await span(page, last).hover()
+    await expect(span(page, last)).toHaveClass(/os-hover/)
+    expect(await bg(page, last)).toBe(band)
 
     const n = h.mock.calls.length
-    await span(page, 'Page two has one paragraph only.').click()
-    await expect.poll(() => h.mock.calls[n]?.input, { timeout: 5000 }).toBe(TEXT_PDF[3])
-    await expect.poll(() => readingText(page)).toEqual(['Page two has one paragraph only.'])
+    await span(page, 'Reading a PDF aloud is an exam-').click() // a backward jump
+    await expect.poll(() => h.mock.calls[n]?.input, { timeout: 5000 }).toBe(TEXT_PDF[0])
+    await expect.poll(() => readingText(page)).toEqual(['Reading a PDF aloud is an exam-', 'ple of what this extension does.'])
     expect(errors).toEqual([])
   })
 
@@ -392,7 +394,17 @@ test.describe('reader shell: themes, hover and click-to-jump', () => {
       for (const name of ['Mute', 'Previous sentence', 'Play', 'Next sentence', 'Close player']) {
         await expect(page.locator('.rd-pill').getByRole('button', { name, exact: true })).toBeVisible()
       }
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      if (width >= 1000) expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      else {
+        // The page is wider than the window: the window itself scrolls sideways to the page's right edge.
+        await page.evaluate(() => window.scrollTo(document.documentElement.scrollWidth, 0))
+        const p1 = (await page.locator('.os-page[data-page="1"]').boundingBox())!
+        expect(p1.x + p1.width).toBeLessThanOrEqual(width)
+        expect(p1.x + p1.width).toBeGreaterThan(width - 40)
+        const pillNow = (await page.locator('.rd-pill').boundingBox())!
+        expect(pillNow.x).toBeGreaterThanOrEqual(0) // the fixed pill stays in the window
+        expect(pillNow.x + pillNow.width).toBeLessThanOrEqual(width)
+      }
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
       const last = (await page.locator('.os-page[data-page="2"]').boundingBox())!
       const pillAfter = (await page.locator('.rd-pill').boundingBox())!
@@ -400,4 +412,80 @@ test.describe('reader shell: themes, hover and click-to-jump', () => {
       expect(errors).toEqual([])
     })
   }
+})
+
+test.describe('reader shell: the pill\'s popovers', () => {
+  const settings = () =>
+    h.sw.evaluate(async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as { speed?: number; voice?: string; autoSpeed?: boolean })
+  async function inViewport(p: Page, name: string, anchor: ReturnType<Page['locator']>): Promise<void> {
+    const dialog = p.getByRole('dialog', { name })
+    await expect(dialog).toBeVisible()
+    await expect(dialog).not.toHaveCSS('opacity', '0') // placed (measuring is done at opacity 0)
+    const box = (await dialog.boundingBox())!
+    const vp = p.viewportSize()!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(vp.width)
+    expect(box.y + box.height).toBeLessThanOrEqual(vp.height)
+    // The dialog opens above the chip that opened it (the pill stays at its normal place, at the bottom).
+    const a = (await anchor.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(a.y)
+    expect(a.y + a.height).toBeGreaterThan(vp.height - 80)
+  }
+  const speedChip = (p: Page) => p.locator('.rd-pill button[aria-label^="Speed:"]')
+  const voiceChip = (p: Page) => p.locator('.rd-pill button[aria-label^="Voice:"]')
+
+  test('Speed: inside the window; a preset and auto speed are saved and the preset reaches the audio', async () => {
+    h = await launchWithExtension({ audioMs: 4000 })
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await expect(mainButton(page)).toBeEnabled({ timeout: 5000 })
+    await speedChip(page).click()
+    await inViewport(page, 'Playback speed', speedChip(page))
+    await page.getByRole('dialog', { name: 'Playback speed' }).getByRole('button', { name: '1.5×', exact: true }).click()
+    await expect.poll(async () => (await settings()).speed).toBe(1.5)
+    await page.getByRole('switch', { name: /Speed up automatically/ }).click()
+    await expect.poll(async () => (await settings()).autoSpeed).toBe(true)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(speedChip(page)).toHaveAttribute('aria-label', 'Speed: 1.5')
+
+    await mainButton(page).click()
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
+    await expect
+      .poll(() => evalInOffscreen(h.context, () =>
+        (window as unknown as { __openspeech: { audioState(): { playbackRate: number } } }).__openspeech.audioState().playbackRate))
+      .toBe(1.5)
+    expect(errors).toEqual([])
+  })
+
+  test('Voice: inside the window, search filters, the chosen voice is saved and used by the next synth call', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await expect(mainButton(page)).toBeEnabled({ timeout: 5000 })
+    await voiceChip(page).click()
+    await inViewport(page, 'Voices', voiceChip(page))
+    const dialog = page.getByRole('dialog', { name: 'Voices' })
+    await expect(dialog.locator('.rd-voices__item')).toHaveCount(3) // the mock's voices
+    await dialog.getByRole('searchbox', { name: 'Search voices' }).fill('mar')
+    await expect(dialog.locator('.rd-voices__item .rd-voices__name')).toHaveText(['marius'])
+    await dialog.getByRole('button', { name: 'marius' }).click()
+    await expect.poll(async () => (await settings()).voice).toBe('marius')
+    await expect(voiceChip(page)).toHaveAttribute('aria-label', 'Voice: marius')
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls[0]?.voice, { timeout: 5000 }).toBe('marius')
+    expect(errors).toEqual([])
+  })
+
+  test('at 320px both popovers stay inside the window', async () => {
+    h = await launchWithExtension()
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await page.setViewportSize({ width: 320, height: 640 })
+    await expect(mainButton(page)).toBeEnabled({ timeout: 5000 })
+    await speedChip(page).click()
+    await inViewport(page, 'Playback speed', speedChip(page))
+    await page.keyboard.press('Escape')
+    await voiceChip(page).click()
+    await inViewport(page, 'Voices', voiceChip(page))
+    expect(errors).toEqual([])
+  })
 })

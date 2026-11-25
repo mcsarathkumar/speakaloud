@@ -1,15 +1,18 @@
 // Sentence hover tint and click-to-jump over the PDF text layer. SentenceTargets maps text-layer spans to the
 // sentence they belong to (a WeakMap filled as each page's text layer is built, plus the pure reverse index of
 // sentence-map.ts); attachSentencePointer adds ONE delegated pointermove/pointerleave/click listener set to the pages
-// container. Pages whose text layer is not built yet simply have no mapped spans.
+// container (plus a window scroll listener that re-hit-tests the hover under a still pointer). Pages whose text layer
+// is not built yet simply have no mapped spans.
 import { buildSentenceIndex, isPlainClick, sentenceAt, type SentenceSpan } from './sentence-map'
 
 export const HOVER_CLASS = 'os-hover'
 /**
  * A plain click waits this long before jumping, so the first click of a double-click (which selects a word) is
- * cancelled by the second one instead of jumping.
+ * cancelled by the second one instead of jumping. macOS lets users set a longer double-click interval than this; a
+ * slower double-click still cannot jump once it has selected a word (the selection is checked again when the timer
+ * fires), but it can jump if the second click comes after the timer.
  */
-export const CLICK_DELAY_MS = 250
+export const CLICK_DELAY_MS = 300
 
 export class SentenceTargets {
   private items = new WeakMap<HTMLElement, { page: number; item: number }>()
@@ -59,6 +62,8 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
   let hovered: number | undefined
   let lit: HTMLElement[] = []
   let lastTarget: EventTarget | null = null
+  /** The pointer's last position over the container; null once it left. */
+  let point: { x: number; y: number } | null = null
   let frame: number | null = null
   let pending: ReturnType<typeof setTimeout> | null = null
 
@@ -69,11 +74,27 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
     lit = index === undefined ? [] : targets.elementsOf(index)
     for (const el of lit) el.classList.add(HOVER_CLASS)
   }
-  const onMove = (e: Event): void => {
-    lastTarget = e.target
+  const schedule = (): void => {
     if (frame !== null) return // one hit test per animation frame
     frame = win.requestAnimationFrame(() => {
       frame = null
+      setHover(targets.sentenceOf(lastTarget))
+    })
+  }
+  const onMove = (e: MouseEvent): void => {
+    lastTarget = e.target
+    point = { x: e.clientX, y: e.clientY }
+    schedule()
+  }
+  /** The page moved under a still pointer: hit-test again where it is, so the tint never stays on a stale sentence. */
+  const onScroll = (): void => {
+    if (point === null) return
+    const at = point
+    if (frame !== null) return
+    frame = win.requestAnimationFrame(() => {
+      frame = null
+      const el = win.document.elementFromPoint(at.x, at.y)
+      lastTarget = el && container.contains(el) ? el : null
       setHover(targets.sentenceOf(lastTarget))
     })
   }
@@ -81,6 +102,7 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
     if (frame !== null) win.cancelAnimationFrame(frame)
     frame = null
     lastTarget = null
+    point = null
     setHover(undefined)
   }
   const cancel = (): void => {
@@ -111,7 +133,9 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
   container.addEventListener('pointerleave', onLeave)
   container.addEventListener('click', onClick)
   container.addEventListener('dblclick', cancel)
+  win.addEventListener('scroll', onScroll, { passive: true, capture: true })
   return () => {
+    win.removeEventListener('scroll', onScroll, { capture: true })
     container.removeEventListener('pointermove', onMove)
     container.removeEventListener('pointerleave', onLeave)
     container.removeEventListener('click', onClick)

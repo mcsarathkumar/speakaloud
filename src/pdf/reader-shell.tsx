@@ -67,6 +67,9 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const settingsRef = useRef<Settings>(s)
   settingsRef.current = s
   const [closed, setClosed] = useState(false)
+  const hostRef = useRef<HTMLDivElement>(null)
+  /** Where focus goes after the pill collapses or comes back (only after a user action or while focus was there). */
+  const moveFocus = useRef(false)
 
   /** Starts reading this PDF at `startIndex`; false when there is nothing to read yet. */
   const readFrom = (startIndex: number): boolean => {
@@ -89,8 +92,20 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
 
   const active = state.status === 'loading' || state.status === 'playing'
   useEffect(() => {
-    if (active) setClosed(false) // a read started (Play elsewhere, Alt+A): show the player again
+    if (!active) return // a read started (Play elsewhere, Alt+A): show the player again
+    if (closed && hostRef.current?.contains(document.activeElement)) moveFocus.current = true // "Show player" had focus
+    setClosed(false)
   }, [active])
+  const collapse = (v: boolean): void => {
+    moveFocus.current = true
+    setClosed(v)
+  }
+  useEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    const sel = closed ? '.rd-listen' : '.rd-pill__main button'
+    hostRef.current?.querySelector<HTMLElement>(sel)?.focus()
+  }, [closed])
 
   const clickRef = useRef((i: number) => {})
   clickRef.current = (i: number) => {
@@ -106,7 +121,8 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])
   const voices = health?.ok ? health.voices : [s.voice]
   const error = state.status === 'error' ? state.error : undefined
-  const showError = error && !(p.notice && p.notice.message === error.message)
+  // The no-text error is already the no-text notice; any other error (or a no-text start-up failure) gets a card.
+  const showError = error && !(error.kind === 'no-text' && p.notice?.kind === 'no-text')
   const position = state.total > 0 && state.status !== 'idle' ? `${state.index + 1} / ${state.total}` : undefined
 
   return (
@@ -126,9 +142,9 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
         )}
         {showError && <PlaybackErrorCard error={error} />}
       </div>
-      <div class="rd-pill-host">
+      <div class="rd-pill-host" ref={hostRef}>
         {closed ? (
-          <button type="button" class="rd-listen" aria-label="Show player" onClick={() => setClosed(false)}>
+          <button type="button" class="rd-listen" aria-label="Show player" onClick={() => collapse(false)}>
             <Icon name="play" size={18} />
             <span aria-hidden="true">Listen</span>
           </button>
@@ -147,7 +163,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
             onSpeed={(speed) => update({ speed })}
             onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
             onVoice={(voice) => update({ voice })}
-            onClose={() => setClosed(true)}
+            onClose={() => collapse(true)}
           />
         )}
       </div>

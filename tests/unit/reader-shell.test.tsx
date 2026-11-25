@@ -7,7 +7,7 @@ import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
 import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
-import { SentenceTargets } from '../../src/pdf/sentence-pointer'
+import { CLICK_DELAY_MS, SentenceTargets } from '../../src/pdf/sentence-pointer'
 import type { Notice } from '../../src/pdf/notice'
 import type { PlaybackState, SentenceItem } from '../../src/shared/types'
 
@@ -193,12 +193,49 @@ describe('ReaderShell: header, theme and pill', () => {
     expect(root.querySelector('.rd-pill')).toBeTruthy()
   })
 
+  it('moves focus to "Show player" on Close and back to the main button on restore', async () => {
+    await mount()
+    act(() => button('Close player')!.click())
+    await settle()
+    expect(document.activeElement).toBe(button('Show player'))
+    act(() => button('Show player')!.click())
+    await settle()
+    expect(document.activeElement).toBe(button('Play'))
+  })
+
+  it('a new read resets the words left to its start, before the first evt/sentence', async () => {
+    await mount()
+    deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
+    deliver({ type: 'evt/sentence', index: 2, sourceTabId: 12 }) // 1 word left
+    act(() => button('Speed: 1')!.click())
+    await settle()
+    const sub = () => root.querySelector('.rd-speed__sub')?.textContent
+    expect(sub()).toBe('About 0s left')
+    deliver({ type: 'evt/state', state: { ...playing(), status: 'idle' }, sourceTabId: 12 })
+    deliver({ type: 'evt/doc', items, sourceTabId: 12 })
+    deliver({ type: 'evt/state', state: { ...playing(0), status: 'loading' }, sourceTabId: 12 })
+    expect(sub()).toBe('About 2s left') // 6 words from sentence 0
+  })
+
+  it('a new read started at a later sentence counts the words from there', async () => {
+    await mount()
+    deliver({ type: 'evt/doc', items, sourceTabId: 12 })
+    deliver({ type: 'evt/state', state: { ...playing(1), status: 'loading' }, sourceTabId: 12 })
+    act(() => button('Speed: 1')!.click())
+    await settle()
+    expect(root.querySelector('.rd-speed__sub')?.textContent).toBe('About 1s left') // 3 words: 1.2 s
+  })
+
   it('reopens the collapsed pill when a read starts (Alt+A, the context menu)', async () => {
     await mount()
     act(() => button('Close player')!.click())
     expect(root.querySelector('.rd-pill')).toBeNull()
+    await settle()
+    expect(document.activeElement).toBe(button('Show player'))
     deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
     expect(root.querySelector('.rd-pill')).toBeTruthy()
+    await settle()
+    expect(document.activeElement).toBe(button('Pause')) // focus was on "Show player": it follows to the pill
   })
 })
 
@@ -237,6 +274,19 @@ describe('ReaderShell: notices and errors', () => {
     expect(root.querySelector('.rd-shell')?.getAttribute('data-error-kind')).toBe('no-text')
     expect(root.querySelectorAll('.rd-error').length).toBe(0)
     expect(button('Play')!.disabled).toBe(true)
+  })
+
+  it('shows a start-up failure (no-text kind, no notice) as an error card', async () => {
+    const localState: PlaybackState = { status: 'error', index: 0, total: 0, voice: 'default', speed: 1, error: { kind: 'no-text', message: 'Boom.' } }
+    await mount({ items: null, notice: null, localState })
+    expect(root.querySelector('.rd-error [role="alert"]')?.textContent).toBe('Boom.')
+  })
+
+  it('de-duplicates by kind, not by text: an error with the same words as another notice still shows', async () => {
+    await mount({ notice: { kind: 'partial', message: 'Blocked.' } })
+    const state: PlaybackState = { ...playing(), status: 'error', error: { kind: 'origin-blocked', message: 'Blocked.' } }
+    deliver({ type: 'evt/state', state, sourceTabId: 12 })
+    expect(root.querySelector('.rd-error[data-error-kind="origin-blocked"]')).toBeTruthy()
   })
 
   it('shows a playback error with its fix', async () => {
@@ -308,7 +358,7 @@ describe('ReaderShell: hover tint and click-to-jump', () => {
     expect(cmds()).toEqual([{ type: 'cmd/jump', index: 1 }])
   })
 
-  it('a click that ends a text selection, a modified, double or right click, or a link sends nothing', async () => {
+  it('a click that ends a text selection, a modified, double or right click sends nothing', async () => {
     const { pagesEl, targets, span } = buildPages()
     await mount({ pages: pagesEl, targets })
     const range = document.createRange()
@@ -320,11 +370,76 @@ describe('ReaderShell: hover tint and click-to-jump', () => {
     click(span(1, 0), { detail: 2 })
     click(span(1, 0), { shiftKey: true })
     click(span(1, 0), { button: 2 })
+    expect(cmds()).toEqual([])
+  })
+
+  it('a click on a mapped span inside a link does not jump (the link wins)', async () => {
+    // The viewer renders no annotation layer today; this guards a future one (or any link around the text).
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    const s = span(1, 0)
     const a = document.createElement('a')
     a.href = '#x'
-    span(1, 0).append(a)
-    click(a)
+    s.before(a)
+    a.append(s)
+    click(s)
     expect(cmds()).toEqual([])
+    a.before(s) // the same span outside the link jumps
+    click(s)
+    expect(cmds()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 0 }])
+  })
+
+  it('a selection made while the jump is pending cancels it', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets, clickDelayMs: 40 })
+    click(span(1, 0))
+    const range = document.createRange()
+    range.setStart(span(1, 0).firstChild!, 0)
+    range.setEnd(span(1, 0).firstChild!, 3)
+    getSelection()!.addRange(range)
+    await frame()
+    expect(cmds()).toEqual([])
+  })
+
+  it('waits long enough for a slow double-click (macOS allows long intervals)', () => {
+    expect(CLICK_DELAY_MS).toBe(300)
+  })
+
+  it('re-hit-tests the hover on scroll at the last pointer position, and stops after unmount', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    span(1, 0).dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 40 }))
+    await frame()
+    expect(hovered(pagesEl)).toEqual(['One two', 'three. Four'])
+    const at = vi.fn((_x: number, _y: number): Element | null => span(2, 0))
+    document.elementFromPoint = at
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    await frame()
+    expect(at).toHaveBeenCalledWith(30, 40)
+    expect(hovered(pagesEl)).toEqual(['Six.'])
+    at.mockImplementation(() => document.body) // scrolled off the pages: the tint goes
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    await frame()
+    expect(hovered(pagesEl)).toEqual([])
+    act(() => render(null, root))
+    at.mockClear()
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    await frame()
+    expect(at).not.toHaveBeenCalled()
+  })
+
+  it('does not re-hit-test on scroll after the pointer left the pages', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    move(span(1, 0))
+    await frame()
+    act(() => { pagesEl.dispatchEvent(new MouseEvent('pointerleave')) })
+    const at = vi.fn((): Element | null => span(2, 0))
+    document.elementFromPoint = at
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    await frame()
+    expect(at).not.toHaveBeenCalled()
+    expect(hovered(pagesEl)).toEqual([])
   })
 
   it('a click on the background or an unmapped span sends nothing', async () => {
@@ -388,6 +503,16 @@ describe('viewer.css', () => {
     expect(band).toBeGreaterThan(hover)
     const rule = css.slice(band, css.indexOf('}', band))
     expect(rule).toContain('var(--os-reading-band)')
+  })
+  it('gives the pill host no transform, filter, will-change or contain (popovers are position: fixed inside it)', () => {
+    const start = css.search(/\.rd-pill-host\s*{/)
+    expect(start).toBeGreaterThanOrEqual(0)
+    const rules = [...css.matchAll(/(\.rd-pill-host[^{]*|\.rd-pill[^{]*|#shell[^{]*|\.rd-shell[^{]*){([^}]*)}/g)].map((m) => m[2])
+    for (const r of rules) expect(r).not.toMatch(/(^|[;\s])(transform|filter|will-change|contain|backdrop-filter|perspective)\s*:/)
+  })
+  it('lets the window scroll a wide page horizontally (no overflow clipping on #pages)', () => {
+    const rule = css.slice(css.search(/#pages\s*{/), css.indexOf('}', css.search(/#pages\s*{/)))
+    expect(rule).not.toMatch(/overflow/)
   })
   it('keeps text selectable and pages white', () => {
     expect(css).not.toMatch(/user-select:\s*none/)
