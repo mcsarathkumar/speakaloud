@@ -6,6 +6,7 @@ import type { Settings } from '../shared/settings'
 import type { FollowScroll } from './follow-scroll'
 import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
 import type { SentenceSpan } from './sentence-map'
+import { setBand } from './sentence-bands'
 import type { SentenceTargets } from './sentence-pointer'
 
 /** CSS pixels per PDF point. */
@@ -142,6 +143,7 @@ export class PdfPages {
     this.seq++
     for (const el of this.lit) el.classList.remove(READING)
     this.lit = []
+    setBand(this.container, 'reading', [])
   }
 
   /** The first page (number) showing below `top` (the header's bottom edge); 1 when none does. */
@@ -168,6 +170,7 @@ export class PdfPages {
     if (seq !== this.seq) return // a newer sentence (or a stop) came first
     this.lit = span.itemIndexes.map((i) => divs[i]).filter((el): el is HTMLElement => !!el)
     for (const el of this.lit) el.classList.add(READING)
+    setBand(this.container, 'reading', this.lit)
     const first = this.lit[0]
     if (!first || !s.followScroll || !follow || this.follow.paused) return // paused while the page was rendering
     const r = first.getBoundingClientRect()

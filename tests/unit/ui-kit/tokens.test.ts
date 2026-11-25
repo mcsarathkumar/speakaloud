@@ -16,7 +16,7 @@ function varsIn(source: string, selector: string): Record<string, string> {
 const vars = (selector: string): Record<string, string> => varsIn(css, selector)
 
 const COLOUR_VARS = ['--os-bg', '--os-surface', '--os-surface-raised', '--os-overlay', '--os-border', '--os-text', '--os-text-muted',
-  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus']
+  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus', '--os-page-band', '--os-page-hover']
 
 /** Colour variables missing from the theme's OWN block (no inheritance from the base :root). */
 function missingColourVars(source: string, theme: string): string[] {
@@ -25,7 +25,7 @@ function missingColourVars(source: string, theme: string): string[] {
 }
 
 const REQUIRED = ['--os-bg', '--os-surface', '--os-surface-raised', '--os-overlay', '--os-border', '--os-text', '--os-text-muted',
-  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus',
+  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus', '--os-page-band', '--os-page-hover',
   '--os-radius-sm', '--os-radius-md', '--os-radius-lg', '--os-space-1', '--os-space-2', '--os-space-3', '--os-space-4',
   '--os-shadow-1', '--os-shadow-2', '--os-font']
 
@@ -69,6 +69,13 @@ describe.each(['dark', 'light'])('tokens (%s)', (theme) => {
       const { rgb, a } = rgba(v[k]!)
       expect(contrast(BLACK, over(rgb, a, WHITE)), k).toBeGreaterThanOrEqual(4.5)
     }
+  })
+  it('page bands (opaque, multiplied over the white page) are visible and keep black text readable', () => {
+    for (const k of ['--os-page-band', '--os-page-hover']) {
+      expect(contrast(BLACK, c(k)), k).toBeGreaterThanOrEqual(4.5)
+      expect(contrast(WHITE, c(k)), k).toBeGreaterThan(1.1)
+    }
+    expect(contrast(WHITE, c('--os-page-band'))).toBeGreaterThan(contrast(WHITE, c('--os-page-hover')))
   })
 })
 

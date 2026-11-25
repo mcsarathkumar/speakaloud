@@ -259,7 +259,18 @@ test.describe('popup "Read this PDF"', () => {
 test.describe('reader shell: themes, hover and click-to-jump', () => {
   /** A text-layer span of text.pdf by its exact text (its page is rendered first). */
   const span = (p: Page, text: string) => p.locator('.textLayer span').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
-  const bg = (p: Page, text: string) => span(p, text).evaluate((e) => getComputedStyle(e).backgroundColor)
+  /** The tint over a span: '' (none), 'hover' or 'reading' (page bands, sentence-bands.ts). */
+  const bg = (p: Page, text: string) => span(p, text).evaluate((e) => {
+    // The page bands (sentence-bands.ts) covering the span's centre: '' (none), 'hover', 'reading'.
+    const r = e.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    const bands = [...(e.closest('.os-page')?.querySelectorAll('.os-band') ?? [])].filter((b) => {
+      const q = b.getBoundingClientRect()
+      return x >= q.left && x <= q.right && y >= q.top && y <= q.bottom && getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    })
+    return bands.map((b) => b.parentElement!.className.replace('os-bands os-bands--', '')).sort().join('+')
+  })
   const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'))
   async function ready(p: Page): Promise<void> {
     await expect(mainButton(p)).toBeEnabled({ timeout: 5000 })

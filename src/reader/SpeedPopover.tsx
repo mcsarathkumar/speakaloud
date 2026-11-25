@@ -29,8 +29,11 @@ export function SpeedPopover(p: SpeedPopoverProps): JSX.Element | null {
     <Popover open={p.open} onClose={p.onClose} anchor={p.anchor} avoid={p.avoid} label="Playback speed" placement="top">
       <div class="rd-speed">
         <div class="rd-speed__head">
-          <div class="rd-speed__title">{speedLabel(p.speed)}</div>
-          {left ? <div class="rd-speed__sub">About {left} left</div> : null}
+          <div>
+            <div class="rd-speed__title">{speedLabel(p.speed)}</div>
+            {left ? <div class="rd-speed__sub">About {left} left</div> : null}
+          </div>
+          <IconButton icon="x" label="Close speed" size="sm" onClick={p.onClose} />
         </div>
         <div class="rd-speed__main">
           <div class="rd-speed__controls">

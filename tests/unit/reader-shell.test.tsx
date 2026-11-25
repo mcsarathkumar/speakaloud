@@ -496,13 +496,14 @@ describe('ReaderShell: UI listener rule', () => {
 
 describe('viewer.css', () => {
   const css = readFileSync(path.resolve(import.meta.dirname, '../../src/pdf/viewer.css'), 'utf8')
-  it('lets the reading band win over the hover tint', () => {
-    const hover = css.search(/\.textLayer span\.os-hover\s*[{,]/)
-    const band = css.search(/\.textLayer span\.os-reading\.os-hover/)
-    expect(hover).toBeGreaterThanOrEqual(0)
-    expect(band).toBeGreaterThan(hover)
-    const rule = css.slice(band, css.indexOf('}', band))
-    expect(rule).toContain('var(--os-reading-band)')
+  it('draws the hover tint and the reading band as page bands, not as span backgrounds', () => {
+    // sentence-bands.ts draws one box per line; the spans keep their classes but get no background of their own.
+    expect(css).not.toMatch(/\.textLayer span\.os-(hover|reading)[^{]*{[^}]*background/)
+    const rule = (sel: RegExp) => { const at = css.search(sel); expect(at, String(sel)).toBeGreaterThanOrEqual(0); return css.slice(at, css.indexOf('}', at)) }
+    expect(rule(/\.os-bands\s*{/)).toMatch(/mix-blend-mode:\s*multiply/)
+    expect(rule(/\.os-bands\s*{/)).toMatch(/pointer-events:\s*none/)
+    expect(rule(/\.os-bands--hover \.os-band\s*{/)).toContain('var(--os-page-hover)')
+    expect(rule(/\.os-bands--reading \.os-band\s*{/)).toContain('var(--os-page-band)')
   })
   it('gives the pill host no transform, filter, will-change or contain (popovers are position: fixed inside it)', () => {
     const start = css.search(/\.rd-pill-host\s*{/)

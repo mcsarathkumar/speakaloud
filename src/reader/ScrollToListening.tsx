@@ -1,4 +1,5 @@
-// A small floating button above the player pill, shown while the sentence being read is off screen. Props-driven.
+// A small tab on top of the player pill, shown while the sentence being read is off screen: a chevron pointing to it,
+// named and titled "Scroll to listening". Props-driven.
 import type { JSX } from 'preact'
 import { Icon } from '../ui-kit/icons'
 
@@ -6,9 +7,11 @@ import { Icon } from '../ui-kit/icons'
 export function ScrollToListening(p: { visible: boolean; onClick(): void; direction?: 'up' | 'down' }): JSX.Element | null {
   if (!p.visible) return null
   return (
-    <button type="button" class="rd-scroll-to" data-direction={p.direction ?? 'down'} onClick={p.onClick}>
-      <Icon name="arrow-down-to-line" size={16} />
-      <span>Scroll to listening</span>
+    <button
+      type="button" class="rd-scroll-to" data-direction={p.direction ?? 'down'} aria-label="Scroll to listening"
+      title="Scroll to listening" onClick={p.onClick}
+    >
+      <Icon name="chevron-down" size={18} />
     </button>
   )
 }

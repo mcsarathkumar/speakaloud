@@ -19,12 +19,14 @@ describe('ScrollToListening', () => {
     expect(root.querySelector('button')).toBeNull()
   })
 
-  it('is a real button named "Scroll to listening" with a decorative icon', () => {
+  it('is a compact real button named "Scroll to listening" (label and tooltip) with a decorative chevron', () => {
     mount(true)
     const b = root.querySelector('button')!
     expect(b.getAttribute('type')).toBe('button')
-    expect(b.textContent).toContain('Scroll to listening')
-    expect(b.getAttribute('aria-label') ?? b.textContent?.trim()).toBe('Scroll to listening')
+    expect(b.getAttribute('aria-label')).toBe('Scroll to listening')
+    expect(b.title).toBe('Scroll to listening')
+    expect(b.textContent?.trim()).toBe('') // icon only, like a tab on top of the pill
+    expect(b.querySelectorAll('svg')).toHaveLength(1)
     expect(b.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
   })
 

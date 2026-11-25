@@ -53,9 +53,19 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
   const announce = status === 'error' ? (p.state.error?.message ?? 'Error')
     : status === 'loading' ? 'Loading voice…' : status === 'playing' ? 'Playing' : status === 'paused' ? 'Paused' : 'Ready'
   const speedText = String(Number(speed.toFixed(2)))
+  /** Sentence n of total while a read is loaded (also paused or after an error mid-read). */
+  const at = total > 0 ? Math.min(Math.max(p.state.index, 0), total - 1) + 1 : 0
 
   return (
     <div class="rd-pill" ref={setPill} role="group" aria-label="Reader controls" data-status={status}>
+      {at > 0 ? (
+        <div
+          class="rd-pill__progress" role="progressbar" aria-label="Reading progress"
+          aria-valuemin={1} aria-valuemax={total} aria-valuenow={at} aria-valuetext={`Sentence ${at} of ${total}`}
+        >
+          <div class="rd-pill__progress-fill" style={{ width: `${Math.round((at / total) * 1000) / 10}%` }} />
+        </div>
+      ) : null}
       <IconButton icon={p.muted ? 'volume-x' : 'volume-2'} label={p.muted ? 'Unmute' : 'Mute'} pressed={p.muted} onClick={() => p.onMuted(!p.muted)} />
       <button
         type="button"
@@ -67,7 +77,7 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
         aria-expanded={menu === 'voice'}
         onClick={() => toggle('voice')}
       >
-        <Avatar name={p.voice || '?'} size={28} />
+        <Avatar name={p.voice || '?'} size={32} />
       </button>
       <IconButton icon="skip-back" label="Previous sentence" disabled={!active} onClick={() => p.onCommand({ type: 'cmd/prev' })} />
       <span class="rd-pill__main" aria-busy={status === 'loading'} data-busy={status === 'loading' ? 'true' : undefined}>

@@ -70,9 +70,13 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
   transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--min-font-size-inv));
 }
 .textLayer ::selection { background: rgba(0, 90, 255, 0.3); }
-/* Hover tint, then the reading band: the band wins on a sentence that is both hovered and read. */
-.textLayer span.os-hover { background: var(--os-hover); border-radius: 2px; }
-.textLayer span.os-reading, .textLayer span.os-reading.os-hover { background: var(--os-reading-band); border-radius: 2px; }
+/* Hover tint and reading band: one padded box per line (sentence-bands.ts), between the canvas and the text layer,
+   multiplied over the white page so the printed text stays dark. The reading layer is above the hover layer and a
+   sentence being read gets no hover box: the band wins. The spans' os-hover / os-reading classes draw nothing. */
+.os-bands { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: multiply; }
+.os-band { position: absolute; border-radius: 6px; }
+.os-bands--hover .os-band { background: var(--os-page-hover); }
+.os-bands--reading .os-band { background: var(--os-page-band); }
 
 /* The player pill, fixed at the bottom centre; collapsed into a round "Listen" button after Close.
    WARNING: no transform, filter, will-change, contain, perspective or backdrop-filter on the host, the pill or the
@@ -80,15 +84,15 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
    popovers (.os-popover, placed in viewport coordinates) would land relative to it, off-screen. The host spans the
    window width and centres with flexbox instead; it lets clicks through outside the pill. */
 .rd-pill-host {
-  position: fixed; left: 8px; right: 8px; bottom: var(--os-space-4); z-index: 30;
-  display: flex; flex-direction: column; align-items: center; gap: var(--os-space-2); pointer-events: none;
+  position: fixed; left: 8px; right: 8px; bottom: 24px; z-index: 30;
+  display: flex; flex-direction: column; align-items: center; gap: var(--os-space-1); pointer-events: none;
 }
 .rd-pill-host > * { pointer-events: auto; }
 .rd-pill-host .rd-pill { box-sizing: border-box; max-width: 100%; }
-.rd-scroll-to {
-  display: inline-flex; align-items: center; gap: var(--os-space-2); min-height: 32px; padding: 0 var(--os-space-3);
-  font: 600 13px var(--os-font); color: var(--os-text); background: var(--os-overlay);
-  border: 1px solid var(--os-border); border-radius: 999px; box-shadow: var(--os-shadow-2); cursor: pointer;
+.rd-scroll-to { /* a small tab just above the pill */
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 32px; padding: 0 var(--os-space-3);
+  color: var(--os-text); background: var(--os-overlay);
+  border: 1px solid var(--os-border); border-radius: var(--os-radius-md); box-shadow: var(--os-shadow-2); cursor: pointer;
 }
 .rd-scroll-to:hover { background: var(--os-surface-raised); }
 .rd-scroll-to[data-direction='up'] svg { transform: rotate(180deg); } /* the sentence is above: the arrow points up */
@@ -101,10 +105,10 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
 }
 @media (max-width: 400px) {
   /* Compact pill: every control stays, smaller and closer together (fits 320px). */
-  .rd-pill { gap: 0; padding: 2px var(--os-space-1); }
-  .rd-pill .os-iconbtn, .rd-pill__voice, .rd-pill__speed { min-width: 30px; min-height: 30px; }
-  .rd-pill .os-iconbtn--md { width: 30px; height: 30px; }
-  .rd-pill .os-iconbtn--lg { width: 44px; height: 44px; }
+  .rd-pill { gap: 2px; padding: var(--os-space-1) var(--os-space-2); }
+  .rd-pill .os-iconbtn, .rd-pill__voice, .rd-pill__speed { min-width: 32px; min-height: 32px; }
+  .rd-pill .os-iconbtn { width: 32px; height: 32px; }
+  .rd-pill .rd-pill__main .os-iconbtn { width: 44px; height: 44px; }
   .rd-pill__voice { padding: 0; }
   .rd-pill__speed { padding: 0 var(--os-space-2); }
   .rd-header { padding: 0 var(--os-space-2); }

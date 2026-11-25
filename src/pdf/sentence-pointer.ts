@@ -3,6 +3,7 @@
 // sentence-map.ts); attachSentencePointer adds ONE delegated pointermove/pointerleave/click listener set to the pages
 // container (plus a window scroll listener that re-hit-tests the hover under a still pointer). Pages whose text layer
 // is not built yet simply have no mapped spans.
+import { setBand } from './sentence-bands'
 import { buildSentenceIndex, isPlainClick, sentenceAt, type SentenceSpan } from './sentence-map'
 
 export const HOVER_CLASS = 'os-hover'
@@ -91,6 +92,7 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
     hovered = index
     lit = index === undefined ? [] : targets.elementsOf(index)
     for (const el of lit) el.classList.add(HOVER_CLASS)
+    setBand(container, 'hover', lit)
   }
   const schedule = (): void => {
     if (frame !== null) return // one hit test per animation frame

@@ -48,6 +48,18 @@ const readingInView = (p: Page) =>
     return r.bottom > 48 && r.top < innerHeight
   })
 const readingText = (p: Page) => p.locator('.textLayer span.os-reading').first().textContent()
+/** The page bands (sentence-bands.ts) over a span: '' (none), 'hover', 'reading'. */
+const tint = (p: Page, text: string) => span(p, text).evaluate((e) => {
+    // The page bands (sentence-bands.ts) covering the span's centre: '' (none), 'hover', 'reading'.
+    const r = e.getBoundingClientRect()
+    const x = r.left + r.width / 2
+    const y = r.top + r.height / 2
+    const bands = [...(e.closest('.os-page')?.querySelectorAll('.os-band') ?? [])].filter((b) => {
+      const q = b.getBoundingClientRect()
+      return x >= q.left && x <= q.right && y >= q.top && y <= q.bottom && getComputedStyle(b).backgroundColor !== 'rgba(0, 0, 0, 0)'
+    })
+    return bands.map((b) => b.parentElement!.className.replace('os-bands os-bands--', '')).sort().join('+')
+  })
 const span = (p: Page, text: string) => p.locator('.textLayer span').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
 
 test.describe('reader UI', () => {
@@ -173,15 +185,17 @@ test.describe('reader UI', () => {
     await mainButton(page).click()
     await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
     const last = span(page, TEXT_PDF_LAST)
-    const plain = await last.evaluate((e) => getComputedStyle(e).backgroundColor)
+    expect(await tint(page, TEXT_PDF_LAST)).toBe('')
     await last.hover()
     await expect(last).toHaveClass(/os-hover/)
-    expect(await last.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(plain)
+    await expect.poll(() => tint(page, TEXT_PDF_LAST)).toBe('hover')
     await page.locator('.rd-header').hover()
     await expect(page.locator('.os-hover')).toHaveCount(0)
+    expect(await tint(page, TEXT_PDF_LAST)).toBe('')
     await last.click()
     await expect.poll(() => h.mock.calls.at(-1)?.input, { timeout: 5000 }).toBe(TEXT_PDF_LAST)
     await expect.poll(() => readingText(page)).toBe(TEXT_PDF_LAST)
+    await expect.poll(() => tint(page, TEXT_PDF_LAST)).toBe('reading') // the band wins over the hover tint
     expect(problems).toEqual([])
   })
 

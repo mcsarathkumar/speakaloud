@@ -121,6 +121,13 @@ describe('SpeedPopover', () => {
     expect(q.onAutoSpeed).toHaveBeenLastCalledWith(false)
   })
 
+  it('has a close button that calls onClose', () => {
+    const p = setup()
+    act(() => btn('Close speed').click())
+    expect(p.onClose).toHaveBeenCalledTimes(1)
+    expect(p.onSpeed).not.toHaveBeenCalled()
+  })
+
   it('focuses into the dialog, closes on Escape and returns focus to the anchor', () => {
     const p = setup()
     expect(root.querySelector('[role="dialog"]')!.contains(document.activeElement)).toBe(true)

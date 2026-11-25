@@ -102,6 +102,32 @@ describe('PlayerPill command mapping', () => {
   })
 })
 
+describe('PlayerPill reading progress', () => {
+  const bar = () => root.querySelector<HTMLElement>('[role="progressbar"]')
+  it('shows how far the read is while one is loaded (sentence n of total)', () => {
+    setup({ status: 'paused', index: 2, total: 8 })
+    const b = bar()!
+    expect(b.getAttribute('aria-label')).toBe('Reading progress')
+    expect(b.getAttribute('aria-valuemin')).toBe('1')
+    expect(b.getAttribute('aria-valuemax')).toBe('8')
+    expect(b.getAttribute('aria-valuenow')).toBe('3')
+    expect(b.getAttribute('aria-valuetext')).toBe('Sentence 3 of 8')
+    expect(b.querySelector<HTMLElement>('.rd-pill__progress-fill')!.style.width).toBe('37.5%')
+  })
+  it('is full on the last sentence and clamps a stray index', () => {
+    setup({ status: 'playing', index: 7, total: 8 })
+    expect(bar()!.querySelector<HTMLElement>('.rd-pill__progress-fill')!.style.width).toBe('100%')
+    setup({ status: 'playing', index: 99, total: 8 })
+    expect(bar()!.getAttribute('aria-valuenow')).toBe('8')
+  })
+  it('is absent while nothing is loaded', () => {
+    setup()
+    expect(bar()).toBeNull()
+    setup({ status: 'error', total: 0, error: { kind: 'other', message: 'x' } as never })
+    expect(bar()).toBeNull()
+  })
+})
+
 describe('PlayerPill controls', () => {
   it('mute toggles via aria-pressed and onMuted', () => {
     const p = setup()

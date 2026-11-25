@@ -1,5 +1,6 @@
 /* Reader UI styles. Tokens only (see src/ui-kit/tokens.css); no hard-coded colours or URLs. */
 .rd-speed { display: flex; flex-direction: column; gap: var(--os-space-3); min-width: 260px; }
+.rd-speed__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--os-space-2); }
 .rd-speed__title { font-size: 18px; font-weight: 600; color: var(--os-text); }
 .rd-speed__sub { font-size: 13px; color: var(--os-text-muted); margin-top: 2px; }
 .rd-speed__main { display: flex; align-items: stretch; gap: var(--os-space-4); }
@@ -10,12 +11,16 @@
 .rd-speed__presets .os-chip { justify-content: center; }
 .rd-speed .os-vslider { min-height: 160px; }
 
-/* Player pill */
-.rd-pill { display: inline-flex; align-items: center; gap: var(--os-space-1); padding: var(--os-space-1) var(--os-space-2); background: var(--os-overlay); color: var(--os-text); border: 1px solid var(--os-border); border-radius: 999px; box-shadow: var(--os-shadow-2); font-family: var(--os-font); }
-.rd-pill .os-iconbtn { min-width: 32px; min-height: 32px; }
-.rd-pill__voice, .rd-pill__speed { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; min-height: 32px; padding: 0 var(--os-space-1); font: inherit; color: var(--os-text); background: transparent; border: 1px solid transparent; border-radius: 999px; cursor: pointer; }
+/* Player pill: 40px controls and a 48px main button, 10px apart; the speed is a plain value. */
+.rd-pill { position: relative; display: inline-flex; align-items: center; gap: 10px; padding: var(--os-space-2) var(--os-space-4); background: var(--os-overlay); color: var(--os-text); border: 1px solid var(--os-border); border-radius: 999px; box-shadow: var(--os-shadow-2); font-family: var(--os-font); }
+.rd-pill .os-iconbtn { width: 40px; height: 40px; }
+.rd-pill .rd-pill__main .os-iconbtn { width: 48px; height: 48px; }
+.rd-pill__voice, .rd-pill__speed { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 0 var(--os-space-1); font: inherit; color: var(--os-text); background: transparent; border: 1px solid transparent; border-radius: 999px; cursor: pointer; }
 .rd-pill__voice:hover, .rd-pill__speed:hover { background: var(--os-hover); }
-.rd-pill__speed { padding: 0 var(--os-space-3); background: var(--os-surface-raised); border-color: var(--os-text-muted); font-variant-numeric: tabular-nums; font-weight: 600; }
+.rd-pill__speed { font-size: 15px; font-variant-numeric: tabular-nums; font-weight: 600; }
+/* Reading progress: a thin accent line along the pill's top edge. */
+.rd-pill__progress { position: absolute; top: -1px; left: 24px; right: 24px; height: 2px; border-radius: 2px; overflow: hidden; pointer-events: none; }
+.rd-pill__progress-fill { height: 100%; background: var(--os-accent); border-radius: 2px; }
 .rd-pill__main { position: relative; display: inline-flex; align-items: center; justify-content: center; }
 .rd-pill__main[data-busy="true"]::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--os-border); border-top-color: var(--os-accent); animation: rd-spin 0.9s linear infinite; pointer-events: none; }
 @keyframes rd-spin { to { transform: rotate(360deg); } }
