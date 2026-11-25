@@ -1,0 +1,243 @@
+# openspeech_phonon
+
+Read webpages and PDFs aloud in Chrome with your own local text-to-speech: the Ollama `phonon` model.
+No accounts, no telemetry. The extension talks only to the Ollama (or proxy) address you configure.
+
+## What it does
+
+- Reads the current page (the main article text) or just your selection.
+- Reads PDFs in its own viewer (PDF.js, bundled), from the web or from disk.
+- Playback controls: play/pause, stop, next/previous sentence, next/previous paragraph.
+- Voices come from your Ollama `phonon` model. Speed runs from 0.5× to 3× with pitch preserved.
+- Highlights the sentence being read and scrolls to follow it (both can be turned off).
+- Popup, side panel (with a clickable sentence list), context menus, keyboard shortcuts and an options page.
+- A setup check that says what is wrong (Ollama not running, model missing, origin blocked) and how to fix it.
+
+## Requirements
+
+- Chrome 116 or later (Manifest V3).
+- [Ollama](https://ollama.com) with the `phonon` model:
+
+  ```sh
+  ollama pull phonon
+  ```
+
+  At the time of writing, Ollama's announcement lists `phonon` for Apple Silicon Macs. Whether it runs on Windows
+  and Linux depends on Ollama's support for those platforms. The extension does not hard-code a platform.
+- Node.js 18 or later and npm, to build the extension (developed with Node 24).
+
+## Install
+
+```sh
+git clone <this repository>
+cd openspeech_phonon
+npm install
+npm run build
+```
+
+Then in Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the
+`dist/` folder.
+
+**Packaged zip:** `npm run package` builds the extension and writes `release/openspeech_phonon-<version>.zip`. It
+contains the contents of `dist/`, with `manifest.json` at the root. Unzip it anywhere and load that folder with
+**Load unpacked**.
+
+## Let Chrome extensions reach Ollama (`OLLAMA_ORIGINS`)
+
+Ollama rejects requests from `chrome-extension://` origins with HTTP 403 unless `OLLAMA_ORIGINS` allows them. The
+extension detects this and shows the fix for your OS. These are the same instructions:
+
+**macOS (Ollama app)**
+
+```
+Run: launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"
+Then quit and reopen the Ollama app.
+```
+
+Check it with `launchctl getenv OLLAMA_ORIGINS`. `launchctl setenv` lasts only until you log out or reboot. To make
+it permanent, create a LaunchAgent that runs the same command at login, for example
+`~/Library/LaunchAgents/local.ollama-origins.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>local.ollama-origins</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/launchctl</string><string>setenv</string>
+    <string>OLLAMA_ORIGINS</string><string>chrome-extension://*</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
+```
+
+Load it once with `launchctl load ~/Library/LaunchAgents/local.ollama-origins.plist`, then restart Ollama.
+
+**Linux (systemd service)**
+
+```
+Run: sudo systemctl edit ollama
+Add under [Service]: Environment="OLLAMA_ORIGINS=chrome-extension://*"
+Then run: sudo systemctl restart ollama
+```
+
+**Windows**
+
+```
+Run: setx OLLAMA_ORIGINS "chrome-extension://*"
+Then quit and restart Ollama.
+```
+
+**Caveat and a safer variant:** `chrome-extension://*` lets *every* installed extension call your Ollama. Once you
+know this extension's ID (`chrome://extensions`, Developer mode, the 32-letter ID on its card), you can scope the
+setting to it alone, e.g. `launchctl setenv OLLAMA_ORIGINS "chrome-extension://<your-extension-id>"`, and restart
+Ollama. An unpacked extension's ID depends on the folder it was loaded from, so it changes if you load it from
+another path.
+
+## Optional: the local proxy (no `OLLAMA_ORIGINS` needed)
+
+If you would rather not change how Ollama starts, run the bundled zero-dependency Node proxy. It listens on
+`127.0.0.1:11435` and forwards only the three routes the extension uses to Ollama, without the `Origin` header. It
+allows CORS only for the extension IDs you name. Details and security notes are in [proxy/README.md](proxy/README.md).
+
+1. Find the extension ID: `chrome://extensions`, Developer mode, copy the ID on the openspeech_phonon card.
+2. Start the proxy:
+
+   ```sh
+   npm run proxy -- --allow-extension <extension-id>
+   # same as: node proxy/server.mjs --allow-extension <extension-id>
+   ```
+
+3. In the extension's options page, set **Ollama address** to `http://127.0.0.1:11435` and click **Save address**.
+
+With `--cache-dir <dir>`, synthesized sentences are cached on disk and replayed (`X-OpenSpeech-Cache: hit`). Only
+requests whose body has exactly the fields `model`, `voice` and `input` are cached. Any other speech request is
+forwarded unchanged with `X-OpenSpeech-Cache: bypass` and is never stored. The cache holds audio of what you
+listened to, so keep that directory private.
+
+## Usage
+
+- **Popup** (toolbar icon): **Read page**, **Read selection**, transport buttons, voice and speed. It also has
+  **Open reader panel** for the side panel.
+- **Context menu**: right-click a selection, then **Read selection aloud**. Right-click a page, then
+  **Read this page aloud**.
+- **Keyboard**: `Alt+A` plays and pauses. It reads the selection if there is one, otherwise the page.
+  `Alt+Shift+.` and `Alt+Shift+,` go to the next and previous sentence. Change them at `chrome://extensions/shortcuts`.
+- **Side panel**: the same controls plus the list of sentences. Click one to jump to it.
+- **PDFs**: on a tab showing a `.pdf`, the popup offers **Read this PDF**, which opens it in the extension's viewer
+  (for other pages it offers **Open current tab in PDF reader**). For a website's PDF, Chrome asks once for access to
+  that site: the viewer has to download the file. In the viewer, click **Read PDF**.
+- **Local PDFs** (`file://`): turn on **Allow access to file URLs** on the extension's details page in
+  `chrome://extensions`, then reload the tab.
+- **Scanned PDFs** have no text layer and are not read. There is no OCR in v1.
+- **Options page**: Ollama address, voice (with **Test voice**), speed, sentence highlight and scroll-follow toggles.
+
+## Privacy
+
+- No accounts, no telemetry, no analytics, no ads, no remote code or remote configuration.
+- The extension makes network requests only to:
+  - your configured Ollama address (by default `http://localhost:11434`, or the proxy). It sends the text being read
+    and the voice name, and asks for the model list and voices;
+  - the PDF you chose to read, which the viewer downloads (or reads from disk for `file://`).
+
+  These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/pdf/viewer.ts`).
+  PDF.js is bundled, not loaded from a CDN.
+- Settings (Ollama address, voice, speed, highlight and scroll toggles) live in `chrome.storage.sync`. If Chrome sync is
+  on, Chrome may copy them to your other signed-in devices. They contain nothing else.
+- While a read is active, its sentences and source tab are kept in `chrome.storage.session`. This is held in memory
+  and cleared when the browser closes, and it lets a paused read survive Chrome closing the audio document. Nothing
+  else is stored.
+- The optional proxy stores audio on disk only if you pass `--cache-dir` (see above). It never logs the text.
+
+## Limitations (v1)
+
+- Highlighting is per sentence. Phonon gives no word timings, so there is no word-by-word highlight.
+- Text extraction targets the main article. Text in bare `<div>`s is read, but results vary on layout-heavy pages
+  and web apps.
+- No OCR (scanned PDFs, images), no voice typing, no Google Docs mode.
+- PDF reading order is heuristic. Multi-column layouts, tables, drop caps and footnotes can come out in an odd order.
+  PDFs that need CJK CMaps are not guaranteed to work. Sentences are not merged across page breaks.
+- Ollama's speech endpoint supports only speed 1, so speed is applied in the browser (`playbackRate` with pitch
+  preserved).
+- The first request after Ollama has been idle can take a few seconds while the model loads.
+- Chrome closes the extension's audio (offscreen) document about 30 seconds after playback stops. A paused read is
+  restored automatically. On resume, the paused sentence is synthesized again and plays from its beginning.
+- The default `chrome-extension://*` value of `OLLAMA_ORIGINS` admits all extensions (see the safer variant above).
+
+## Development
+
+| Command | What it does |
+|---------|--------------|
+| `npm run dev` | Vite dev server (CRXJS) |
+| `npm run build` | Production build into `dist/`, including `dist/licenses/` and `dist/THIRD_PARTY_NOTICES.txt` |
+| `npm test` | Unit tests (Vitest, jsdom) |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run e2e` | Build, then Playwright end-to-end tests with the extension loaded, against a mock Ollama |
+| `npm run e2e:live` | Build, then the live Playwright tests against your real Ollama (`OLLAMA_URL` overrides the address) |
+| `npm run test:proxy` | Proxy tests (`node --test`) |
+| `npm run proxy` | Start the optional proxy (pass options after `--`) |
+| `npm run package` | Build and zip into `release/openspeech_phonon-<version>.zip` |
+
+If Playwright's bundled Chromium is not installed, point `OPENSPEECH_CHROME` at a Chrome or Chromium binary. Chrome
+for Testing works:
+
+```sh
+OPENSPEECH_CHROME="/path/to/Google Chrome for Testing" npm run e2e
+```
+
+Tests are layered:
+
+1. **Unit** (`tests/unit`): text extraction and segmentation, the playback controller, the Ollama client, the UI,
+   the worker, the third-party notices and the packager.
+2. **End to end, mock Ollama** (`tests/e2e`, `tests/support/mock-ollama.ts`): headless Chrome with the built
+   extension. These tests also check that no request leaves localhost.
+3. **Live** (opt-in): `OLLAMA_LIVE=1 npx vitest run tests/live` checks the client against a real Ollama from Node.
+   Node sends no `Origin`, so it does not test `OLLAMA_ORIGINS`. `npm run e2e:live` runs the extension against the real
+   model: the origin path, reading a page, speed and voice changes, a 35-second pause and resume, and a PDF. The live
+   e2e needs `OLLAMA_ORIGINS=chrome-extension://*`, because the test extension's ID is random.
+4. **Proxy** (`proxy/*.test.mjs`).
+
+A checklist for what automation cannot cover (real audio, permission prompts, headed Chrome) is in
+[docs/MANUAL-TESTING.md](docs/MANUAL-TESTING.md).
+
+```
+manifest.config.ts    extension manifest (CRXJS)
+vite.config.ts        build, content-script bundle, third-party notices
+src/background/       service worker: offscreen lifecycle, tabs, menus, shortcuts
+src/offscreen/        audio document: playback controller and <audio> engine
+src/content/          content script: extraction and highlight in the page
+src/text/             extraction, sentence segmentation, highlighting
+src/ollama/           Ollama client and per-OS fix messages
+src/pdf/              PDF viewer (PDF.js)
+src/popup/ src/sidepanel/ src/options/ src/ui/   extension pages and shared UI
+proxy/                optional localhost proxy (standalone Node)
+scripts/              packaging, notices, icon and PDF fixture generators
+tests/                unit, e2e, live, fixtures and test support
+```
+
+## Contributing
+
+Issues and pull requests are welcome. Before opening a PR, run `npm test`, `npm run typecheck`, `npm run e2e` and
+(if you touched `proxy/`) `npm run test:proxy`, and add tests for behaviour you change. Keep the project's
+constraints: no telemetry, no remote code, no network traffic beyond the configured Ollama address and the PDF
+being read, and no new runtime dependencies without a good reason.
+
+## Credits and third-party licenses
+
+- [PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla (`pdfjs-dist`), Apache-2.0.
+- [Preact](https://preactjs.com), MIT.
+- The Phonon text-to-speech model by Gradium, distributed through Ollama. The model is not included here: you pull it
+  with Ollama under its own terms.
+
+The built extension includes these licenses in `dist/licenses/` and lists them, with versions, in
+`dist/THIRD_PARTY_NOTICES.txt`.
+
+This project is not affiliated with Speechify, Ollama or Gradium. Its feature set was inspired by text-to-speech
+reader extensions, but it contains none of their code, assets or branding.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
