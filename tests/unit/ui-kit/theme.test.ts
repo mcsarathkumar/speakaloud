@@ -47,4 +47,28 @@ describe('applyTheme', () => {
       stop()
     }
   })
+
+  it('works with a window that has no matchMedia, for every setting', () => {
+    const win = {} as unknown as Window
+    for (const [setting, expected] of [['system', 'light'], ['light', 'light'], ['dark', 'dark']] as const) {
+      const root = document.createElement('div')
+      const stop = applyTheme(root, setting, win)
+      expect(root.getAttribute('data-theme')).toBe(expected)
+      expect(() => stop()).not.toThrow()
+    }
+  })
+
+  it('does not touch matchMedia for explicit light/dark', () => {
+    let calls = 0
+    const win = { matchMedia: () => { calls++; throw new Error('should not be called') } } as unknown as Window
+    applyTheme(document.createElement('div'), 'dark', win)()
+    applyTheme(document.createElement('div'), 'light', win)()
+    expect(calls).toBe(0)
+  })
+
+  it('works under plain jsdom with the default window', () => {
+    const root = document.createElement('div')
+    expect(() => applyTheme(root, 'system')()).not.toThrow()
+    expect(root.getAttribute('data-theme')).toBe('light')
+  })
 })

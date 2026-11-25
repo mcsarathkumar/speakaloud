@@ -5,13 +5,23 @@ import { contrast, over, parseHex } from '../../support/contrast'
 
 const css = readFileSync(path.resolve(import.meta.dirname, '../../../src/ui-kit/tokens.css'), 'utf8')
 
-function vars(selector: string): Record<string, string> {
+function varsIn(source: string, selector: string): Record<string, string> {
   const esc = selector.replace(/[[\]"]/g, '\\$&')
-  const m = new RegExp(`${esc}\\s*\\{([^}]*)\\}`).exec(css)
+  const m = new RegExp(`${esc}\\s*\\{([^}]*)\\}`).exec(source)
   if (!m) throw new Error(`no block for ${selector}`)
   const out: Record<string, string> = {}
-  for (const d of m[1]!.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) out[d[1]!] = d[2]!.trim()
+  for (const d of m[1]!.matchAll(/((?:--)?[\w-]+)\s*:\s*([^;]+);/g)) out[d[1]!] = d[2]!.trim()
   return out
+}
+const vars = (selector: string): Record<string, string> => varsIn(css, selector)
+
+const COLOUR_VARS = ['--os-bg', '--os-surface', '--os-surface-raised', '--os-overlay', '--os-border', '--os-text', '--os-text-muted',
+  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus']
+
+/** Colour variables missing from the theme's OWN block (no inheritance from the base :root). */
+function missingColourVars(source: string, theme: string): string[] {
+  const own = varsIn(source, `:root[data-theme="${theme}"]`)
+  return COLOUR_VARS.filter((k) => !own[k])
 }
 
 const REQUIRED = ['--os-bg', '--os-surface', '--os-surface-raised', '--os-overlay', '--os-border', '--os-text', '--os-text-muted',
@@ -32,8 +42,14 @@ describe.each(['dark', 'light'])('tokens (%s)', (theme) => {
   const v = { ...vars(':root'), ...vars(`:root[data-theme="${theme}"]`) }
   const c = (name: string) => parseHex(v[name]!)
 
-  it('defines every required variable', () => {
+  it('defines every colour variable in its own block (no inheritance)', () => {
+    expect(missingColourVars(css, theme)).toEqual([])
+  })
+  it('defines every required variable (effective)', () => {
     for (const k of REQUIRED) expect(v[k], k).toBeTruthy()
+  })
+  it('declares the matching color-scheme', () => {
+    expect(vars(`:root[data-theme="${theme}"]`)['color-scheme']).toBe(theme)
   })
   it('text meets 4.5:1 on surfaces', () => {
     expect(contrast(c('--os-text'), c('--os-surface'))).toBeGreaterThanOrEqual(4.5)
@@ -57,6 +73,15 @@ describe.each(['dark', 'light'])('tokens (%s)', (theme) => {
 })
 
 describe('tokens.css structure', () => {
+  it('the per-theme check is real: dropping a colour from the light block is detected', () => {
+    const mutated = css.replace(/(:root\[data-theme="light"\]\s*\{[^}]*?)\s*--os-danger:[^;]+;/, '$1')
+    expect(mutated).not.toBe(css)
+    expect(missingColourVars(mutated, 'light')).toEqual(['--os-danger'])
+    expect(missingColourVars(mutated, 'dark')).toEqual([])
+  })
+  it('the plain :root fallback declares color-scheme: dark', () => {
+    expect(vars(':root')['color-scheme']).toBe('dark')
+  })
   it('has a dark fallback under plain :root equal to dark', () => {
     const base = vars(':root')
     const dark = vars(':root[data-theme="dark"]')

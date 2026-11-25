@@ -1,6 +1,7 @@
 /* openspeech design tokens: original palette, system fonts only, no remote assets. */
 /* plain :root is the fallback and equals dark */
 :root {
+  color-scheme: dark;
   --os-bg: #0f1115;
   --os-surface: #171a21;
   --os-surface-raised: #1f232c;
@@ -30,6 +31,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --os-bg: #0f1115;
   --os-surface: #171a21;
   --os-surface-raised: #1f232c;
@@ -49,6 +51,7 @@
 }
 
 :root[data-theme="light"] {
+  color-scheme: light;
   --os-bg: #f6f7fb;
   --os-surface: #ffffff;
   --os-surface-raised: #f0f1f7;
