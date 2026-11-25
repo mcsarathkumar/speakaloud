@@ -31,6 +31,9 @@ export function readFileUrl(url: string, Xhr: typeof XMLHttpRequest = XMLHttpReq
       else reject(loadError(`Could not read ${url}`, 'empty', `XHR returned no data (${status()})`))
     }
     xhr.onerror = fail
+    // Without these an aborted or timed-out request would leave the promise (and the viewer) pending forever.
+    xhr.onabort = () => reject(loadError(`Could not read ${url}`, 'error', 'XHR aborted'))
+    xhr.ontimeout = () => reject(loadError(`Could not read ${url}`, 'error', 'XHR timed out'))
     try {
       xhr.send()
     } catch {
@@ -44,13 +47,20 @@ export interface FileAccessApi {
   contains(p: { origins: string[] }): Promise<boolean>
 }
 
-/** Whether "Allow access to file URLs" is on and file:///* is granted; an API that fails counts as "no". */
+/** True only when `call()` resolves to true; a synchronous throw, a rejection or a non-promise result count as false. */
+function yes(call: () => Promise<boolean>): Promise<boolean> {
+  return Promise.resolve()
+    .then(call)
+    .then((v) => v === true, () => false)
+}
+
+/** Whether "Allow access to file URLs" is on and file:///* is granted; an API that fails in any way counts as "no". */
 export async function checkFileAccess(api: FileAccessApi): Promise<FileAccess> {
   const [allowed, granted] = await Promise.all([
-    api.isAllowedFileSchemeAccess().catch(() => false),
-    api.contains({ origins: [FILE_PATTERN] }).catch(() => false),
+    yes(() => api.isAllowedFileSchemeAccess()),
+    yes(() => api.contains({ origins: [FILE_PATTERN] })),
   ])
-  return { allowed: allowed === true, granted: granted === true }
+  return { allowed, granted }
 }
 
 export interface NoticeDeps {
@@ -59,6 +69,44 @@ export interface NoticeDeps {
   permissions: { contains(p: { origins: string[] }): Promise<boolean>; request(p: { origins: string[] }): Promise<boolean> }
   /** Reloads the viewer tab (after access was granted). */
   reload(): void
+}
+
+/** The parts of `chrome` the viewer's notice needs; `extension` may be missing in some contexts. */
+export interface ChromeLike {
+  runtime: { id: string }
+  extension?: { isAllowedFileSchemeAccess?(): Promise<boolean> }
+  permissions: NoticeDeps['permissions']
+}
+
+/** NoticeDeps from the real Chrome APIs (the viewer passes `chrome`). Every lookup happens at call time. */
+export function chromeNoticeDeps(c: ChromeLike, reload: () => void): NoticeDeps {
+  return {
+    extensionId: c.runtime.id,
+    isAllowedFileSchemeAccess: () => c.extension!.isAllowedFileSchemeAccess!(),
+    permissions: {
+      contains: (p) => c.permissions.contains(p),
+      request: (p) => c.permissions.request(p),
+    },
+    reload,
+  }
+}
+
+/**
+ * loadErrorNotice, but never fails: if building the full notice throws or rejects, the plain describeLoadError message
+ * is shown instead, so the viewer is never left blank. `build` is injectable for tests.
+ */
+export async function loadErrorNoticeOrFallback(
+  err: unknown,
+  src: URL,
+  deps: NoticeDeps,
+  build: (err: unknown, src: URL, deps: NoticeDeps) => Promise<Notice> = loadErrorNotice,
+): Promise<Notice> {
+  try {
+    return await build(err, src, deps)
+  } catch {
+    const e = describeLoadError(err, src, deps.extensionId)
+    return { kind: e.kind, message: e.message, detail: e.detail, debug: e.debug }
+  }
 }
 
 /** The viewer's notice for a PDF that could not be loaded, with a button to grant missing access where one helps. */

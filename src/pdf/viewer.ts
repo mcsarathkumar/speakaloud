@@ -9,7 +9,7 @@ import { DEFAULT_SETTINGS, loadSettings, type Settings } from '../shared/setting
 import type { PlaybackState } from '../shared/types'
 import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from './pdf-errors'
-import { loadError, loadErrorNotice, readFileUrl } from './file-access'
+import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
 import { buildPdfItems, groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from './pdf-text'
 import { renderToolbar, type ViewerToolbarProps } from './viewer-ui'
 
@@ -218,12 +218,7 @@ async function main(): Promise<void> {
     const data = await loadBytes(src)
     doc = await getDocument({ data, useWasm: false }).promise
   } catch (err) {
-    const notice = await loadErrorNotice(err, src, {
-      extensionId: chrome.runtime.id,
-      isAllowedFileSchemeAccess: () => chrome.extension.isAllowedFileSchemeAccess(),
-      permissions: chrome.permissions,
-      reload: () => location.reload(),
-    })
+    const notice = await loadErrorNoticeOrFallback(err, src, chromeNoticeDeps(chrome, () => location.reload()))
     show({ notice })
     return
   }

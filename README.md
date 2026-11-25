@@ -146,7 +146,9 @@ listened to, so keep that directory private.
      **Allow access to local files**, which asks the same and reloads the tab.)
 
   If both are on and the PDF still does not open, the viewer says the file could not be read (it may have been moved,
-  deleted or is not readable), with the technical reason in small print.
+  deleted or is not readable), with the technical reason in small print. The permission prompts themselves cannot be
+  driven by the automated tests (Playwright cannot click Chrome's permission dialog), so they are covered by step 9 of
+  the manual checklist ([docs/MANUAL-TESTING.md](docs/MANUAL-TESTING.md)) instead.
 - **Scanned PDFs** have no text layer and are not read. There is no OCR in v1.
 - **Options page**: Ollama address, voice (with **Test voice**), speed, sentence highlight and scroll-follow toggles.
 

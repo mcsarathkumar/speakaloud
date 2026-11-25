@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
 import {
   checkFileAccess,
+  chromeNoticeDeps,
   loadErrorNotice,
+  loadErrorNoticeOrFallback,
   LOCAL_FILES_DECLINED,
   readFileUrl,
   type NoticeDeps,
@@ -14,7 +16,7 @@ import { FILE_ACCESS_HINT, FILE_PERMISSION_MESSAGE, FILE_UNREADABLE_MESSAGE } fr
 import { ViewerToolbar, type Notice, type ViewerToolbarProps } from '../../src/pdf/viewer-ui'
 
 /** A fake XMLHttpRequest that finishes the way `outcome` says when sent. */
-function fakeXhr(outcome: { event: 'load' | 'error' | 'throw'; status?: number; statusText?: string; bytes?: number }) {
+function fakeXhr(outcome: { event: 'load' | 'error' | 'throw' | 'abort' | 'timeout'; status?: number; statusText?: string; bytes?: number }) {
   return class {
     status = 0
     statusText = ''
@@ -22,6 +24,8 @@ function fakeXhr(outcome: { event: 'load' | 'error' | 'throw'; status?: number; 
     responseType = ''
     onload: (() => void) | null = null
     onerror: (() => void) | null = null
+    onabort: (() => void) | null = null
+    ontimeout: (() => void) | null = null
     open = vi.fn()
     send() {
       if (outcome.event === 'throw') throw new Error('blocked')
@@ -30,6 +34,10 @@ function fakeXhr(outcome: { event: 'load' | 'error' | 'throw'; status?: number; 
       if (outcome.event === 'load') {
         this.response = new ArrayBuffer(outcome.bytes ?? 0)
         queueMicrotask(() => this.onload?.())
+      } else if (outcome.event === 'abort') {
+        queueMicrotask(() => this.onabort?.())
+      } else if (outcome.event === 'timeout') {
+        queueMicrotask(() => this.ontimeout?.())
       } else {
         queueMicrotask(() => this.onerror?.())
       }
@@ -63,6 +71,18 @@ describe('readFileUrl', () => {
       reason: 'error',
     })
   })
+  it('rejects (never hangs) when the request is aborted or times out', async () => {
+    await expect(readFileUrl('file:///a.pdf', fakeXhr({ event: 'abort' }))).rejects.toMatchObject({
+      name: 'LoadError',
+      reason: 'error',
+      debug: 'XHR aborted',
+    })
+    await expect(readFileUrl('file:///a.pdf', fakeXhr({ event: 'timeout' }))).rejects.toMatchObject({
+      name: 'LoadError',
+      reason: 'error',
+      debug: 'XHR timed out',
+    })
+  })
   it('never puts file contents in the error', async () => {
     const err = await readFileUrl('file:///a.pdf', fakeXhr({ event: 'load', status: 500, bytes: 9 })).catch((e) => e)
     expect(Object.keys(err).sort()).toEqual(['debug', 'name', 'reason']) // no response/bytes are attached
@@ -88,6 +108,97 @@ describe('checkFileAccess', () => {
       throw new Error('x')
     }
     expect(await checkFileAccess({ isAllowedFileSchemeAccess: boom, contains: boom })).toEqual({ allowed: false, granted: false })
+  })
+  it('treats an API that throws synchronously as "not allowed", without rejecting', async () => {
+    const sync = (): Promise<boolean> => {
+      throw new TypeError('Cannot read properties of undefined')
+    }
+    await expect(checkFileAccess({ isAllowedFileSchemeAccess: sync, contains: async () => true })).resolves.toEqual({
+      allowed: false,
+      granted: true,
+    })
+    await expect(checkFileAccess({ isAllowedFileSchemeAccess: async () => true, contains: sync })).resolves.toEqual({
+      allowed: true,
+      granted: false,
+    })
+  })
+  it('treats an API that returns no promise (callback-only) as "not allowed", without rejecting', async () => {
+    const none = (() => undefined) as unknown as () => Promise<boolean>
+    await expect(checkFileAccess({ isAllowedFileSchemeAccess: none, contains: async () => true })).resolves.toEqual({
+      allowed: false,
+      granted: true,
+    })
+    await expect(checkFileAccess({ isAllowedFileSchemeAccess: async () => true, contains: none })).resolves.toEqual({
+      allowed: true,
+      granted: false,
+    })
+  })
+})
+
+describe('chromeNoticeDeps (the viewer wrappers)', () => {
+  it('copes with chrome.extension being undefined: the file-URL toggle hint, no crash', async () => {
+    const reload = vi.fn()
+    const d = chromeNoticeDeps(
+      { runtime: { id: 'abc' }, extension: undefined, permissions: { contains: async () => false, request: async () => false } },
+      reload,
+    )
+    const n = await loadErrorNotice(fileErr(), SRC, d)
+    expect(n).toMatchObject({ kind: 'file-access', message: FILE_ACCESS_HINT })
+  })
+  it('copes with permissions.contains throwing synchronously', async () => {
+    const d = chromeNoticeDeps(
+      {
+        runtime: { id: 'abc' },
+        extension: { isAllowedFileSchemeAccess: async () => true },
+        permissions: {
+          contains: () => {
+            throw new Error('x')
+          },
+          request: async () => false,
+        },
+      },
+      () => {},
+    )
+    expect(await loadErrorNotice(fileErr(), SRC, d)).toMatchObject({ kind: 'file-permission' })
+  })
+  it('passes the extension id and calls the real methods', async () => {
+    const isAllowed = vi.fn(async () => true)
+    const contains = vi.fn(async () => true)
+    const d = chromeNoticeDeps(
+      { runtime: { id: 'xyz' }, extension: { isAllowedFileSchemeAccess: isAllowed }, permissions: { contains, request: async () => true } },
+      () => {},
+    )
+    expect(d.extensionId).toBe('xyz')
+    expect(await loadErrorNotice(fileErr(), SRC, d)).toMatchObject({ kind: 'file-unreadable' })
+    expect(isAllowed).toHaveBeenCalled()
+    expect(contains).toHaveBeenCalledWith({ origins: ['file:///*'] })
+  })
+})
+
+describe('loadErrorNoticeOrFallback', () => {
+  it('uses the full notice when it can be built', async () => {
+    const n = await loadErrorNoticeOrFallback(fileErr(), SRC, deps({ allowed: true, granted: false }))
+    expect(n).toMatchObject({ kind: 'file-permission' })
+  })
+  it('falls back to the plain describeLoadError message when building the notice throws or rejects', async () => {
+    const syncThrow = () => {
+      throw new Error('boom')
+    }
+    const rejecting = async () => {
+      throw new Error('boom')
+    }
+    for (const build of [syncThrow, rejecting]) {
+      const n = await loadErrorNoticeOrFallback(fileErr(), SRC, deps({ allowed: true, granted: true }), build)
+      expect(n).toMatchObject({ kind: 'file-access', message: FILE_ACCESS_HINT, debug: 'XHR failed (status 0)' })
+      expect(n.detail).toContain('chrome://extensions/?id=abc')
+    }
+    const web = await loadErrorNoticeOrFallback(
+      Object.assign(new Error('x'), { name: 'LoadError' }),
+      new URL('https://e.com/a.pdf'),
+      deps({ allowed: true, granted: true }),
+      syncThrow,
+    )
+    expect(web).toMatchObject({ kind: 'network' })
   })
 })
 
