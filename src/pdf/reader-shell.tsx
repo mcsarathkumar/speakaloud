@@ -21,7 +21,7 @@ import { createAutoSpeed } from '../reader/auto-speed'
 import { countWords, wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
 import { ScrollToListening } from '../reader/ScrollToListening'
-import { FollowScroll } from './follow-scroll'
+import { FollowScroll, RESUMES_FOLLOWING } from './follow-scroll'
 import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
@@ -190,7 +190,10 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
             voices={voices}
             voice={s.voice}
             hasDocument={!!p.items && p.items.length > 0}
-            onCommand={send}
+            onCommand={(c) => {
+              if (RESUMES_FOLLOWING.has(c.type)) follow.resume()
+              send(c)
+            }}
             onPlayFromStart={() => void startHere()}
             onMuted={(muted) => update({ muted })}
             onSpeed={(speed) => update({ speed })}

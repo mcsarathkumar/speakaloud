@@ -42,7 +42,7 @@ describe('createAutoSpeed', () => {
     expect(readInOrder(10, 300, 2.5).updates).toEqual([])
   })
 
-  it('a backward jump does not count the sentences it reads again (high-water mark)', () => {
+  it('a backward jump does not count the sentences it reads again', () => {
     const a = createAutoSpeed()
     expect(a.onSentence(0, 300, 1)).toBeNull()
     expect(a.onSentence(1, 300, 1)).toBeNull() // 600
@@ -55,6 +55,28 @@ describe('createAutoSpeed', () => {
     expect(a.onSentence(2, 300, 1.05)).toBeNull()
     expect(a.onSentence(3, 300, 1.05)).toBeNull() // ... 1,200: had 0-2 been counted twice this would be 2,100 (3 steps)
     expect(a.onSentence(4, 300, 1.05)).toBe(1.1) // 1,500
+  })
+
+  it('counts every heard sentence once whatever the order: 5 -> 30, then back to 10..29 are counted', () => {
+    const a = createAutoSpeed()
+    let speed = 1
+    const updates: number[] = []
+    const hear = (i: number) => {
+      const next = a.onSentence(i, 100, speed)
+      if (next !== null) { updates.push(next); speed = next }
+    }
+    for (let i = 0; i <= 5; i++) hear(i) // 600
+    hear(30) // 700: first boundary
+    for (let i = 10; i <= 29; i++) hear(i) // 20 more sentences heard for the first time: 2,700
+    for (let i = 10; i <= 29; i++) hear(i) // heard again: not counted
+    expect(updates).toEqual([1.05, 1.1, 1.15, 1.2]) // 650, 1,300, 1,950, 2,600: one update per crossing
+  })
+
+  it('skipped sentences (jumped over, never heard) are not counted', () => {
+    const a = createAutoSpeed()
+    expect(a.onSentence(0, 300, 1)).toBeNull()
+    expect(a.onSentence(20, 300, 1)).toBeNull() // 600, not 21 sentences' worth
+    expect(a.onSentence(3, 300, 1)).toBe(1.05) // 900: an earlier, unheard sentence counts when heard
   })
 
   it('the same sentence reported twice (a repeat, a resume) is counted once', () => {

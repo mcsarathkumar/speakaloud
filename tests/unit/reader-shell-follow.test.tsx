@@ -158,6 +158,19 @@ describe('Scroll to listening', () => {
     expect(FakeIO.watching()).toEqual([page2[0]])
   })
 
+  it('while the viewer follows by itself (no user scroll), a sentence out of view shows no button; a wheel does', async () => {
+    const { targets } = await mount() // followScroll and highlight on (defaults)
+    const page1 = renderPage(targets, 1)
+    setState(state('playing'))
+    sentence(0)
+    FakeIO.set(page1[0]!, false) // e.g. a smooth follow-scroll on its way
+    expect(scrollBtn()).toBeUndefined()
+    sentence(4) // page 2 has no text layer yet: out of view, but the viewer is about to render and follow it
+    expect(scrollBtn()).toBeUndefined()
+    wheel() // now the user scrolled it away
+    expect(scrollBtn()).toBeTruthy()
+  })
+
   it('with follow-scroll off, shows whenever the current sentence is out of view (no scroll needed)', async () => {
     await chrome.storage.sync.set({ settings: { followScroll: false } })
     const { targets } = await mount()
@@ -184,6 +197,7 @@ describe('Scroll to listening', () => {
     act(() => scrollBtn()!.click())
     expect(page1[1]!.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
     expect(follow.userScrolled).toBe(false)
+    expect(scrollBtn()).toBeUndefined() // hidden at once: the viewer follows again (before the observer reports)
     FakeIO.set(page1[1]!, true)
     expect(scrollBtn()).toBeUndefined()
     sentence(2)
@@ -200,10 +214,50 @@ describe('Scroll to listening', () => {
     FakeIO.set(page1[0]!, false)
     sentence(1)
     expect(onSentence).toHaveBeenLastCalledWith(1, expect.anything(), false)
+    FakeIO.set(page1[1]!, false)
+    expect(scrollBtn()).toBeTruthy()
     act(() => { page1[3]!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1 })) })
     expect(cmds()).toEqual([{ type: 'cmd/jump', index: 3 }])
+    expect(scrollBtn()).toBeUndefined()
     sentence(3)
     expect(onSentence).toHaveBeenLastCalledWith(3, expect.anything(), true)
+  })
+
+  for (const [name, cmd, status] of [
+    ['Resume', 'cmd/resume', 'paused'],
+    ['Previous sentence', 'cmd/prev', 'playing'],
+    ['Next sentence', 'cmd/next', 'playing'],
+  ] as const) {
+    it(`the pill's ${name} resumes following (${cmd}) and hides the button`, async () => {
+      const { targets, onSentence } = await mount()
+      const page1 = renderPage(targets, 1)
+      setState(state('playing'))
+      sentence(1)
+      wheel()
+      FakeIO.set(page1[1]!, false)
+      sentence(2)
+      expect(onSentence).toHaveBeenLastCalledWith(2, expect.anything(), false)
+      FakeIO.set(page1[2]!, false)
+      setState(state(status, 2))
+      expect(scrollBtn()).toBeTruthy()
+      act(() => root.querySelector<HTMLButtonElement>(`.rd-pill button[aria-label="${name}"]`)!.click())
+      expect(cmds()).toEqual([{ type: cmd }])
+      expect(scrollBtn()).toBeUndefined()
+      sentence(3)
+      expect(onSentence).toHaveBeenLastCalledWith(3, expect.anything(), true)
+    })
+  }
+
+  it('Mute does not resume following', async () => {
+    const { targets, follow } = await mount()
+    const page1 = renderPage(targets, 1)
+    setState(state('playing'))
+    sentence(0)
+    wheel()
+    FakeIO.set(page1[0]!, false)
+    act(() => root.querySelector<HTMLButtonElement>('.rd-pill button[aria-label="Mute"]')!.click())
+    expect(follow.userScrolled).toBe(true)
+    expect(scrollBtn()).toBeTruthy()
   })
 
   it('Play from idle resumes following', async () => {
@@ -212,8 +266,12 @@ describe('Scroll to listening', () => {
     wheel()
     act(() => follow.setInView(false))
     expect(follow.paused).toBe(true)
+    setState(state('idle'))
     act(() => root.querySelector<HTMLButtonElement>('button[aria-label="Play"]')!.click())
     expect(follow.userScrolled).toBe(false)
+    setState(state('playing'))
+    act(() => follow.setInView(false)) // out of view while the viewer brings the start into view
+    expect(scrollBtn()).toBeUndefined() // Play resumed following: hidden
     setState(state('loading'))
     sentence(0)
     expect(onSentence).toHaveBeenLastCalledWith(0, expect.anything(), true)
@@ -278,20 +336,22 @@ describe('auto speed through the saved settings', () => {
     await chrome.storage.sync.set({ settings: { autoSpeed: true, speed: 1 } })
     await mount()
     setState(state('playing'))
-    sentence(0)
-    sentence(1) // 600
+    for (const i of [0, 1, 2, 3]) sentence(i) // 1,200: one step, at sentence 2
+    expect(await speedSaved()).toBe(1.05)
     deliver({ type: 'evt/doc', items, sourceTabId: 12 })
     setState(state('loading', 0))
-    sentence(0) // 300 of the new read
+    sentence(0) // 300 of the new read (without the reset, 0-2 would be counted already and nothing would change)
     sentence(1) // 600
-    expect(await speedSaved()).toBe(1)
+    expect(await speedSaved()).toBe(1.05)
+    sentence(2) // 900: the new read's first boundary
+    expect(await speedSaved()).toBe(1.1)
     await act(async () => { await chrome.storage.sync.set({ settings: { autoSpeed: false, speed: 1 } }) })
     await act(async () => { await chrome.storage.sync.set({ settings: { autoSpeed: true, speed: 1 } }) })
     await settle()
-    sentence(2) // 300 since the toggle came back on
-    sentence(3) // 600
+    sentence(3) // 300 since the toggle came back on (without that reset: 1,200 of this read)
+    sentence(4) // 600 (without it: 1,500, a second boundary)
     expect(await speedSaved()).toBe(1)
-    sentence(4) // 900
+    sentence(5) // 900
     expect(await speedSaved()).toBe(1.05)
   })
 

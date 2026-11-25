@@ -6,8 +6,11 @@
 //   - At each new sentence, `next()` says whether to scroll it into view: yes, unless the user scrolled AND the
 //     reading is out of view (the shell's IntersectionObserver reports that through setInView). While the reading is
 //     still in view after a user scroll, following goes on and the mark is cleared: the user is still with it.
-//   - Paused, the shell shows "Scroll to listening". That button, a click-to-jump, Play, or the user scrolling back to
-//     the reading (it comes into view) resumes following.
+//   - Paused, the shell shows "Scroll to listening". That button, a click-to-jump, Play, Resume, Previous/Next
+//     (RESUMES_FOLLOWING), or the user scrolling back to the reading (it comes into view) resumes following.
+
+/** Playback commands from the reader's own controls that also resume following (the user moved the reading). */
+export const RESUMES_FOLLOWING: ReadonlySet<string> = new Set(['cmd/resume', 'cmd/prev', 'cmd/next', 'cmd/prev-paragraph', 'cmd/next-paragraph'])
 
 /** How long scroll events after our own scrollIntoView (with no scrollend yet) are taken to be ours. */
 export const PROGRAMMATIC_MS = 1000

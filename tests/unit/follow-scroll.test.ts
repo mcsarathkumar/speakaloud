@@ -1,7 +1,7 @@
 // Follow-scroll pause: a user scroll that leaves the reading out of view pauses following; programmatic scrolls
 // (ours) never count as the user's; resume() follows again.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FollowScroll, PROGRAMMATIC_MS } from '../../src/pdf/follow-scroll'
+import { FollowScroll, PROGRAMMATIC_MS, RESUMES_FOLLOWING } from '../../src/pdf/follow-scroll'
 
 let now: number
 let f: FollowScroll
@@ -120,5 +120,12 @@ describe('FollowScroll', () => {
     wheel()
     expect(f.userScrolled).toBe(false)
     expect(cb).toHaveBeenCalledTimes(3)
+  })
+})
+
+describe('RESUMES_FOLLOWING', () => {
+  it('is Resume, Previous/Next sentence and paragraph, and nothing else', () => {
+    expect([...RESUMES_FOLLOWING].sort()).toEqual(['cmd/next', 'cmd/next-paragraph', 'cmd/prev', 'cmd/prev-paragraph', 'cmd/resume'])
+    for (const t of ['cmd/stop', 'cmd/pause', 'cmd/jump', 'cmd/read', 'cmd/configure']) expect(RESUMES_FOLLOWING.has(t)).toBe(false)
   })
 })

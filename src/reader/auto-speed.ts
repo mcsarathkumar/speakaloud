@@ -2,10 +2,10 @@
 // AUTO_SPEED_WORDS boundary (autoSpeedAfter in math.ts; capped at AUTO_SPEED_CAP). Pure: the caller saves the speed
 // it returns (the reader shell does so through the saved settings, never with cmd/set-speed).
 //
-// Words are counted with a HIGH-WATER MARK: a sentence counts only when its index is above every index counted so
-// far in this read. Going back (Previous, click-to-jump backwards) and reading forward again therefore never counts
-// the same sentences twice, so a boundary can never fire twice; the same sentence reported again (a resume) is
-// ignored too. A forward jump counts the sentence it lands on, not the skipped ones.
+// Every sentence HEARD in this read counts exactly once, whatever the order: a set of counted indexes. Going back
+// (Previous, click-to-jump backwards) and reading forward again never counts a sentence twice, so the total only
+// grows by new words and a boundary can never fire twice; sentences jumped over are not counted until they are
+// heard; after a jump forward then back, the sentences heard for the first time on the way are counted.
 import { autoSpeedAfter } from './math'
 
 export interface AutoSpeed {
@@ -19,12 +19,12 @@ export interface AutoSpeed {
 }
 
 export function createAutoSpeed(): AutoSpeed {
-  let highest = -1
+  let counted = new Set<number>()
   let total = 0
   return {
     onSentence(index, words, speed) {
-      if (!Number.isInteger(index) || index <= highest) return null
-      highest = index
+      if (!Number.isInteger(index) || index < 0 || counted.has(index)) return null
+      counted.add(index)
       if (!Number.isFinite(words) || words <= 0) return null
       const prev = total
       total += words
@@ -32,7 +32,7 @@ export function createAutoSpeed(): AutoSpeed {
       return next === speed ? null : next
     },
     reset() {
-      highest = -1
+      counted = new Set()
       total = 0
     },
   }
