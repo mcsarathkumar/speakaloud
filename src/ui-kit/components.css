@@ -1,0 +1,46 @@
+/* UI-kit components: colours come only from --os-* tokens. */
+.os-iconbtn, .os-chip, .os-toggle, .os-segmented__opt {
+  font: inherit; color: var(--os-text); cursor: pointer; border: 1px solid transparent;
+  transition: background var(--os-motion), border-color var(--os-motion);
+}
+.os-iconbtn { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; background: transparent; padding: 0; }
+.os-iconbtn--sm { width: 28px; height: 28px; }
+.os-iconbtn--md { width: 36px; height: 36px; }
+.os-iconbtn--lg { width: 52px; height: 52px; }
+.os-iconbtn--solid { background: var(--os-surface-raised); border-color: var(--os-border); }
+.os-iconbtn--accent { background: var(--os-accent); color: var(--os-accent-contrast); }
+.os-iconbtn:hover:not(:disabled) { background: var(--os-hover); }
+.os-iconbtn--accent:hover:not(:disabled) { background: var(--os-accent); filter: brightness(1.1); }
+.os-iconbtn[aria-pressed="true"] { background: var(--os-reading-band); border-color: var(--os-accent); }
+.os-iconbtn:disabled, .os-chip:disabled { opacity: 0.45; cursor: not-allowed; }
+
+.os-chip { border-radius: 999px; background: var(--os-surface-raised); border-color: var(--os-border); padding: var(--os-space-1) var(--os-space-3); min-height: 32px; }
+.os-chip:hover { background: var(--os-hover); }
+.os-chip[aria-pressed="true"] { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
+
+.os-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3); width: 100%; background: transparent; padding: var(--os-space-2) 0; text-align: left; }
+.os-toggle__text { display: flex; flex-direction: column; }
+.os-toggle__desc { color: var(--os-text-muted); font-size: 0.85em; }
+.os-toggle__track { flex: none; width: 40px; height: 22px; border-radius: 999px; background: var(--os-surface-raised); border: 1px solid var(--os-border); position: relative; transition: background var(--os-motion); }
+.os-toggle__thumb { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--os-text-muted); transition: transform var(--os-motion), background var(--os-motion); }
+.os-toggle[aria-checked="true"] .os-toggle__track { background: var(--os-accent); border-color: var(--os-accent); }
+.os-toggle[aria-checked="true"] .os-toggle__thumb { transform: translateX(18px); background: var(--os-accent-contrast); }
+
+.os-segmented { display: inline-flex; padding: 2px; gap: 2px; border-radius: var(--os-radius-md); background: var(--os-surface-raised); border: 1px solid var(--os-border); }
+.os-segmented__opt { display: inline-flex; align-items: center; gap: var(--os-space-1); background: transparent; border-radius: var(--os-radius-sm); padding: var(--os-space-1) var(--os-space-3); min-height: 30px; }
+.os-segmented__opt:hover { background: var(--os-hover); }
+.os-segmented__opt[aria-checked="true"] { background: var(--os-accent); color: var(--os-accent-contrast); }
+
+.os-popover { position: fixed; z-index: 2147483000; min-width: 220px; max-width: calc(100vw - 16px); background: var(--os-overlay); color: var(--os-text); border: 1px solid var(--os-border); border-radius: var(--os-radius-lg); box-shadow: var(--os-shadow-2); padding: var(--os-space-4); font-family: var(--os-font); }
+.os-popover:focus { outline: none; }
+
+.os-slider { display: flex; align-items: center; gap: var(--os-space-3); }
+.os-slider__value { min-width: 3ch; color: var(--os-text-muted); }
+.os-range { accent-color: var(--os-accent); cursor: pointer; margin: 0; }
+.os-slider .os-range { flex: 1; }
+.os-range--vertical { writing-mode: vertical-lr; direction: rtl; height: 180px; width: 24px; }
+.os-vslider { display: inline-flex; align-items: stretch; gap: var(--os-space-1); }
+.os-vslider__ticks { display: flex; flex-direction: column; justify-content: space-between; padding: 6px 0; }
+.os-vslider__tick { width: 6px; height: 1px; background: var(--os-border); }
+
+.os-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 600; font-family: var(--os-font); color: var(--os-text); border: 1px solid var(--os-border); background: color-mix(in srgb, hsl(var(--os-avatar-hue) 70% 55%) 35%, var(--os-surface-raised)); user-select: none; flex: none; }

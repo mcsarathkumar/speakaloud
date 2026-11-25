@@ -1,0 +1,196 @@
+import { readFileSync } from 'node:fs'
+import { render } from 'preact'
+import { act } from 'preact/test-utils'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  Avatar, Chip, IconButton, Popover, Segmented, Slider, Toggle, VerticalSlider, avatarHue, placePopover, snapToStep,
+} from '../../../src/ui-kit/components'
+
+let root: HTMLElement
+beforeEach(() => {
+  document.body.innerHTML = '<div id="root"></div>'
+  root = document.getElementById('root')!
+})
+const mount = (ui: preact.ComponentChild) => act(() => { render(ui, root) })
+const key = (el: Element, k: string) => act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })) })
+
+describe('IconButton', () => {
+  it('has an aria-label, blocks onClick when disabled, reflects pressed', () => {
+    const onClick = vi.fn()
+    mount(<IconButton icon="play" label="Play" onClick={onClick} pressed />)
+    const b = root.querySelector('button')!
+    expect(b.getAttribute('aria-label')).toBe('Play')
+    expect(b.getAttribute('aria-pressed')).toBe('true')
+    act(() => b.click())
+    expect(onClick).toHaveBeenCalledTimes(1)
+    mount(<IconButton icon="play" label="Play" onClick={onClick} disabled />)
+    act(() => root.querySelector('button')!.click())
+    expect(onClick).toHaveBeenCalledTimes(1)
+    expect(root.querySelector('button')!.hasAttribute('aria-pressed')).toBe(false)
+  })
+})
+
+describe('Toggle', () => {
+  it('is a switch; click, Space and Enter toggle', () => {
+    const onChange = vi.fn()
+    mount(<Toggle checked={false} onChange={onChange} label="Auto" description="Faster" />)
+    const s = root.querySelector('[role="switch"]')!
+    expect(s.getAttribute('aria-checked')).toBe('false')
+    expect(s.textContent).toContain('Auto')
+    act(() => (s as HTMLElement).click())
+    key(s, ' ')
+    key(s, 'Enter')
+    expect(onChange.mock.calls).toEqual([[true], [true], [true]])
+  })
+})
+
+describe('Chip', () => {
+  it('aria-pressed follows selected', () => {
+    mount(<Chip label="1x" selected onClick={() => {}} />)
+    expect(root.querySelector('button')!.getAttribute('aria-pressed')).toBe('true')
+    mount(<Chip label="1x" onClick={() => {}} />)
+    expect(root.querySelector('button')!.getAttribute('aria-pressed')).toBe('false')
+  })
+})
+
+describe('Segmented', () => {
+  const opts = [{ value: 'a', label: 'A' }, { value: 'b', label: 'B' }, { value: 'c', label: 'C' }]
+  it('arrow keys move and wrap, with a roving tabindex', () => {
+    const onChange = vi.fn()
+    mount(<Segmented value="c" options={opts} onChange={onChange} label="Theme" />)
+    expect(root.querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('Theme')
+    const radios = [...root.querySelectorAll('[role="radio"]')]
+    expect(radios.map((r) => r.getAttribute('tabindex'))).toEqual(['-1', '-1', '0'])
+    expect(radios.map((r) => r.getAttribute('aria-checked'))).toEqual(['false', 'false', 'true'])
+    key(radios[2]!, 'ArrowRight')
+    key(radios[2]!, 'ArrowDown')
+    expect(onChange.mock.calls[0]).toEqual(['a'])
+    expect(onChange.mock.calls[1]).toEqual(['a'])
+    mount(<Segmented value="a" options={opts} onChange={onChange} label="Theme" />)
+    key(root.querySelector('[role="radio"]')!, 'ArrowLeft')
+    expect(onChange).toHaveBeenLastCalledWith('c')
+    key(root.querySelector('[role="radio"]')!, 'ArrowUp')
+    expect(onChange).toHaveBeenLastCalledWith('c')
+    act(() => (root.querySelectorAll('[role="radio"]')[1] as HTMLElement).click())
+    expect(onChange).toHaveBeenLastCalledWith('b')
+  })
+})
+
+describe('snapToStep', () => {
+  it('clamps and rounds to the step without float drift', () => {
+    expect(snapToStep(1.2500000001, 0.5, 3, 0.05)).toBe(1.25)
+    expect(snapToStep(0.1 + 0.2, 0, 1, 0.1)).toBe(0.3)
+    expect(snapToStep(9, 0.5, 3, 0.05)).toBe(3)
+    expect(snapToStep(-4, 0.5, 3, 0.05)).toBe(0.5)
+    expect(snapToStep(1.07, 0.5, 3, 0.05)).toBe(1.05)
+  })
+})
+
+describe.each([['Slider', Slider], ['VerticalSlider', VerticalSlider]] as const)('%s', (_n, Cmp) => {
+  it('is a native range input with min/max/step and emits a snapped number', () => {
+    const onChange = vi.fn()
+    mount(<Cmp value={1} min={0.5} max={3} step={0.05} onChange={onChange} label="Speed" />)
+    const r = root.querySelector<HTMLInputElement>('input[type="range"]')!
+    expect([r.min, r.max, r.step]).toEqual(['0.5', '3', '0.05'])
+    expect(r.getAttribute('aria-label')).toBe('Speed')
+    r.value = '1.25'
+    act(() => { r.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(onChange).toHaveBeenCalledWith(1.25)
+    Object.defineProperty(r, 'value', { value: '99', configurable: true })
+    act(() => { r.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(onChange).toHaveBeenLastCalledWith(3)
+  })
+})
+
+it('VerticalSlider is marked vertical', () => {
+  mount(<VerticalSlider value={1} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" ticks={3} />)
+  expect(root.querySelector('input')!.getAttribute('aria-orientation')).toBe('vertical')
+})
+
+describe('Popover', () => {
+  function setup(open = true) {
+    const onClose = vi.fn()
+    const anchor = document.createElement('button')
+    document.body.appendChild(anchor)
+    const ui = (o: boolean) => (
+      <Popover open={o} onClose={onClose} anchor={anchor} label="Speed">
+        <button id="inner">inner</button>
+      </Popover>
+    )
+    mount(ui(open))
+    return { onClose, anchor, ui }
+  }
+  it('renders nothing when closed and a labelled dialog when open, focus moves in', () => {
+    const { ui } = setup(false)
+    expect(root.querySelector('[role="dialog"]')).toBeNull()
+    mount(ui(true))
+    const d = root.querySelector('[role="dialog"]')!
+    expect(d.getAttribute('aria-label')).toBe('Speed')
+    expect(document.activeElement).toBe(root.querySelector('#inner'))
+  })
+  it('closes on Escape, even from inside, and on outside pointerdown only', () => {
+    const { onClose } = setup()
+    const inner = root.querySelector('#inner')!
+    act(() => { inner.dispatchEvent(new Event('pointerdown', { bubbles: true })) })
+    expect(onClose).not.toHaveBeenCalled()
+    act(() => { document.body.dispatchEvent(new Event('pointerdown', { bubbles: true })) })
+    expect(onClose).toHaveBeenCalledTimes(1)
+    key(inner, 'Escape')
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+  it('returns focus to the anchor when closed', () => {
+    const { anchor, ui } = setup()
+    expect(document.activeElement).not.toBe(anchor)
+    mount(ui(false))
+    expect(document.activeElement).toBe(anchor)
+  })
+})
+
+describe('placePopover', () => {
+  const vp = { width: 800, height: 600 }
+  const pop = { width: 200, height: 300 }
+  const rect = (top: number, left = 400, w = 40, h = 40) => ({ top, left, width: w, height: h, bottom: top + h, right: left + w })
+  it('honours the preferred side when it fits', () => {
+    expect(placePopover(rect(100), pop, vp, 'bottom').placement).toBe('bottom')
+    expect(placePopover(rect(450), pop, vp, 'top').placement).toBe('top')
+  })
+  it('flips when there is no room and the other side has more', () => {
+    expect(placePopover(rect(400), pop, vp, 'bottom').placement).toBe('top')
+    expect(placePopover(rect(100), pop, vp, 'top').placement).toBe('bottom')
+  })
+  it('centres on the anchor and clamps inside the viewport', () => {
+    expect(placePopover(rect(100, 380), pop, vp, 'bottom').left).toBe(300)
+    expect(placePopover(rect(100, 0), pop, vp, 'bottom').left).toBe(8)
+    expect(placePopover(rect(100, 790), pop, vp, 'bottom').left).toBe(592)
+  })
+})
+
+describe('avatar', () => {
+  it('hue is deterministic and spread out', () => {
+    expect(avatarHue('Freya')).toBe(avatarHue('Freya'))
+    const names = ['alba', 'azure', 'cosette', 'eponine', 'fantine', 'javert', 'jean', 'marius', 'Freya', 'Orion', 'Maya',
+      'Liam', 'Noah', 'Emma', 'Olivia', 'Ava', 'Sophia', 'Isla', 'Mia', 'Zoe', 'Leo', 'Ezra', 'Kai', 'Nora', 'Ivy', 'Jude',
+      'Finn', 'Ruby', 'Hugo', 'Aria', 'Theo', 'Luna', 'Milo', 'Cleo', 'Atlas', 'Sage', 'Wren', 'Remy']
+    expect(names).toHaveLength(38)
+    const hues = names.map(avatarHue)
+    for (const h of hues) { expect(h).toBeGreaterThanOrEqual(0); expect(h).toBeLessThan(360) }
+    expect(new Set(hues).size).toBeGreaterThanOrEqual(30)
+  })
+  it('initials: first two letters for one word, first letters of two words otherwise', () => {
+    mount(<Avatar name="freya" />)
+    expect(root.textContent).toBe('FR')
+    mount(<Avatar name="Jean Valjean Smith" />)
+    expect(root.textContent).toBe('JV')
+    mount(<Avatar name="  x " />)
+    expect(root.textContent).toBe('X')
+  })
+})
+
+describe('components.css', () => {
+  it('uses only tokens for colours', () => {
+    const css = readFileSync('src/ui-kit/components.css', 'utf8')
+    expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
+    expect(css).not.toMatch(/\brgba?\(/)
+    expect(css).not.toMatch(/url\(|https?:/)
+  })
+})
