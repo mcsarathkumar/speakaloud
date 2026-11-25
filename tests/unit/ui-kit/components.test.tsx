@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { contrast, parseHex } from '../../support/contrast'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -192,5 +193,128 @@ describe('components.css', () => {
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(css).not.toMatch(/\brgba?\(/)
     expect(css).not.toMatch(/url\(|https?:/)
+  })
+})
+
+describe('fix round 1', () => {
+  const anchorEl = () => { const a = document.createElement('button'); document.body.appendChild(a); return a }
+
+  it('Popover: focus lands inside and the dialog is not visibility:hidden; null anchor renders nothing', () => {
+    const a = anchorEl()
+    mount(<Popover open onClose={() => {}} anchor={a} label="P"><button id="in">x</button></Popover>)
+    const d = root.querySelector<HTMLElement>('[role="dialog"]')!
+    expect(getComputedStyle(d).visibility).not.toBe('hidden')
+    expect(d.style.visibility).not.toBe('hidden')
+    expect(document.activeElement).toBe(root.querySelector('#in'))
+    mount(<Popover open onClose={() => {}} anchor={null} label="P"><button>x</button></Popover>)
+    expect(root.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('Popover: pointerdown on the anchor does not close; listeners are gone after close', () => {
+    const a = anchorEl()
+    const onClose = vi.fn()
+    const ui = (o: boolean) => <Popover open={o} onClose={onClose} anchor={a} label="P"><button>x</button></Popover>
+    mount(ui(true))
+    act(() => { a.dispatchEvent(new Event('pointerdown', { bubbles: true })) })
+    expect(onClose).not.toHaveBeenCalled()
+    mount(ui(false))
+    act(() => {
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      window.dispatchEvent(new Event('resize'))
+      document.dispatchEvent(new Event('scroll'))
+    })
+    key(document.body, 'Escape')
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('Popover: scroll and resize reposition while open, listeners removed on close', () => {
+    const a = anchorEl()
+    const spy = vi.spyOn(a, 'getBoundingClientRect')
+    const ui = (o: boolean) => <Popover open={o} onClose={() => {}} anchor={a} label="P"><button>x</button></Popover>
+    mount(ui(true))
+    const n = spy.mock.calls.length
+    act(() => { document.dispatchEvent(new Event('scroll')) })
+    expect(spy.mock.calls.length).toBe(n + 1)
+    act(() => { window.dispatchEvent(new Event('resize')) })
+    expect(spy.mock.calls.length).toBe(n + 2)
+    mount(ui(false))
+    const m = spy.mock.calls.length
+    act(() => { document.dispatchEvent(new Event('scroll')); window.dispatchEvent(new Event('resize')) })
+    expect(spy.mock.calls.length).toBe(m)
+  })
+
+  it('Popover: focus returns to the anchor on Escape, but is not stolen after clicking another control', () => {
+    const a = anchorEl()
+    const other = anchorEl()
+    const ui = (o: boolean) => <Popover open={o} onClose={() => {}} anchor={a} label="P"><button>x</button></Popover>
+    mount(ui(true))
+    mount(ui(false))
+    expect(document.activeElement).toBe(a)
+    mount(ui(true))
+    other.focus()
+    mount(ui(false))
+    expect(document.activeElement).toBe(other)
+  })
+
+  it('placePopover: clamps top when neither side fits, and keeps the preferred side on a tie', () => {
+    const r = (top: number, h = 40) => ({ top, left: 400, width: 40, height: h, bottom: top + h, right: 440 })
+    const vp = { width: 800, height: 600 }
+    expect(placePopover(r(280), { width: 200, height: 700 }, vp, 'bottom').top).toBe(8)
+    const tie = placePopover(r(280), { width: 200, height: 300 }, vp, 'bottom')
+    expect(tie.placement).toBe('bottom')
+    expect(tie.top).toBe(292)
+  })
+
+  it('Slider: aria-valuetext from format', () => {
+    mount(<Slider value={1.25} min={0.5} max={3} step={0.05} onChange={() => {}} label="Speed" format={(v) => `${v}x`} />)
+    expect(root.querySelector('input')!.getAttribute('aria-valuetext')).toBe('1.25x')
+  })
+
+  it('Toggle: ignores auto-repeat keydown', () => {
+    const onChange = vi.fn()
+    mount(<Toggle checked={false} onChange={onChange} label="A" />)
+    const s = root.querySelector('[role="switch"]')!
+    act(() => { s.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true })) })
+    expect(onChange).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['', '?'], ['   ', '?'], ['Mary-Jane', 'MJ'], ['jean_luc.picard', 'JL'], ['😀😀x', '😀😀'.slice(0, 0) + Array.from('😀😀x').slice(0, 2).join('')],
+    ['李雷', '李雷'], ['élan vital', 'ÉV'],
+  ])('Avatar initials for %j', (name, expected) => {
+    mount(<Avatar name={name} />)
+    expect(root.textContent).toBe(expected)
+  })
+
+  describe('contrast of component pairs', () => {
+    const css = readFileSync('src/ui-kit/tokens.css', 'utf8')
+    const theme = (sel: string): Record<string, string> => {
+      const block = css.split(sel + ' {')[1]!.split('}')[0]!
+      return Object.fromEntries([...block.matchAll(/--os-([\w-]+):\s*(#[0-9a-fA-F]{3,6});/g)].map((m) => [m[1]!, m[2]!]))
+    }
+    for (const name of ['dark', 'light']) {
+      it(`${name}: 3:1 for UI boundaries and 4.5:1 for labels`, () => {
+        const t = theme(`:root[data-theme="${name}"]`)
+        const c = (a: string, b: string) => contrast(parseHex(t[a]!), parseHex(t[b]!))
+        const surfaces = ['bg', 'surface', 'overlay']
+        for (const s of surfaces) {
+          expect(c('text-muted', s), `control border on ${s}`).toBeGreaterThanOrEqual(3) // toggle track, chip, solid button, segmented
+          expect(c('accent', s), `accent fill/slider on ${s}`).toBeGreaterThanOrEqual(3)
+        }
+        expect(c('text-muted', 'surface-raised'), 'toggle knob (off) on track').toBeGreaterThanOrEqual(3)
+        expect(c('accent-contrast', 'accent'), 'toggle knob (on), accent label').toBeGreaterThanOrEqual(4.5)
+        expect(c('text', 'surface-raised'), 'solid button/segmented label').toBeGreaterThanOrEqual(4.5)
+        expect(c('text-muted', 'surface-raised'), 'toggle description').toBeGreaterThanOrEqual(4.5)
+        expect(c('focus', 'overlay')).toBeGreaterThanOrEqual(3)
+      })
+    }
+    it('controls use the stronger border token, not --os-border', () => {
+      const comps = readFileSync('src/ui-kit/components.css', 'utf8')
+      for (const sel of ['.os-toggle__track', '.os-chip', '.os-iconbtn--solid', '.os-segmented']) {
+        const rule = comps.split('\n').find((l) => l.startsWith(sel + ' {'))!
+        expect(rule, sel).toContain('var(--os-text-muted)')
+        expect(rule, sel).not.toContain('var(--os-border)')
+      }
+    })
   })
 })

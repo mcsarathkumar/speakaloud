@@ -19,7 +19,7 @@ export function Toggle(p: ToggleProps): JSX.Element {
       aria-checked={p.checked}
       onClick={flip}
       onKeyDown={(e) => {
-        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip() }
+        if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) flip() }
       }}
       onKeyUp={(e) => { if (e.key === ' ') e.preventDefault() }}
     >

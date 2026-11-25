@@ -23,7 +23,7 @@ export function IconButton(p: IconButtonProps): JSX.Element {
       class={`os-iconbtn os-iconbtn--${size} os-iconbtn--${p.variant ?? 'plain'}`}
       aria-label={p.label}
       title={p.label}
-      aria-pressed={p.pressed === undefined ? undefined : p.pressed}
+      aria-pressed={p.pressed}
       disabled={p.disabled}
       onClick={() => { if (!p.disabled) p.onClick() }}
     >

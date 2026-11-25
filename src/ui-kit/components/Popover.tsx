@@ -25,11 +25,13 @@ export function placePopover(
   const top = side === 'bottom' ? anchor.bottom + GAP : anchor.top - GAP - pop.height
   const centred = anchor.left + anchor.width / 2 - pop.width / 2
   const left = Math.max(MARGIN, Math.min(centred, viewport.width - pop.width - MARGIN))
-  return { top, left, placement: side }
+  const maxTop = viewport.height - pop.height - MARGIN
+  return { top: Math.max(MARGIN, Math.min(top, maxTop)), left, placement: side }
 }
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
+/** `opacity: 0` (not `visibility: hidden`) while measuring: hidden elements cannot take focus. */
 export interface PopoverProps {
   open: boolean
   onClose(): void
@@ -56,14 +58,18 @@ export function Popover(p: PopoverProps): JSX.Element | null {
     }
     place()
     window.addEventListener('resize', place)
-    return () => window.removeEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => {
+      window.removeEventListener('resize', place)
+      window.removeEventListener('scroll', place, true)
+    }
   }, [p.open, p.anchor, p.placement])
 
   useLayoutEffect(() => {
-    if (!p.open) return
+    if (!p.open || !p.anchor) return
     const anchor = p.anchor
     const node = ref.current
-    ;(node?.querySelector<HTMLElement>(FOCUSABLE) ?? node)?.focus()
+    ;(node?.querySelector<HTMLElement>(FOCUSABLE) ?? node)?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopPropagation(); onClose.current() } }
     const onDown = (e: Event): void => {
       const t = e.target as Node | null
@@ -76,11 +82,15 @@ export function Popover(p: PopoverProps): JSX.Element | null {
       document.removeEventListener('keydown', onKey, true)
       document.removeEventListener('pointerdown', onDown, true)
       setPos(null)
-      anchor?.focus()
+      // Focus returns to the anchor on Escape and whenever the dialog closes with focus still inside it
+      // (or lost to <body>). If the user clicked another focusable control (outside pointerdown), that
+      // control keeps focus: we never steal it back.
+      const a = document.activeElement
+      if (!a || a === document.body || node?.contains(a)) anchor.focus()
     }
   }, [p.open, p.anchor])
 
-  if (!p.open) return null
+  if (!p.open || !p.anchor) return null
   return (
     <div
       ref={ref}
@@ -89,7 +99,7 @@ export function Popover(p: PopoverProps): JSX.Element | null {
       aria-label={p.label}
       tabIndex={-1}
       data-placement={pos?.placement ?? p.placement ?? 'bottom'}
-      style={pos ? { top: `${pos.top}px`, left: `${pos.left}px` } : { top: '0px', left: '0px', visibility: 'hidden' }}
+      style={pos ? { top: `${pos.top}px`, left: `${pos.left}px` } : { top: '0px', left: '0px', opacity: 0, pointerEvents: 'none' }}
     >
       {p.children}
     </div>

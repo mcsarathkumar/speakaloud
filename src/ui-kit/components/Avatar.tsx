@@ -12,14 +12,17 @@ export function avatarHue(name: string): number {
   return h % 360
 }
 
+/** Whitespace, hyphens, underscores and dots separate words; code-point safe; empty gives '?'. */
 function initials(name: string): string {
-  const words = name.trim().split(/\s+/).filter(Boolean)
+  const words = name.split(/[\s\-_.]+/).filter(Boolean)
   const chars = (s: string): string[] => Array.from(s)
   const out = words.length >= 2 ? chars(words[0]!)[0]! + chars(words[1]!)[0]! : chars(words[0] ?? '').slice(0, 2).join('')
-  return out.toUpperCase()
+  return out ? out.toUpperCase() : '?'
 }
 
-export function Avatar(p: { name: string; size?: number }): JSX.Element {
+export interface AvatarProps { name: string; size?: number }
+
+export function Avatar(p: AvatarProps): JSX.Element {
   const size = p.size ?? 32
   return (
     <span

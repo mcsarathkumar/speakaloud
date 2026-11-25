@@ -29,6 +29,7 @@ export function Slider(p: SliderProps): JSX.Element {
         max={p.max}
         step={p.step}
         value={p.value}
+        aria-valuetext={p.format?.(p.value)}
         onInput={(e) => p.onChange(snapToStep(Number(e.currentTarget.value), p.min, p.max, p.step))}
       />
       {p.format ? <output class="os-slider__value">{p.format(p.value)}</output> : null}
