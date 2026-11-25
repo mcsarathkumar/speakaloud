@@ -13,6 +13,41 @@ let offscreenOpen: boolean
 let createDocument: ReturnType<typeof vi.fn>
 const documentSnapshot = { state: { status: 'playing', index: 1, total: 3, voice: 'v', speed: 1 }, items: [], sourceTabId: 8 }
 
+/**
+ * Opt-in model of a freshly created offscreen document (its PlaybackController starts idle with the default voice
+ * and speed 1). Like the real one, it emits its events while handling a command, i.e. before the sender's
+ * sendMessage resolves (which takes a macrotask, as real IPC does).
+ */
+interface FreshDoc {
+  status: string; index: number; voice: string; speed: number; items: SentenceItem[]; sourceTabId: number | null
+  strayIdleOnRestore?: boolean
+}
+let simulateDoc = false
+let freshDoc: FreshDoc | null = null
+async function freshDocHandle(m: { type: string; [k: string]: unknown }): Promise<unknown> {
+  const d = freshDoc!
+  const state = () => ({ status: d.status, index: d.index, total: d.items.length, voice: d.voice, speed: d.speed })
+  const emit = (evt: object) => dispatch(evt)
+  if (m.type === 'cmd/configure') {
+    const changed = m.voice !== d.voice || m.speed !== d.speed
+    d.voice = m.voice as string
+    d.speed = m.speed as number
+    if (changed) emit({ type: 'evt/state', state: state(), sourceTabId: d.sourceTabId })
+  } else if (m.type === 'cmd/restore') {
+    if (d.strayIdleOnRestore) emit({ type: 'evt/state', state: state(), sourceTabId: d.sourceTabId })
+    else {
+      d.items = m.items as SentenceItem[]
+      d.sourceTabId = m.sourceTabId as number | null
+      emit({ type: 'evt/doc', items: d.items, sourceTabId: d.sourceTabId })
+      d.status = 'paused'
+      d.index = m.index as number
+      emit({ type: 'evt/state', state: state(), sourceTabId: d.sourceTabId })
+    }
+  }
+  await new Promise((r) => setTimeout(r, 0))
+  return m.type === 'cmd/get-snapshot' ? { state: state(), items: d.items, sourceTabId: d.sourceTabId } : undefined
+}
+
 const items: SentenceItem[] = [
   { id: 0, text: 'One.', paragraph: 0 },
   { id: 1, text: 'Two.', paragraph: 0 },
@@ -21,12 +56,15 @@ const items: SentenceItem[] = [
 
 beforeEach(async () => {
   fake.reset()
+  simulateDoc = false
   listeners = []
   sent = []
   offscreenOpen = false
+  freshDoc = null
   createDocument = vi.fn(async () => {
     await Promise.resolve()
     offscreenOpen = true
+    if (simulateDoc) freshDoc = { status: 'idle', index: 0, voice: 'default', speed: 1, items: [], sourceTabId: null }
   })
   const c = globalThis.chrome as unknown as Record<string, unknown>
   c.runtime = {
@@ -35,6 +73,7 @@ beforeEach(async () => {
     sendMessage: vi.fn(async (m: { type: string }) => {
       sent.push(m)
       if (!offscreenOpen) throw new Error('Could not establish connection. Receiving end does not exist.')
+      if (freshDoc) return freshDocHandle(m)
       return m.type === 'cmd/get-snapshot' ? documentSnapshot : undefined
     }),
     getContexts: vi.fn(async () => (offscreenOpen ? [{ contextType: 'OFFSCREEN_DOCUMENT' }] : [])),
@@ -83,8 +122,8 @@ describe('worker command routing', () => {
     await chrome.storage.session.set({ snapshot: { items, index: 2, sourceTabId: 5 } })
     dispatch({ type: 'cmd/resume' })
     await flush()
-    expect(sent.map((m) => m.type)).toEqual(['cmd/configure', 'cmd/restore', 'cmd/resume'])
-    expect(sent[1]).toEqual({ type: 'cmd/restore', items, index: 2, sourceTabId: 5 })
+    expect(sent.map((m) => m.type)).toEqual(['cmd/restore', 'cmd/configure', 'cmd/resume'])
+    expect(sent[0]).toEqual({ type: 'cmd/restore', items, index: 2, sourceTabId: 5 })
   })
 
   it('does nothing extra when the document already exists (it handles the broadcast itself)', async () => {
@@ -136,7 +175,7 @@ describe('worker command routing', () => {
     dispatch({ type: 'cmd/read', items, sourceTabId: 7 })
     dispatch({ type: 'cmd/stop' })
     await flush()
-    expect(sent.map((m) => m.type)).toEqual(['cmd/configure', 'cmd/restore', 'cmd/read', 'cmd/stop'])
+    expect(sent.map((m) => m.type)).toEqual(['cmd/restore', 'cmd/configure', 'cmd/read', 'cmd/stop'])
     expect(await snapshot()).toBeUndefined()
   })
 })
@@ -538,5 +577,57 @@ describe('playback events from senders other than the offscreen document', () =>
     dispatch(foreign[1]!, { ...OFFSCREEN_SENDER, url: OFFSCREEN_SENDER.url + '#x' })
     await flush()
     expect(await snapshot()).toEqual({ items: items.slice(0, 1), index: 0, sourceTabId: 9 })
+  })
+})
+
+describe('restoring a paused read into a recreated document', () => {
+  const stored = { items, index: 2, sourceTabId: 5 }
+  beforeEach(() => { simulateDoc = true })
+
+  async function closeAndResume(settings: { voice?: string; speed?: number }) {
+    if (Object.keys(settings).length > 0) await saveSettings(settings)
+    await chrome.storage.session.set({ snapshot: stored })
+    sent.length = 0
+    dispatch({ type: 'cmd/resume' }, { id: 'ext', url: 'chrome-extension://ext/src/popup/index.html' })
+    await flush()
+  }
+
+  it.each<[string, { voice?: string; speed?: number }]>([
+    ['a non-default voice and speed 2', { voice: 'alba', speed: 2 }],
+    ['the default settings', {}],
+  ])('with %s: restore goes first, the snapshot survives and the document is paused at the stored index', async (_n, settings) => {
+    await closeAndResume(settings)
+    expect(sent.map((m) => m.type)).toEqual(['cmd/restore', 'cmd/configure', 'cmd/resume'])
+    expect(sent[0]).toEqual({ type: 'cmd/restore', ...stored })
+    expect(sent[1]).toMatchObject({ voice: settings.voice ?? 'default', speed: settings.speed ?? 1 })
+    expect(await snapshot()).toEqual(stored)
+    const d = dispatch({ type: 'cmd/get-snapshot' }, { id: 'ext', url: 'chrome-extension://ext/src/popup/index.html' })
+    expect(await d.response).toMatchObject({ state: { status: 'paused', index: 2, total: 3 }, items, sourceTabId: 5 })
+  })
+
+  it('an idle state arriving during the restore window does not clear the snapshot', async () => {
+    createDocument.mockImplementationOnce(async () => {
+      offscreenOpen = true
+      freshDoc = { status: 'idle', index: 0, voice: 'default', speed: 1, items: [], sourceTabId: null, strayIdleOnRestore: true }
+    })
+    await closeAndResume({})
+    expect(await snapshot()).toEqual(stored)
+  })
+
+  it('a genuine idle (end of document) after the restore still clears the snapshot', async () => {
+    await closeAndResume({ voice: 'alba', speed: 2 })
+    expect(await snapshot()).toEqual(stored)
+    dispatch({ type: 'evt/state', state: { status: 'idle', index: 0, total: 3, voice: 'alba', speed: 2 }, sourceTabId: 5 })
+    await flush()
+    expect(await snapshot()).toBeUndefined()
+  })
+
+  it('cmd/stop after the restore still clears the snapshot (the document answers with idle)', async () => {
+    await closeAndResume({ voice: 'alba', speed: 2 })
+    dispatch({ type: 'cmd/stop' }, { id: 'ext', url: 'chrome-extension://ext/src/popup/index.html' })
+    dispatch({ type: 'evt/state', state: { status: 'idle', index: 0, total: 3, voice: 'alba', speed: 2 }, sourceTabId: 5 })
+    await flush()
+    expect(await snapshot()).toBeUndefined()
+    expect(createDocument).toHaveBeenCalledTimes(1)
   })
 })

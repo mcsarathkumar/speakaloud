@@ -101,43 +101,74 @@ test.describe('AudioEngine in the offscreen document', () => {
   })
 })
 
+// Non-default settings make a fresh document's configure change its state; that once dropped the snapshot.
+const SETTINGS_VARIANTS: [string, { voice?: string; speed?: number }][] = [
+  ['default settings', {}],
+  ['voice alba and speed 2', { voice: 'alba', speed: 2 }],
+]
+
+/** Read, pause, settle and close the document; returns the paused index and the synth call count. */
+async function readPauseAndClose(page: Page): Promise<{ index: number; callsBefore: number }> {
+  await sendCmd(page, { type: 'cmd/read', items, sourceTabId: 0 })
+  await expect.poll(async () => (await getSnapshot(page)).state.status, { timeout: 10_000 }).toBe('playing')
+  await sendCmd(page, { type: 'cmd/pause' })
+  await page.waitForTimeout(600) // let a queued `ended` and in-flight prefetches settle
+  const before = await getSnapshot(page)
+  expect(before.state.status).toBe('paused')
+  const index = before.state.index
+  const stored = await h.sw.evaluate(async () => (await chrome.storage.session.get('snapshot')).snapshot)
+  expect(stored).toEqual({ items, index, sourceTabId: 0 })
+  await h.sw.evaluate(() => chrome.offscreen.closeDocument())
+  await expect.poll(hasOffscreen).toBe(false)
+  return { index, callsBefore: h.mock.calls.length }
+}
+
 test.describe('offscreen lifecycle', () => {
-  test('a paused read survives the document closing, with no synthesis until resume', async () => {
-    h = await launchWithExtension()
-    const page = await extensionPage()
-    await sendCmd(page, { type: 'cmd/read', items, sourceTabId: 0 })
-    await expect.poll(async () => (await getSnapshot(page)).state.status, { timeout: 10_000 }).toBe('playing')
-    await sendCmd(page, { type: 'cmd/pause' })
-    await page.waitForTimeout(600) // let a queued `ended` and in-flight prefetches settle
-    const before = await getSnapshot(page)
-    expect(before.state.status).toBe('paused')
-    const index = before.state.index
+  for (const [name, settings] of SETTINGS_VARIANTS) {
+    test(`resume straight after the document closed replays the same sentence (${name})`, async () => {
+      h = await launchWithExtension()
+      await h.setSettings(settings)
+      const page = await extensionPage()
+      const { index, callsBefore } = await readPauseAndClose(page)
+      await page.waitForTimeout(300)
+      expect(h.mock.calls.length).toBe(callsBefore) // nothing synthesized before resume
 
-    const stored = await h.sw.evaluate(async () => (await chrome.storage.session.get('snapshot')).snapshot)
-    expect(stored).toEqual({ items, index, sourceTabId: 0 })
+      await sendCmd(page, { type: 'cmd/resume' }) // the worker recreates, restores and configures the document
+      await expect.poll(() => h.mock.calls.length).toBeGreaterThan(callsBefore)
+      expect(h.mock.calls[callsBefore]).toMatchObject({ input: items[index]!.text, voice: settings.voice ?? 'default' })
+      await expect.poll(async () => (await getSnapshot(page)).state).toMatchObject({ status: 'playing' })
+      expect((await getSnapshot(page)).state.index).toBeGreaterThanOrEqual(index)
+      expect((await audioState()).playbackRate).toBe(settings.speed ?? 1)
+    })
 
-    await h.sw.evaluate(() => chrome.offscreen.closeDocument())
-    await expect.poll(hasOffscreen).toBe(false)
-    const callsBefore = h.mock.calls.length
+    test(`a paused read survives the document closing, with no synthesis until resume (${name})`, async () => {
+      h = await launchWithExtension()
+      await h.setSettings(settings)
+      const page = await extensionPage()
+      const { index, callsBefore } = await readPauseAndClose(page)
 
-    // With no document, the worker answers from the persisted snapshot.
-    const fromWorker = await getSnapshot(page)
-    expect(fromWorker.state).toMatchObject({ status: 'paused', index, total: items.length })
-    expect(await hasOffscreen()).toBe(false)
+      // With no document, the worker answers from the persisted snapshot.
+      const fromWorker = await getSnapshot(page)
+      expect(fromWorker.state).toMatchObject({ status: 'paused', index, total: items.length })
+      expect(await hasOffscreen()).toBe(false)
 
-    expect(await ensureOffscreen()).toBe(true)
-    await expect.poll(async () => (await getSnapshot(page)).state.status).toBe('paused')
-    const after = await getSnapshot(page)
-    expect(after.state.index).toBe(index)
-    expect(after.items).toEqual(items)
-    expect(after.sourceTabId).toBe(0)
-    await page.waitForTimeout(500)
-    expect(h.mock.calls.length).toBe(callsBefore)
+      expect(await ensureOffscreen()).toBe(true)
+      await expect.poll(async () => (await getSnapshot(page)).state.status).toBe('paused')
+      const after = await getSnapshot(page)
+      expect(after.state.index).toBe(index)
+      expect(after.items).toEqual(items)
+      expect(after.sourceTabId).toBe(0)
+      await page.waitForTimeout(500)
+      expect(h.mock.calls.length).toBe(callsBefore)
 
-    await sendCmd(page, { type: 'cmd/resume' })
-    await expect.poll(() => h.mock.calls.length).toBeGreaterThan(callsBefore)
-    expect(h.mock.calls[callsBefore]!.input).toBe(items[index]!.text)
-  })
+      expect((await audioState()).playbackRate).toBe(settings.speed ?? 1)
+
+      await sendCmd(page, { type: 'cmd/resume' })
+      await expect.poll(() => h.mock.calls.length).toBeGreaterThan(callsBefore)
+      expect(h.mock.calls[callsBefore]).toMatchObject({ input: items[index]!.text, voice: settings.voice ?? 'default' })
+      expect((await audioState()).playbackRate).toBe(settings.speed ?? 1)
+    })
+  }
 
   test('a command with no document creates it and is delivered once', async () => {
     h = await launchWithExtension()

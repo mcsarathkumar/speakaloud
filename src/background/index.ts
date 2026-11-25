@@ -49,6 +49,13 @@ export async function readSnapshot(): Promise<StoredSnapshot | undefined> {
 }
 
 let creating: Promise<boolean> | null = null
+/**
+ * True while a new document is being restored and configured. A fresh document's controller is idle with the
+ * default voice and speed until then, so an `evt/state idle` it emits in that window (e.g. from configure's
+ * setVoice/setSpeed) says nothing about the read and must not delete the snapshot being restored.
+ * The window lasts only for the restore + configure round trips (milliseconds).
+ */
+let restoring = false
 
 /** Make sure the offscreen document exists. Resolves true if this call (or a concurrent one) created it. */
 export function ensureOffscreen(): Promise<boolean> {
@@ -59,9 +66,16 @@ export function ensureOffscreen(): Promise<boolean> {
       reasons: ['AUDIO_PLAYBACK' as chrome.offscreen.Reason],
       justification: 'Plays speech synthesized by the local Ollama phonon model.',
     })
-    await configure()
+    // Read the snapshot before anything reaches the new document, and restore before configuring: once restored
+    // the controller is paused with its items, so configure's voice/speed changes emit a paused state, not idle.
     const snap = await readSnapshot()
-    if (snap) await send({ type: 'cmd/restore', items: snap.items, index: snap.index, sourceTabId: snap.sourceTabId })
+    restoring = !!snap
+    try {
+      if (snap) await send({ type: 'cmd/restore', items: snap.items, index: snap.index, sourceTabId: snap.sourceTabId })
+      await configure()
+    } finally {
+      restoring = false
+    }
     return true
   })().finally(() => {
     creating = null
@@ -88,6 +102,7 @@ function onEvent(evt: PlaybackEvent): void {
     })
   } else if (evt.type === 'evt/state') {
     const { status, index } = evt.state
+    if (status === 'idle' && restoring) return // the fresh document's pre-restore state, not the end of the read
     persist(async () => {
       if (status === 'idle') return chrome.storage.session.remove(SNAPSHOT_KEY)
       const snap = await readSnapshot()
