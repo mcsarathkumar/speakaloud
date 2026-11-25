@@ -48,6 +48,7 @@ function handle(cmd: PlaybackCommand, reply: (r: Snapshot) => void): void {
       if (cmd.baseUrl !== baseUrl) { baseUrl = cmd.baseUrl; client = new OllamaClient(baseUrl) }
       controller.setVoice(cmd.voice)
       controller.setSpeed(cmd.speed)
+      if (typeof cmd.muted === 'boolean') engine.setMuted(cmd.muted) // absent (older sender): unchanged
       break
     case 'cmd/get-snapshot': reply({ state: controller.state, items: [...items], sourceTabId }); break
     case 'cmd/toggle': controller.toggle(); break
@@ -76,6 +77,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: unknown }, _sender, sendResp
   audioState: () => ({
     playbackRate: engine.audio.playbackRate,
     preservesPitch: engine.audio.preservesPitch,
+    muted: engine.audio.muted,
     paused: engine.audio.paused,
     readyState: engine.audio.readyState,
     currentTime: engine.audio.currentTime,

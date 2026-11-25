@@ -33,10 +33,13 @@ const ensureOffscreen = () =>
 const hasOffscreen = () =>
   h.sw.evaluate(async () =>
     (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0)
+type AudioState = {
+  playbackRate: number; preservesPitch: boolean; baseUrl: string; muted: boolean; paused: boolean; currentTime: number
+  state: { status: string; index: number }
+}
 const audioState = () =>
   evalInOffscreen(h.context, () =>
-    (window as unknown as { __openspeech: { audioState(): { playbackRate: number; preservesPitch: boolean; baseUrl: string } } })
-      .__openspeech.audioState())
+    (window as unknown as { __openspeech: { audioState(): AudioState } }).__openspeech.audioState())
 
 test.describe('AudioEngine in the offscreen document', () => {
   test('plays at the given rate with preservesPitch, resolves started/ended, setRate mid-play, stop aborts', async () => {
@@ -211,5 +214,79 @@ test.describe('offscreen lifecycle', () => {
     } finally {
       await other.close()
     }
+  })
+})
+
+test.describe('mute and settings the document does not use', () => {
+  /** Starts a read of long (8 s) sentences and waits until the first one is audibly playing. */
+  async function startLongRead(): Promise<Page> {
+    h = await launchWithExtension({ audioMs: 8000 })
+    const page = await extensionPage()
+    await sendCmd(page, { type: 'cmd/read', items, sourceTabId: 0 })
+    await expect.poll(async () => (await getSnapshot(page)).state.status, { timeout: 10_000 }).toBe('playing')
+    await expect.poll(async () => {
+      const a = await audioState()
+      return a.state.status === 'playing' && !a.paused && a.currentTime > 0
+    }, { timeout: 10_000 }).toBe(true)
+    return page
+  }
+
+  /**
+   * Collects the cmd/configure (worker → document) and evt/state (document → all) broadcasts an extension page sees
+   * from now on. The listener returns nothing, so it never answers a command.
+   */
+  async function recordMessages(page: Page): Promise<() => Promise<{ type: string; muted?: boolean }[]>> {
+    await page.evaluate(() => {
+      const w = window as unknown as { __seen: unknown[] }
+      w.__seen = []
+      chrome.runtime.onMessage.addListener((m: { type?: string }) => {
+        if (m?.type === 'cmd/configure' || m?.type === 'evt/state') w.__seen.push(m)
+      })
+    })
+    return () => page.evaluate(() => (window as unknown as { __seen: { type: string; muted?: boolean }[] }).__seen)
+  }
+
+  const inputs = () => h.mock.calls.map((c) => c.input)
+
+  test('muted through settings mutes the offscreen audio mid-read without disturbing playback; unmuting restores it', async () => {
+    const page = await startLongRead()
+    const seen = await recordMessages(page)
+    const before = await audioState()
+    expect(before.muted).toBe(false)
+
+    await h.setSettings({ muted: true })
+    await expect.poll(async () => (await audioState()).muted).toBe(true)
+    expect((await seen()).filter((m) => m.type === 'cmd/configure').map((m) => m.muted)).toEqual([true])
+    const muted = await audioState()
+    expect(muted.state).toMatchObject({ status: 'playing', index: before.state.index })
+    expect(muted.paused).toBe(false)
+    expect(muted.currentTime).toBeGreaterThanOrEqual(before.currentTime) // not restarted
+    await expect.poll(async () => (await audioState()).currentTime).toBeGreaterThan(muted.currentTime) // still advancing
+
+    await h.setSettings({ muted: false })
+    await expect.poll(async () => (await audioState()).muted).toBe(false)
+    const unmuted = await audioState()
+    expect(unmuted.state).toMatchObject({ status: 'playing', index: before.state.index })
+    expect(unmuted.paused).toBe(false)
+    expect(unmuted.currentTime).toBeGreaterThanOrEqual(muted.currentTime)
+    expect(new Set(inputs()).size).toBe(inputs().length) // nothing was synthesized twice
+  })
+
+  test('a theme change alone sends no configure: no state broadcast, no synthesis, playback undisturbed', async () => {
+    const page = await startLongRead()
+    await page.waitForTimeout(500) // let the read's prefetches settle
+    const seen = await recordMessages(page)
+    const calls = h.mock.calls.length
+    const before = await audioState()
+
+    await h.setSettings({ theme: 'dark' })
+    await h.setSettings({ autoSpeed: true })
+    await page.waitForTimeout(800)
+    const after = await audioState()
+    expect(await seen()).toEqual([]) // no configure sent, no state broadcast
+    expect(h.mock.calls.length).toBe(calls)
+    expect(after.state).toMatchObject({ status: 'playing', index: before.state.index })
+    expect(after.currentTime).toBeGreaterThan(before.currentTime)
+    expect(after.muted).toBe(false)
   })
 })

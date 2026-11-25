@@ -7,7 +7,8 @@ export type PlaybackCommand =
   | { type: 'cmd/jump'; index: number }
   | { type: 'cmd/set-voice'; voice: string }
   | { type: 'cmd/set-speed'; speed: number }
-  | { type: 'cmd/configure'; baseUrl: string; voice: string; speed: number } // worker → offscreen: offscreen has no chrome.storage
+  // worker → offscreen: offscreen has no chrome.storage. `muted` absent (an older sender) leaves mute unchanged.
+  | { type: 'cmd/configure'; baseUrl: string; voice: string; speed: number; muted?: boolean }
   | { type: 'cmd/restore'; items: SentenceItem[]; index: number; sourceTabId: number | null } // worker → fresh offscreen after it was closed
 /** What tab/read extracts: the page, the selection, or 'auto' (the selection, else the page when nothing is selected). */
 export type ReadMode = 'page' | 'selection' | 'auto'

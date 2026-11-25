@@ -8,6 +8,7 @@ class FakeAudio extends EventTarget {
   defaultPlaybackRate = 1
   preservesPitch = false
   paused = true
+  muted = false
   error: { code: number } | null = null
   playResult: Promise<void> = Promise.resolve()
   play = vi.fn(() => {
@@ -76,6 +77,48 @@ describe('AudioEngine', () => {
     await tick()
     expect(ended.v).toBe('resolved')
     expect(revoked).toEqual([urls[0]])
+  })
+
+  it('setMuted before playback mutes the element, and the next play() keeps it muted', async () => {
+    const e = new AudioEngine(doc)
+    e.setMuted(true)
+    expect(audio.muted).toBe(true)
+    audio.muted = false // the element lost it (e.g. a reset): play() re-applies the engine's flag
+    audio.play.mockImplementation(() => {
+      expect(audio.muted).toBe(true)
+      audio.paused = false
+      return Promise.resolve()
+    })
+    e.play(blob(), 1)
+    expect(audio.muted).toBe(true)
+  })
+
+  it('setMuted during playback does not pause, restart or settle the sentence, and survives the next play()', async () => {
+    const e = new AudioEngine(doc)
+    const h1 = e.play(blob(), 1.25)
+    audio.fire('playing')
+    await tick()
+    const ended = track(h1.ended)
+    e.setMuted(true)
+    expect(audio.muted).toBe(true)
+    expect(audio.pause).not.toHaveBeenCalled()
+    expect(audio.play).toHaveBeenCalledTimes(1)
+    expect(audio.src).toBe(urls[0])
+    expect(audio.playbackRate).toBe(1.25)
+    await tick()
+    expect(ended.v).toBe('pending')
+    audio.fire('ended')
+    await tick()
+    expect(ended.v).toBe('resolved')
+
+    audio.muted = false
+    e.play(blob(), 1)
+    expect(audio.muted).toBe(true)
+
+    e.setMuted(false)
+    expect(audio.muted).toBe(false)
+    e.play(blob(), 1)
+    expect(audio.muted).toBe(false)
   })
 
   it('stop() rejects ended (and a pending started) with AbortError and revokes the URL', async () => {

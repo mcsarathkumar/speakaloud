@@ -3,7 +3,7 @@
 import type {
   ContentResult, PlaybackCommand, PlaybackEvent, ReadMode, Snapshot, TabRequest, ViewerReadReply, ViewerRequest,
 } from '../shared/messages'
-import { loadSettings, onSettingsChanged } from '../shared/settings'
+import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import type { PlaybackState, SentenceItem } from '../shared/types'
 import { VIEWER_PATH, viewerUrl } from '../popup/pdf-action'
 import { showStateOnBadge } from './badge'
@@ -39,9 +39,24 @@ export async function hasOffscreen(): Promise<boolean> {
   return contexts.length > 0
 }
 
+type ConfigureCommand = Extract<PlaybackCommand, { type: 'cmd/configure' }>
+
+/** The settings the offscreen document uses, as its cmd/configure. */
+function configureCommand(s: Settings): ConfigureCommand {
+  return { type: 'cmd/configure', baseUrl: s.baseUrl, voice: s.voice, speed: s.speed, muted: s.muted }
+}
+
+/** The last cmd/configure sent (JSON), so a change to settings the document does not use sends nothing. */
+let lastConfigure: string | null = null
+
+function sendConfigure(s: Settings): Promise<void> {
+  const cmd = configureCommand(s)
+  lastConfigure = JSON.stringify(cmd)
+  return send(cmd)
+}
+
 async function configure(): Promise<void> {
-  const s = await loadSettings()
-  await send({ type: 'cmd/configure', baseUrl: s.baseUrl, voice: s.voice, speed: s.speed })
+  await sendConfigure(await loadSettings())
 }
 
 export async function readSnapshot(): Promise<StoredSnapshot | undefined> {
@@ -309,7 +324,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
 })
 
 onSettingsChanged((s) => {
-  void send({ type: 'cmd/configure', baseUrl: s.baseUrl, voice: s.voice, speed: s.speed })
+  // theme, autoSpeed, highlight and followScroll are not the document's: re-sending an unchanged configure would only
+  // make its controller re-emit its state. A new document is always configured on creation (ensureOffscreen).
+  if (JSON.stringify(configureCommand(s)) === lastConfigure) return
+  void sendConfigure(s)
 })
 
 /** State of the read: the open document's own, else what the stored snapshot implies (paused, or idle). */

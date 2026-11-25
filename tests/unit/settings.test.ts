@@ -6,6 +6,7 @@ import {
   isLocalBaseUrl,
   loadSettings,
   onSettingsChanged,
+  sanitise,
   saveSettings,
   validateBaseUrl,
 } from '../../src/shared/settings'
@@ -78,6 +79,49 @@ describe('settings storage', () => {
     onSettingsChanged(cb)
     await chrome.storage.session.set({ settings: { voice: 'x' } })
     expect(cb).not.toHaveBeenCalled()
+  })
+})
+
+describe('theme, mute and auto-speed settings', () => {
+  it('default to system theme, unmuted and auto-speed off', () => {
+    expect(DEFAULT_SETTINGS.theme).toBe('system')
+    expect(DEFAULT_SETTINGS.muted).toBe(false)
+    expect(DEFAULT_SETTINGS.autoSpeed).toBe(false)
+  })
+
+  it('sanitise keeps valid values', () => {
+    expect(sanitise({ theme: 'dark', muted: true, autoSpeed: true })).toMatchObject({
+      theme: 'dark', muted: true, autoSpeed: true,
+    })
+    expect(sanitise({ theme: 'light' }).theme).toBe('light')
+  })
+
+  it('sanitise falls back to the defaults for an unknown theme and wrongly-typed flags', () => {
+    expect(sanitise({ theme: 'purple', muted: 'yes', autoSpeed: 1 })).toMatchObject({
+      theme: 'system', muted: false, autoSpeed: false,
+    })
+    expect(sanitise({ theme: 3 }).theme).toBe('system')
+  })
+
+  it('an old stored object without the new keys loads with their defaults', async () => {
+    const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false }
+    await chrome.storage.sync.set({ settings: old })
+    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false })
+  })
+
+  it('round-trips through saveSettings and loadSettings', async () => {
+    const saved = await saveSettings({ theme: 'dark', muted: true, autoSpeed: true })
+    expect(saved).toMatchObject({ theme: 'dark', muted: true, autoSpeed: true })
+    expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark', muted: true, autoSpeed: true })
+    await saveSettings({ muted: false })
+    expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, theme: 'dark', muted: false, autoSpeed: true })
+  })
+
+  it('onSettingsChanged reports the new fields', async () => {
+    const cb = vi.fn()
+    onSettingsChanged(cb)
+    await saveSettings({ muted: true, theme: 'light' })
+    expect(cb.mock.calls[0][0]).toEqual({ ...DEFAULT_SETTINGS, muted: true, theme: 'light' })
   })
 })
 

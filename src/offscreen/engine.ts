@@ -36,6 +36,7 @@ function playFailure(err: unknown): Error {
 export class AudioEngine implements Player {
   readonly audio: PitchAudio
   private active: Active | null = null
+  private muted = false
 
   constructor(doc: Document = document) {
     this.audio = doc.createElement('audio') as PitchAudio
@@ -91,6 +92,7 @@ export class AudioEngine implements Player {
     a.src = url
     // Setting src runs the load algorithm, which resets playbackRate to defaultPlaybackRate: set both now.
     this.applyRate(rate)
+    a.muted = this.muted
     this.startElement(handle)
     return { started, ended }
   }
@@ -105,6 +107,12 @@ export class AudioEngine implements Player {
 
   setRate(rate: number): void {
     this.applyRate(rate)
+  }
+
+  /** Mutes or unmutes the audio, now and for every later play(). Never pauses or restarts playback. */
+  setMuted(muted: boolean): void {
+    this.muted = muted
+    this.audio.muted = muted
   }
 
   stop(): void {

@@ -1,9 +1,16 @@
+import type { ThemeSetting } from '../ui-kit/theme'
+
 export interface Settings {
   baseUrl: string
   voice: string
   speed: number
   highlight: boolean
   followScroll: boolean
+  theme: ThemeSetting
+  /** Mutes the reading audio without pausing it. */
+  muted: boolean
+  /** Stored only for now; the reader's auto-speed logic uses it. */
+  autoSpeed: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -12,7 +19,12 @@ export const DEFAULT_SETTINGS: Settings = {
   speed: 1,
   highlight: true,
   followScroll: true,
+  theme: 'system',
+  muted: false,
+  autoSpeed: false,
 }
+
+const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
 
 const KEY = 'settings'
 
@@ -34,6 +46,9 @@ export function sanitise(raw: unknown): Settings {
     speed: typeof r.speed === 'number' ? clampSpeed(r.speed) : d.speed,
     highlight: typeof r.highlight === 'boolean' ? r.highlight : d.highlight,
     followScroll: typeof r.followScroll === 'boolean' ? r.followScroll : d.followScroll,
+    theme: THEMES.includes(r.theme as ThemeSetting) ? (r.theme as ThemeSetting) : d.theme,
+    muted: typeof r.muted === 'boolean' ? r.muted : d.muted,
+    autoSpeed: typeof r.autoSpeed === 'boolean' ? r.autoSpeed : d.autoSpeed,
   }
 }
 

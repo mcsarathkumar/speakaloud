@@ -114,7 +114,7 @@ describe('worker command routing', () => {
     expect(arg.url).toBe('src/offscreen/offscreen.html')
     expect(typeof arg.justification).toBe('string')
     expect(sent).toEqual([
-      { type: 'cmd/configure', baseUrl: 'http://localhost:9999', voice: 'alba', speed: 1.5 },
+      { type: 'cmd/configure', baseUrl: 'http://localhost:9999', voice: 'alba', speed: 1.5, muted: false },
       { type: 'cmd/read', items, sourceTabId: 7 },
     ])
   })
@@ -125,6 +125,16 @@ describe('worker command routing', () => {
     await flush()
     expect(sent.map((m) => m.type)).toEqual(['cmd/restore', 'cmd/configure', 'cmd/resume'])
     expect(sent[0]).toEqual({ type: 'cmd/restore', items, index: 2, sourceTabId: 5 })
+  })
+
+  it('a new document is configured with muted from settings, after the restore', async () => {
+    await saveSettings({ muted: true, voice: 'alba' })
+    sent.length = 0 // drop the settings-change push (no document yet)
+    await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 5 } })
+    dispatch({ type: 'cmd/resume' })
+    await flush()
+    expect(sent.map((m) => m.type)).toEqual(['cmd/restore', 'cmd/configure', 'cmd/resume'])
+    expect(sent[1]).toEqual({ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'alba', speed: 1, muted: true })
   })
 
   it('does nothing extra when the document already exists (it handles the broadcast itself)', async () => {
@@ -281,7 +291,35 @@ describe('settings push', () => {
     offscreenOpen = true
     await saveSettings({ baseUrl: 'http://127.0.0.1:1234', voice: 'marius', speed: 2 })
     await flush()
-    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: 'http://127.0.0.1:1234', voice: 'marius', speed: 2 }])
+    expect(sent).toEqual([
+      { type: 'cmd/configure', baseUrl: 'http://127.0.0.1:1234', voice: 'marius', speed: 2, muted: false },
+    ])
+  })
+
+  it('carries muted from settings in the settings push', async () => {
+    offscreenOpen = true
+    await saveSettings({ muted: true })
+    await flush()
+    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'default', speed: 1, muted: true }])
+    sent.length = 0
+    await saveSettings({ muted: false })
+    await flush()
+    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'default', speed: 1, muted: false }])
+  })
+
+  it('a change to settings the document does not use (theme, auto-speed, highlight) sends no configure', async () => {
+    offscreenOpen = true
+    await saveSettings({ muted: true })
+    await flush()
+    sent.length = 0
+    await saveSettings({ theme: 'dark' })
+    await saveSettings({ autoSpeed: true })
+    await saveSettings({ highlight: false, followScroll: false })
+    await flush()
+    expect(sent).toEqual([])
+    await saveSettings({ speed: 1.5 })
+    await flush()
+    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'default', speed: 1.5, muted: true }])
   })
 
   it('a failed send (no receiver) does not throw', async () => {
