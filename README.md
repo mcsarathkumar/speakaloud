@@ -129,6 +129,8 @@ listened to, so keep that directory private.
 - **Side panel**: the same controls plus the list of sentences. Click one to jump to it.
 - **After an error mid-read** (for example Ollama restarted, or one sentence could not be synthesized): **Retry** (or
   `Alt+A`) tries the failed sentence again, and next/previous or a click in the sentence list skip past it.
+- **Errors with no popup open** (after `Alt+A` or a context-menu read) show as **!** on the toolbar button. Hover it
+  for the message, or open the popup for the fix. The badge clears when reading starts again.
 - **PDFs**: on a tab showing a `.pdf`, the popup offers **Read this PDF**, which opens it in the extension's viewer
   (for other pages it offers **Open current tab in PDF reader**). For a website's PDF, Chrome asks once for access to
   that site: the viewer has to download the file. In the viewer, click **Read PDF**.

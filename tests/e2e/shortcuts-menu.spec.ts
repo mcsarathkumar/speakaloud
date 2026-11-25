@@ -113,6 +113,31 @@ test.describe('toggle-play', () => {
   })
 })
 
+test.describe('errors with no popup open', () => {
+  const badge = () =>
+    h.sw.evaluate(async () => ({ text: await chrome.action.getBadgeText({}), title: await chrome.action.getTitle({}) }))
+
+  test('toggle-play on a page with no text shows "!" and the message on the toolbar button; a read clears it', async () => {
+    h = await launchWithExtension()
+    await openFixture('empty.html')
+    await command('toggle-play')
+    await expect.poll(badge).toEqual({ text: '!', title: 'openspeech_phonon: Nothing to read on this page.' })
+
+    await openFixture('article.html')
+    await command('toggle-play')
+    await expect.poll(status, { timeout: 10_000 }).toBe('playing')
+    await expect.poll(badge).toEqual({ text: '', title: 'openspeech_phonon' })
+  })
+
+  test('Ollama rejecting the origin during an Alt+A read shows on the toolbar button', async () => {
+    h = await launchWithExtension({ originPolicy: 'block' })
+    await openFixture('article.html')
+    await command('toggle-play')
+    await expect.poll(async () => (await badge()).text, { timeout: 10_000 }).toBe('!')
+    expect((await badge()).title).toMatch(/^openspeech_phonon: Ollama rejected the extension origin/)
+  })
+})
+
 test.describe('next-sentence / prev-sentence', () => {
   test('next-sentence while playing advances by one', async () => {
     h = await launchWithExtension({ audioMs: 4000 })

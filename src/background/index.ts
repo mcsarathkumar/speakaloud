@@ -6,6 +6,7 @@ import type {
 import { loadSettings, onSettingsChanged } from '../shared/settings'
 import type { PlaybackState, SentenceItem } from '../shared/types'
 import { VIEWER_PATH, viewerUrl } from '../popup/pdf-action'
+import { showStateOnBadge } from './badge'
 import { createMenus, createShortcuts } from './shortcuts'
 import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
 
@@ -102,6 +103,7 @@ function onEvent(evt: PlaybackEvent): void {
     })
   } else if (evt.type === 'evt/state') {
     const { status, index } = evt.state
+    showStateOnBadge(evt.state)
     if (status === 'idle' && restoring) return // the fresh document's pre-restore state, not the end of the read
     persist(async () => {
       if (status === 'idle') return chrome.storage.session.remove(SNAPSHOT_KEY)
@@ -175,8 +177,9 @@ async function deliver(cmd: PlaybackCommand): Promise<void> {
   await onCommand(cmd, () => {})
 }
 
-/** Broadcast a state that did not come from the document (UI pages listen for evt/state). */
+/** Broadcast a state that did not come from the document (UI pages listen for evt/state; errors go on the badge). */
 async function broadcast(evt: PlaybackEvent): Promise<void> {
+  if (evt.type === 'evt/state') showStateOnBadge(evt.state)
   try {
     await chrome.runtime.sendMessage(evt)
   } catch {

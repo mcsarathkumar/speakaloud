@@ -91,6 +91,24 @@ function makeCommands() {
   return { onCommand: new FakeEvent<(command: string) => unknown>() }
 }
 
+/** chrome.action: keeps the badge text and title as Chrome would show them. */
+function makeAction() {
+  const action = {
+    badgeText: '',
+    title: 'openspeech_phonon',
+    calls: [] as string[],
+    setBadgeText: async ({ text }: { text: string }) => {
+      action.calls.push(`badge:${text}`)
+      action.badgeText = text
+    },
+    setTitle: async ({ title }: { title: string }) => {
+      action.calls.push(`title:${title}`)
+      action.title = title
+    },
+  }
+  return action
+}
+
 function makeSidePanel() {
   return {
     open: async (_o: object): Promise<void> => {},
@@ -101,7 +119,8 @@ function makeSidePanel() {
 /**
  * Installs a minimal in-memory chrome.storage (sync, session, onChanged) plus chrome.tabs
  * (sendMessage, get, query, onRemoved, onUpdated), chrome.scripting.executeScript, chrome.contextMenus
- * (create, removeAll, onClicked), chrome.commands.onCommand and chrome.sidePanel (open, setOptions) on globalThis.
+ * (create, removeAll, onClicked), chrome.commands.onCommand, chrome.sidePanel (open, setOptions) and chrome.action
+ * (setBadgeText, setTitle) on globalThis.
  */
 export function installChromeFake(): { reset(): void } {
   const listeners = new Set<ChangeListener>()
@@ -121,6 +140,7 @@ export function installChromeFake(): { reset(): void } {
     contextMenus: makeContextMenus(),
     commands: makeCommands(),
     sidePanel: makeSidePanel(),
+    action: makeAction(),
   }
   ;(globalThis as unknown as { chrome: unknown }).chrome = c
   return {
@@ -133,6 +153,7 @@ export function installChromeFake(): { reset(): void } {
       c.contextMenus = makeContextMenus()
       c.commands = makeCommands()
       c.sidePanel = makeSidePanel()
+      c.action = makeAction()
     },
   }
 }

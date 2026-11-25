@@ -100,6 +100,7 @@ function dispatch(msg: unknown, sender: object = OFFSCREEN_SENDER): { returned: 
 
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)) }
 const snapshot = async () => (await chrome.storage.session.get('snapshot')).snapshot
+const badge = () => (chrome as unknown as { action: { badgeText: string; title: string; calls: string[] } }).action
 
 describe('worker command routing', () => {
   it('creates the offscreen document for a cmd/* and re-sends configure then the command', async () => {
@@ -326,6 +327,19 @@ describe('tab/read', () => {
     expect(createDocument).not.toHaveBeenCalled()
   })
 
+  it('shows "This page cannot be read" on the toolbar badge, and a later successful read clears it', async () => {
+    executeScript.mockRejectedValueOnce(new Error('Cannot access a chrome:// URL'))
+    dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+    await flush()
+    expect(badge().badgeText).toBe('!')
+    expect(badge().title).toBe('openspeech_phonon: This page cannot be read.')
+    offscreenOpen = true
+    dispatch({ type: 'evt/state', state: { status: 'loading', index: 0, total: 3, voice: 'v', speed: 1 }, sourceTabId: 7 })
+    await flush()
+    expect(badge().badgeText).toBe('')
+    expect(badge().title).toBe('openspeech_phonon')
+  })
+
   it('broadcasts the same error when the content script does not answer', async () => {
     ;(chrome.tabs as unknown as { sendMessage: ReturnType<typeof vi.fn> }).sendMessage.mockRejectedValueOnce(
       new Error('Receiving end does not exist.'),
@@ -536,6 +550,33 @@ describe('a new reading source clears the previous one', () => {
     dispatch({ type: 'evt/doc', items, sourceTabId: 9 })
     await flush()
     expect(sendMessage.mock.calls.filter((c) => (c as unknown[])[0] === 9 && ((c as unknown[])[1] as { type: string }).type === 'evt/state')).toEqual([])
+  })
+})
+
+describe('error badge', () => {
+  const state = (status: string, error?: object) => ({ status, index: 1, total: 3, voice: 'v', speed: 1, ...(error ? { error } : {}) })
+
+  it('an offscreen evt/state error sets the badge and title; the next playing state clears both', async () => {
+    dispatch({ type: 'evt/state', state: state('error', { kind: 'origin-blocked', message: 'Ollama rejected the extension origin (HTTP 403).' }), sourceTabId: 7 })
+    await flush()
+    expect(badge().badgeText).toBe('!')
+    expect(badge().title).toBe('openspeech_phonon: Ollama rejected the extension origin (HTTP 403).')
+    dispatch({ type: 'evt/state', state: state('playing'), sourceTabId: 7 })
+    await flush()
+    expect(badge().badgeText).toBe('')
+    expect(badge().title).toBe('openspeech_phonon')
+  })
+
+  it('does not touch the badge again for every sentence once it is clear', async () => {
+    for (let i = 0; i < 3; i++) dispatch({ type: 'evt/state', state: state('playing'), sourceTabId: 7 })
+    await flush()
+    expect(badge().calls.filter((c) => c.startsWith('badge:')).length).toBeLessThanOrEqual(1)
+  })
+
+  it('ignores an error evt/state from a sender other than the offscreen document', async () => {
+    dispatch({ type: 'evt/state', state: state('error', { kind: 'no-text', message: 'x' }), sourceTabId: 7 }, { id: 'ext', url: 'chrome-extension://ext/src/popup/index.html' })
+    await flush()
+    expect(badge().badgeText).toBe('')
   })
 })
 
