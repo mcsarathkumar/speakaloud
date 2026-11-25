@@ -111,6 +111,65 @@ describe('playback events', () => {
   })
 })
 
+describe('a failed extraction keeps the current read', () => {
+  it('a failing "Read selection" while the page read plays keeps its items, ranges and highlight', async () => {
+    await call({ type: 'content/extract', mode: 'page' })
+    hl.clear.mockClear()
+    document.getSelection()?.removeAllRanges()
+    const { reply } = await call({ type: 'content/extract', mode: 'selection' })
+    expect((reply as { error?: unknown }).error).toBeTruthy()
+    expect(hl.clear).not.toHaveBeenCalled()
+    await call({ type: 'evt/sentence', index: 1, sourceTabId: 1 })
+    expect(String(hl.show.mock.calls.at(-1)![0])).toBe('First paragraph is short.')
+  })
+})
+
+describe('content script install (src/content/index.ts)', () => {
+  type FakeRuntime = { id?: string; onMessage: { addListener: ReturnType<typeof vi.fn> } }
+  const fakeChrome = (): { runtime: FakeRuntime } => ({ runtime: { id: 'ext', onMessage: { addListener: vi.fn() } } })
+  const inject = async () => {
+    vi.resetModules()
+    await import('../../src/content/index')
+  }
+
+  beforeEach(() => {
+    delete (globalThis as Record<string, unknown>).__openspeechContent
+  })
+
+  it('a second injection into a live page installs no second listener', async () => {
+    const c = fakeChrome()
+    vi.stubGlobal('chrome', c)
+    await inject()
+    await inject()
+    expect(c.runtime.onMessage.addListener).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('after an extension reload or update (old runtime invalidated) a new injection installs a fresh listener', async () => {
+    const old = fakeChrome()
+    vi.stubGlobal('chrome', old)
+    await inject()
+    old.runtime.id = undefined // what Chrome does to the old context's runtime once the extension reloads
+    const fresh = fakeChrome()
+    vi.stubGlobal('chrome', fresh)
+    await inject()
+    expect(fresh.runtime.onMessage.addListener).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('treats a runtime whose id getter throws as dead', async () => {
+    const old = fakeChrome()
+    vi.stubGlobal('chrome', old)
+    await inject()
+    Object.defineProperty(old.runtime, 'id', { get: () => { throw new Error('Extension context invalidated.') } })
+    const fresh = fakeChrome()
+    vi.stubGlobal('chrome', fresh)
+    await inject()
+    expect(fresh.runtime.onMessage.addListener).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+})
+
 describe('stale ranges', () => {
   it('a removed paragraph never makes the handler throw, with the real highlighter too', async () => {
     handler = createContentHandler({ doc: document, makeHighlighter: async () => new Highlighter(window) })

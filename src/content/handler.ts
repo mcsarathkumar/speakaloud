@@ -24,15 +24,15 @@ export function createContentHandler(deps: ContentDeps) {
   }
 
   async function extract(mode: ContentRequest['mode'], reply: Reply): Promise<void> {
-    const prev = highlighter
-    safely(() => prev?.clear())
     const doc = mode === 'selection' ? extractSelection(deps.doc) : extractPage(deps.doc)
     if ('error' in doc) {
-      items = []
-      ranges = new Map()
+      // Nothing new to read (e.g. "Read selection" with nothing selected): a read of this page that is playing
+      // keeps its items, ranges and highlight.
       reply({ items: [], error: doc.error })
       return
     }
+    const prev = highlighter
+    safely(() => prev?.clear())
     items = doc.items
     ranges = new Map(doc.items.map((it, i) => [it.id, doc.ranges[i]!]))
     try {
