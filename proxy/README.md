@@ -55,4 +55,4 @@ absent. Only complete `200` responses are stored: truncated, non-200 and
 client-aborted responses leave nothing behind. The directory is created if
 missing; a path that is a file is refused. When the total would exceed
 `--cache-max-mb`, the oldest entries are deleted first. The cache contains the
-audio of text you listened to, so keep the directory private. Delete it anytime.
+audio of text you listened to, so keep the directory private: a directory the proxy creates is owner-only (0700) and its files are written 0600 (an existing directory keeps its permissions). Delete it anytime.

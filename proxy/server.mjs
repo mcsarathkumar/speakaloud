@@ -3,8 +3,8 @@
 // header (so Ollama's OLLAMA_ORIGINS check never fires) and adds CORS for the extension.
 import http from 'node:http'
 import https from 'node:https'
-import { createReadStream } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { createReadStream, realpathSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { SpeechCache, cacheKey } from './cache.mjs'
 
@@ -326,4 +326,14 @@ async function main() {
   process.on('SIGTERM', stop)
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main()
+/** True when this file is the script node was started with, also through a symlinked path (macOS /tmp is one). */
+function isMain() {
+  if (!process.argv[1]) return false
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])
+  } catch {
+    return import.meta.url === pathToFileURL(process.argv[1]).href
+  }
+}
+
+if (isMain()) main()

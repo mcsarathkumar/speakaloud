@@ -646,3 +646,33 @@ test('CLI: starts, prints banner, serves, and exits on SIGTERM', async () => {
   child.kill('SIGTERM')
   await new Promise((r) => child.once('exit', r))
 })
+
+test('CLI: started through a symlinked path, it still starts (macOS /tmp is a symlink)', async () => {
+  const { spawn } = await import('node:child_process')
+  const { symlink } = await import('node:fs/promises')
+  const dir = await tmpDir()
+  const link = path.join(dir, 'linked-proxy')
+  await symlink(path.dirname(SERVER), link, 'dir')
+  const child = spawn(process.execPath, [path.join(link, 'server.mjs'), '--port', '0', '--allow-extension', ID, '--quiet'], { stdio: ['ignore', 'pipe', 'pipe'] })
+  cleanups.push(async () => child.kill('SIGKILL'))
+  const banner = await new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error('no banner')), 4000)
+    child.stdout.once('data', (d) => { clearTimeout(t); resolve(d.toString()) })
+    child.once('exit', (code) => { clearTimeout(t); reject(new Error(`exited ${code} without starting`)) })
+  })
+  assert.match(banner, /openspeech proxy http:\/\/127\.0\.0\.1:\d+/)
+  child.kill('SIGTERM')
+  await new Promise((r) => child.once('exit', r))
+})
+
+test('cache: the directory it creates is 0700 and cached files are 0600', { skip: process.platform === 'win32' }, async () => {
+  const dir = path.join(await tmpDir(), 'a', 'cache')
+  const up = await startUpstream()
+  const px = await startProxy({ upstream: up.url, cacheDir: dir })
+  const r = await post(px.port, speech())
+  assert.equal(r.headers['x-openspeech-cache'], 'miss')
+  assert.equal((await stat(dir)).mode & 0o777, 0o700)
+  const files = await cacheFiles(dir)
+  assert.equal(files.length, 2)
+  for (const f of files) assert.equal((await stat(path.join(dir, f))).mode & 0o777, 0o600, f)
+})

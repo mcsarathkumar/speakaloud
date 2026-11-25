@@ -14,14 +14,14 @@ export class SpeechCache {
     this.maxBytes = Math.floor(maxMb * 1024 * 1024)
   }
 
-  /** Creates the directory (recursive); throws if the path exists but is not a directory. */
+  /** Creates the directory (recursive, private: 0700); throws if the path exists but is not a directory. */
   async init() {
     try {
       const s = await stat(this.dir)
       if (!s.isDirectory()) throw new Error(`cache path is not a directory: ${this.dir}`)
     } catch (e) {
       if (e.code !== 'ENOENT') throw e
-      await mkdir(this.dir, { recursive: true })
+      await mkdir(this.dir, { recursive: true, mode: 0o700 })
     }
   }
 
@@ -46,7 +46,7 @@ export class SpeechCache {
   /** Starts a write to a unique temp file. Nothing is visible until commit(). */
   beginWrite(key, contentType) {
     const tmp = path.join(this.dir, `${key}.tmp-${randomBytes(6).toString('hex')}`)
-    const out = createWriteStream(tmp)
+    const out = createWriteStream(tmp, { mode: 0o600 }) // cached audio is what the user listened to: owner only
     let bytes = 0
     let failed = false
     out.on('error', () => { failed = true })
@@ -69,7 +69,7 @@ export class SpeechCache {
           }
           const meta = { contentType, bytes, createdAt: new Date().toISOString() }
           await rename(tmp, this.wavPath(key))
-          await writeFile(path.join(this.dir, `${key}.json`), JSON.stringify(meta))
+          await writeFile(path.join(this.dir, `${key}.json`), JSON.stringify(meta), { mode: 0o600 })
           return true
         } catch {
           await rm(tmp, { force: true })
