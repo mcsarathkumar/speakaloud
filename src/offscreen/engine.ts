@@ -1,3 +1,4 @@
+import { SynthError } from '../ollama/client'
 import type { PlayHandle, Player } from './controller'
 
 type PitchAudio = HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean }
@@ -9,6 +10,22 @@ interface Active {
 
 function isAbort(err: unknown): boolean {
   return (err as { name?: unknown } | null)?.name === 'AbortError'
+}
+
+/**
+ * A rejected play(). NotAllowedError is Chrome's autoplay policy, not Ollama: it gets its own message so the
+ * "Restart Ollama" fix is not shown (Chrome lets extension offscreen documents play without a gesture, see
+ * tests/e2e/autoplay-policy.spec.ts, so this is a safety net).
+ */
+function playFailure(err: unknown): Error {
+  if ((err as { name?: unknown } | null)?.name === 'NotAllowedError') {
+    return new SynthError({
+      kind: 'synthesis-failed',
+      message: 'Chrome blocked audio playback.',
+      fix: 'Press Retry (or Alt+A) to try again. If Chrome keeps blocking it, report it with your Chrome version: the extension expects Chrome to let its offscreen page play audio without a click.',
+    })
+  }
+  return new Error(`Audio playback failed: ${String((err as Error)?.message ?? err)}`)
 }
 
 /**
@@ -108,12 +125,12 @@ export class AudioEngine implements Player {
     try {
       p = this.audio.play()
     } catch (err) {
-      h.fail(new Error(`Audio playback failed: ${String((err as Error)?.message ?? err)}`))
+      h.fail(playFailure(err))
       return
     }
     // An AbortError here means play() was interrupted by pause()/stop()/a new src; not a failure.
     Promise.resolve(p).catch((err) => {
-      if (!isAbort(err)) h.fail(new Error(`Audio playback failed: ${String((err as Error)?.message ?? err)}`))
+      if (!isAbort(err)) h.fail(playFailure(err))
     })
   }
 

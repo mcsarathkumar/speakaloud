@@ -16,7 +16,7 @@ signed off by a person until someone runs it and reports the results.
 
 | # | Step | Expected result |
 |---|------|-----------------|
-| 1 | Open a long article (a news or Wikipedia page). Click the toolbar icon, then **Read page**. | Speech starts within a few seconds (the first request after Ollama has been idle can take longer). The sentence being read is highlighted and the page scrolls to follow it. The popup shows the position (`n / total`). |
+| 1 | Open a long article (a news or Wikipedia page). Click the toolbar icon, then **Read page**. | Speech starts within a few seconds (the first request after Ollama has been idle can take longer). The sentence being read is highlighted and the page scrolls to follow it. The popup shows the position (`n / total`). There is sound (no "Chrome blocked audio playback." message): this is the headed-Chrome check of the autoplay exemption that the automated tests only show in headless mode. |
 | 2 | Listen to at least a minute. | Sentences follow each other with no long gaps, nothing is skipped or repeated, and boilerplate (navigation, footer) is not read. |
 | 3 | Pause from the popup, wait **40 s**, then **Resume**. | Reading resumes at the sentence that was paused (it restarts from that sentence's beginning). No error is shown. This is the case where Chrome has closed the audio document. |
 | 4 | Mid-read, move the speed slider to **3.0×**. | The voice speeds up at once without restarting the sentence, and the pitch stays natural (no chipmunk effect). Move it back to 1.0×. |

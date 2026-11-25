@@ -7,7 +7,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { chromium, type BrowserContext, type Worker } from '@playwright/test'
+import { chromium, type BrowserContext, type LaunchOptions, type Worker } from '@playwright/test'
 import { EXTENSION_PATH, extensionLaunchOptions } from '../../playwright.config'
 import type { Settings } from '../../src/shared/settings'
 import { startMockOllama } from '../support/mock-ollama'
@@ -64,7 +64,7 @@ type Launched = {
 }
 
 /** Fixture server + Chrome with the extension, its Base URL set to `baseUrl`. */
-async function launchCore(baseUrl: string): Promise<Launched> {
+async function launchCore(baseUrl: string, launchOptions: LaunchOptions = extensionLaunchOptions): Promise<Launched> {
   if (!existsSync(path.join(EXTENSION_PATH, 'manifest.json'))) {
     throw new Error(`No built extension in ${EXTENSION_PATH}: run \`npx vite build\` (or \`npm run e2e\`).`)
   }
@@ -76,7 +76,7 @@ async function launchCore(baseUrl: string): Promise<Launched> {
   try {
     fixtures = await serveFixtures()
     userDataDir = await mkdtemp(path.join(tmpdir(), 'openspeech-e2e-'))
-    context = await chromium.launchPersistentContext(userDataDir, extensionLaunchOptions)
+    context = await chromium.launchPersistentContext(userDataDir, launchOptions)
     const ctx = context
     sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'))
     const worker = sw
@@ -111,13 +111,15 @@ async function launchCore(baseUrl: string): Promise<Launched> {
   }
 }
 
-export async function launchWithExtension(o?: Parameters<typeof startMockOllama>[0]): Promise<
-  Launched & { mock: Awaited<ReturnType<typeof startMockOllama>> }
-> {
+/** `launchOptions` defaults to extensionLaunchOptions (the autoplay-policy spec launches without that flag). */
+export async function launchWithExtension(
+  o?: Parameters<typeof startMockOllama>[0],
+  launchOptions?: LaunchOptions,
+): Promise<Launched & { mock: Awaited<ReturnType<typeof startMockOllama>> }> {
   const mock = await startMockOllama(o)
   let core: Launched
   try {
-    core = await launchCore(mock.url)
+    core = await launchCore(mock.url, launchOptions)
   } catch (err) {
     try { await mock.close() } catch { /* ignore */ }
     throw err

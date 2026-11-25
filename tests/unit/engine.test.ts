@@ -129,6 +129,27 @@ describe('AudioEngine', () => {
     expect((s2.err as Error).name).not.toBe('AbortError')
   })
 
+  it('a NotAllowedError from play() reports blocked playback, without the "Restart Ollama" fix', async () => {
+    const e = new AudioEngine(doc)
+    audio.playResult = Promise.reject(new DOMException('no gesture', 'NotAllowedError'))
+    const ended = track(e.play(blob(), 1).ended)
+    await tick()
+    expect(ended.v).toBe('rejected')
+    const info = (ended.err as { info?: { kind: string; message: string; fix?: string } }).info
+    expect(info?.kind).toBe('synthesis-failed')
+    expect(info?.message).toMatch(/blocked audio playback/i)
+    expect(info?.fix ?? '').not.toMatch(/ollama/i)
+    expect(info?.fix).toBeTruthy()
+  })
+
+  it('a synchronous NotAllowedError from play() is reported the same way', async () => {
+    const e = new AudioEngine(doc)
+    audio.play.mockImplementation(() => { throw new DOMException('no gesture', 'NotAllowedError') })
+    const ended = track(e.play(blob(), 1).ended)
+    await tick()
+    expect((ended.err as { info?: { message: string } }).info?.message).toMatch(/blocked audio playback/i)
+  })
+
   it('pause/resume map to the element; setRate keeps preservesPitch', async () => {
     const e = new AudioEngine(doc)
     const h = e.play(blob(), 1)

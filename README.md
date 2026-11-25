@@ -166,6 +166,9 @@ listened to, so keep that directory private.
 - Chrome closes the extension's audio (offscreen) document about 30 seconds after playback stops. A paused read is
   restored automatically. On resume, the paused sentence is synthesized again and plays from its beginning.
 - The default `chrome-extension://*` value of `OLLAMA_ORIGINS` admits all extensions (see the safer variant above).
+- Audio plays in the extension's offscreen document without a click there. Chrome's autoplay policy exempts it (checked
+  in headless Chrome 156 by `tests/e2e/autoplay-policy.spec.ts`; headed Chrome is checked by hand). If Chrome ever
+  blocks it, the popup says "Chrome blocked audio playback." rather than blaming Ollama.
 
 ## Development
 
