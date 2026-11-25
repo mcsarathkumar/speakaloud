@@ -26,8 +26,8 @@ function fakeRoot(pkgs: Record<string, { version: string; license: string; text?
 }
 
 describe('writeThirdPartyNotices', () => {
-  it('ships every bundled runtime dependency: pdfjs-dist and preact', () => {
-    expect(BUNDLED).toEqual(['pdfjs-dist', 'preact'])
+  it('ships every bundled runtime dependency: lucide-preact, pdfjs-dist and preact', () => {
+    expect(BUNDLED).toEqual(['lucide-preact', 'pdfjs-dist', 'preact'])
   })
 
   it('copies each LICENSE into licenses/ and lists name, version, license id and path', () => {
@@ -80,12 +80,14 @@ describe('writeThirdPartyNotices', () => {
 // Checks the real build output; skipped when dist/ has not been built (run `npm run build` first).
 describe.skipIf(!existsSync(path.join(DIST, 'manifest.json')))('built dist/', () => {
   it('ships the third-party licenses and notices', () => {
-    for (const f of ['licenses/pdfjs-dist-LICENSE.txt', 'licenses/preact-LICENSE.txt', 'THIRD_PARTY_NOTICES.txt']) {
+    for (const f of ['licenses/lucide-preact-LICENSE.txt', 'licenses/pdfjs-dist-LICENSE.txt', 'licenses/preact-LICENSE.txt', 'THIRD_PARTY_NOTICES.txt']) {
       expect(existsSync(path.join(DIST, f)), `dist/${f} is missing: rebuild with \`npm run build\``).toBe(true)
     }
     const notices = readFileSync(path.join(DIST, 'THIRD_PARTY_NOTICES.txt'), 'utf8')
     expect(notices).toMatch(/pdfjs-dist \d+\.\d+\.\d+/)
     expect(notices).toContain('License: Apache-2.0')
+    expect(notices).toMatch(/lucide-preact \d+\.\d+\.\d+/)
+    expect(notices).toContain('License: ISC')
     expect(notices).toMatch(/preact \d+\.\d+\.\d+/)
     expect(notices).toContain('License: MIT')
   })

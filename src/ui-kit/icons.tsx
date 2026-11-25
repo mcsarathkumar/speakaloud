@@ -1,0 +1,23 @@
+import type { JSX } from 'preact'
+import {
+  ArrowDownToLine, ChevronDown, ChevronRight, ChevronUp, Gauge, Heart, List, Minus, Monitor, Moon, Pause, Play, Plus,
+  RotateCcw, Search, Settings, SkipBack, SkipForward, Square, Sun, UserRound, Volume2, VolumeX, X,
+} from 'lucide-preact'
+
+export type IconName = 'play' | 'pause' | 'skip-back' | 'skip-forward' | 'rotate-ccw' | 'volume-2' | 'volume-x' | 'x'
+  | 'search' | 'chevron-up' | 'chevron-down' | 'chevron-right' | 'plus' | 'minus' | 'settings' | 'arrow-down-to-line'
+  | 'heart' | 'user-round' | 'square' | 'list' | 'moon' | 'sun' | 'monitor' | 'gauge'
+
+const ICONS = {
+  play: Play, pause: Pause, 'skip-back': SkipBack, 'skip-forward': SkipForward, 'rotate-ccw': RotateCcw,
+  'volume-2': Volume2, 'volume-x': VolumeX, x: X, search: Search, 'chevron-up': ChevronUp, 'chevron-down': ChevronDown,
+  'chevron-right': ChevronRight, plus: Plus, minus: Minus, settings: Settings, 'arrow-down-to-line': ArrowDownToLine,
+  heart: Heart, 'user-round': UserRound, square: Square, list: List, moon: Moon, sun: Sun, monitor: Monitor, gauge: Gauge,
+} satisfies Record<IconName, unknown>
+
+/** Decorative (aria-hidden) unless `title` is given, then an img with that accessible name. */
+export function Icon(p: { name: IconName; size?: number; title?: string }): JSX.Element {
+  const Cmp = ICONS[p.name]
+  const a11y = p.title ? { role: 'img' as const, 'aria-label': p.title } : { 'aria-hidden': 'true' as const }
+  return <Cmp size={p.size ?? 20} {...a11y} />
+}

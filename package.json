@@ -19,6 +19,7 @@
     "test:proxy": "node --test \"proxy/*.test.mjs\""
   },
   "dependencies": {
+    "lucide-preact": "^1.80.0",
     "pdfjs-dist": "6.5.438",
     "preact": "^11.2.0"
   },
