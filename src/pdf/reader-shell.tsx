@@ -1,0 +1,161 @@
+// The PDF viewer's reader shell: a slim header (file title, theme control), cards on the canvas (loading, load
+// problems, the Ollama setup check, playback errors) and the floating player pill, wired to this tab. The popup's
+// "Read page" injects a content script, which extension pages do not allow, so the viewer sends cmd/read itself with
+// its own tab as the source. Voice, speed, mute and auto speed are only ever changed through the saved settings: the
+// worker pushes them to the offscreen document (cmd/configure), so nothing here sends cmd/set-*.
+import { render, type JSX } from 'preact'
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
+import type { PlaybackCommand } from '../shared/messages'
+import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
+import type { PlaybackState, SentenceItem } from '../shared/types'
+import { HealthBanner } from '../ui/HealthBanner'
+import { useHealth, useSettings } from '../ui/hooks'
+import { currentPlatform } from '../ui/platform'
+import { Icon } from '../ui-kit/icons'
+import { Segmented } from '../ui-kit/components'
+import { applyTheme, type ThemeSetting } from '../ui-kit/theme'
+import { wordsRemaining } from '../reader/math'
+import { PlayerPill } from '../reader/PlayerPill'
+import type { Notice } from './notice'
+import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
+import { NoticeCard, PlaybackErrorCard } from './ShellCards'
+import { useViewerEvents } from './use-viewer-events'
+
+const PLATFORM = currentPlatform()
+
+const THEMES: { value: ThemeSetting; label: string; icon: 'monitor' | 'sun' | 'moon' }[] = [
+  { value: 'system', label: 'System', icon: 'monitor' },
+  { value: 'light', label: 'Light', icon: 'sun' },
+  { value: 'dark', label: 'Dark', icon: 'moon' },
+]
+
+export interface ReaderShellProps {
+  /** The file name shown in the header. */
+  title: string
+  /** This viewer's tab (null until known). */
+  tabId: number | null
+  /** Sentences of the PDF; null while loading or when there is nothing to read. */
+  items: SentenceItem[] | null
+  /** Loading progress or a load problem, shown as a card. */
+  notice: Notice | null
+  /** A state the viewer itself decided (the no-text error), shown as if the controller had sent it. */
+  localState: PlaybackState | null
+  /** Where Play (and Alt+A) starts: the first sentence of the first page in view. */
+  startIndexForPlay(): number
+  /** Highlight sentence `index` (playback moved there). */
+  onSentence(index: number, settings: Settings): void
+  /** Reading of this tab ended (stopped, finished, failed, or another tab took over). */
+  onIdle(): void
+  /** The pages container and its text-layer spans: hover tint and click-to-jump. */
+  pages?: HTMLElement | null
+  targets?: SentenceTargets | null
+  /** Tests only: see CLICK_DELAY_MS. */
+  clickDelayMs?: number
+}
+
+function send(msg: PlaybackCommand): void {
+  chrome.runtime.sendMessage(msg).catch(() => {})
+}
+
+const isLoaded = (s: PlaybackState): boolean =>
+  s.status === 'loading' || s.status === 'playing' || s.status === 'paused' || (s.status === 'error' && s.total > 0)
+
+export function ReaderShell(p: ReaderShellProps): JSX.Element {
+  const [settings, update] = useSettings()
+  const s = settings ?? DEFAULT_SETTINGS
+  const [health, retry] = useHealth(settings?.baseUrl)
+  const settingsRef = useRef<Settings>(s)
+  settingsRef.current = s
+  const [closed, setClosed] = useState(false)
+
+  /** Starts reading this PDF at `startIndex`; false when there is nothing to read yet. */
+  const readFrom = (startIndex: number): boolean => {
+    if (!p.items || p.items.length === 0 || p.tabId === null) return false
+    send({ type: 'cmd/read', items: p.items, sourceTabId: p.tabId, startIndex })
+    return true
+  }
+  const startHere = (): boolean => (p.items && p.items.length > 0 ? readFrom(p.startIndexForPlay()) : false)
+
+  const { state, index } = useViewerEvents(p.tabId, p.localState, {
+    read: startHere,
+    onSentence: (i) => p.onSentence(i, settingsRef.current),
+    onIdle: p.onIdle,
+  })
+  const stateRef = useRef(state)
+  stateRef.current = state
+
+  const theme = s.theme
+  useEffect(() => applyTheme(document.documentElement, theme), [theme]) // the cleanup runs before the next apply
+
+  const active = state.status === 'loading' || state.status === 'playing'
+  useEffect(() => {
+    if (active) setClosed(false) // a read started (Play elsewhere, Alt+A): show the player again
+  }, [active])
+
+  const clickRef = useRef((i: number) => {})
+  clickRef.current = (i: number) => {
+    if (isLoaded(stateRef.current)) send({ type: 'cmd/jump', index: i })
+    else readFrom(i)
+  }
+  const { pages, targets, clickDelayMs } = p
+  useEffect(() => {
+    if (!pages || !targets) return
+    return attachSentencePointer(pages, targets, { onSentenceClick: (i) => clickRef.current(i), clickDelayMs })
+  }, [pages, targets, clickDelayMs])
+
+  const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])
+  const voices = health?.ok ? health.voices : [s.voice]
+  const error = state.status === 'error' ? state.error : undefined
+  const showError = error && !(p.notice && p.notice.message === error.message)
+  const position = state.total > 0 && state.status !== 'idle' ? `${state.index + 1} / ${state.total}` : undefined
+
+  return (
+    <div class="rd-shell" data-status={state.status} data-error-kind={error?.kind} data-position={position}>
+      <header class="rd-header">
+        <h1 class="rd-header__title" title={p.title}>{p.title}</h1>
+        <div class="rd-header__actions">
+          <Segmented label="Theme" value={theme} options={THEMES} onChange={(t) => update({ theme: t })} />
+        </div>
+      </header>
+      <div class="rd-cards">
+        {p.notice && <NoticeCard notice={p.notice} />}
+        {health && !health.ok && (
+          <div class="rd-card rd-card--health">
+            <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />
+          </div>
+        )}
+        {showError && <PlaybackErrorCard error={error} />}
+      </div>
+      <div class="rd-pill-host">
+        {closed ? (
+          <button type="button" class="rd-listen" aria-label="Show player" onClick={() => setClosed(false)}>
+            <Icon name="play" size={18} />
+            <span aria-hidden="true">Listen</span>
+          </button>
+        ) : (
+          <PlayerPill
+            state={{ ...state, speed: s.speed }}
+            muted={s.muted}
+            autoSpeed={s.autoSpeed}
+            wordsLeft={wordsLeft}
+            voices={voices}
+            voice={s.voice}
+            hasDocument={!!p.items && p.items.length > 0}
+            onCommand={send}
+            onPlayFromStart={() => void startHere()}
+            onMuted={(muted) => update({ muted })}
+            onSpeed={(speed) => update({ speed })}
+            onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
+            onVoice={(voice) => update({ voice })}
+            onClose={() => setClosed(true)}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** Renders (or re-renders with new props) the shell into `el`. */
+export function renderShell(el: HTMLElement, props: ReaderShellProps): void {
+  render(<ReaderShell {...props} />, el)
+}

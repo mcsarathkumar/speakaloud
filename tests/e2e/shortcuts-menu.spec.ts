@@ -260,13 +260,13 @@ test.describe('the PDF viewer tab', () => {
     const url = `chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`
     await page.goto(url)
     await page.bringToFront()
-    await expect(page.locator('button[data-main]')).toBeEnabled({ timeout: 10_000 }) // the PDF's sentences are in
+    await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 }) // the PDF's sentences are in
     // The worker sees its own extension pages' URLs without activeTab or host access.
     const tabId = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)
     if (typeof tabId !== 'number') throw new Error('no viewer tab')
     return { page, tabId }
   }
-  const viewerStatus = (p: Page) => p.locator('.transport').getAttribute('data-status')
+  const viewerStatus = (p: Page) => p.locator('.rd-shell').getAttribute('data-status')
 
   test('toggle-play on the viewer reads the PDF, then pauses', async () => {
     h = await launchWithExtension({ audioMs: 2500 })
@@ -275,7 +275,7 @@ test.describe('the PDF viewer tab', () => {
     await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF_FIRST)
     await expect(page.locator('.textLayer span.os-reading').first()).toBeVisible()
     await expect.poll(() => viewerStatus(page)).toBe('playing')
-    await expect(page.locator('.transport-error')).toHaveCount(0)
+    await expect(page.locator('.rd-error')).toHaveCount(0)
 
     await command('toggle-play')
     await expect.poll(() => viewerStatus(page)).toBe('paused')

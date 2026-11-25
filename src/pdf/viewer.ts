@@ -1,7 +1,13 @@
 // PDF viewer page (chrome-extension://<id>/src/pdf/viewer.html?src=<encoded URL>): downloads the PDF, extracts its
 // text with PDF.js into sentences (pdf-text.ts), renders pages with canvas + text layer lazily (pages near the
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
-// the sentence being read. PDF.js and its worker are bundled with the extension: no remote code.
+// the sentence being read. The reader shell (reader-shell.tsx) hosts the header, cards and the player pill; hovering
+// a sentence tints it and clicking it jumps there (sentence-pointer.ts). PDF.js and its worker are bundled with the
+// extension: no remote code.
+import '../ui-kit/tokens.css'
+import '../ui-kit/components.css'
+import '../reader/reader.css'
+import './viewer.css'
 import { getDocument, GlobalWorkerOptions, TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist'
 import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
@@ -11,7 +17,9 @@ import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from './pdf-errors'
 import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
 import { buildPdfItems, groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from './pdf-text'
-import { renderToolbar, type ViewerToolbarProps } from './viewer-ui'
+import { renderShell, type ReaderShellProps } from './reader-shell'
+import { firstSentenceOnPage, type SentenceSpan } from './sentence-map'
+import { SentenceTargets } from './sentence-pointer'
 
 GlobalWorkerOptions.workerSrc = workerSrc
 
@@ -21,7 +29,6 @@ const SCALE = 1.5
 const MAX_PAGES = 2000
 const READING = 'os-reading'
 
-type Span = { page: number; itemIndexes: number[] }
 
 async function loadBytes(src: URL): Promise<Uint8Array> {
   if (src.protocol === 'file:') return readFileUrl(src.href)
@@ -60,7 +67,7 @@ class PdfPages {
   private reading: number | null = null
   private live = new LiveCanvases(MAX_LIVE_CANVASES)
 
-  constructor(private container: HTMLElement, private doc: PDFDocumentProxy) {
+  constructor(private container: HTMLElement, private doc: PDFDocumentProxy, private targets: SentenceTargets) {
     this.observer = new IntersectionObserver(
       (entries) => {
         for (const e of entries) {
@@ -106,6 +113,7 @@ class PdfPages {
       const textLayer = new TextLayer({ textContentSource: view.text, container: layer, viewport })
       await textLayer.render()
       view.textDivs = textLayer.textDivs
+      this.targets.register(num, view.textDivs) // hover and click-to-jump
       view.el.dataset.rendered = 'true'
       return view.textDivs
     })()
@@ -161,8 +169,19 @@ class PdfPages {
     this.lit = []
   }
 
+  /** The first page (number) showing below `top` (the header's bottom edge); 1 when none does. */
+  firstVisiblePage(top: number): number {
+    const h = window.innerHeight
+    for (const view of this.views) {
+      if (!view) continue
+      const r = view.el.getBoundingClientRect()
+      if (r.bottom > top && r.top < h) return view.num
+    }
+    return 1
+  }
+
   /** Highlights a sentence's spans (rendering its page first) and scrolls it into view when it is off-centre. */
-  async highlight(span: Span | undefined, s: Settings): Promise<void> {
+  async highlight(span: SentenceSpan | undefined, s: Settings): Promise<void> {
     this.clear()
     if (!span || !s.highlight) return
     const seq = this.seq
@@ -183,23 +202,33 @@ function errorState(s: Pick<Settings, 'voice' | 'speed'>, message: string): Play
   return { status: 'error', index: 0, total: 0, voice: s.voice, speed: s.speed, error: { kind: 'no-text', message } }
 }
 
-const toolbarEl = document.getElementById('toolbar')!
+const shellEl = document.getElementById('shell')!
 const pagesEl = document.getElementById('pages')!
 
 async function main(): Promise<void> {
   let pages: PdfPages | null = null
-  let spans: Span[] = []
-  const props: ViewerToolbarProps = {
+  let spans: SentenceSpan[] = []
+  const targets = new SentenceTargets()
+  const props: ReaderShellProps = {
+    title: 'PDF',
     tabId: null,
     items: null,
     notice: { kind: 'loading', message: 'Opening the PDF…' },
     localState: null,
+    // Play (and Alt+A) starts at the first sentence of the first page in view, under the sticky header.
+    startIndexForPlay: () => {
+      if (!pages) return 0
+      const top = document.querySelector('.rd-header')?.getBoundingClientRect().bottom ?? 0
+      return firstSentenceOnPage(spans, pages.firstVisiblePage(top))
+    },
     onSentence: (index, s) => void pages?.highlight(spans[index], s),
     onIdle: () => pages?.clear(),
+    pages: pagesEl,
+    targets,
   }
-  const show = (patch: Partial<ViewerToolbarProps>) => {
+  const show = (patch: Partial<ReaderShellProps>) => {
     Object.assign(props, patch)
-    renderToolbar(toolbarEl, { ...props })
+    renderShell(shellEl, { ...props })
   }
   shown = show
   show({})
@@ -212,6 +241,7 @@ async function main(): Promise<void> {
     return
   }
   document.title = `${pdfTitleFrom(src)} – openspeech_phonon`
+  show({ title: pdfTitleFrom(src) })
 
   let doc: PDFDocumentProxy
   try {
@@ -223,7 +253,7 @@ async function main(): Promise<void> {
     return
   }
 
-  pages = new PdfPages(pagesEl, doc)
+  pages = new PdfPages(pagesEl, doc, targets)
   const paras: PdfParagraph[] = []
   const count = Math.min(doc.numPages, MAX_PAGES)
   try {
@@ -240,9 +270,10 @@ async function main(): Promise<void> {
   }
   const built = buildPdfItems(paras)
   spans = built.spans
+  targets.setSpans(spans)
 
   if (built.items.length === 0) {
-    // Nothing to read: say so in this tab's own controls, without starting the reader (Review Focus 2). Nothing is
+    // Nothing to read: say so in this tab's own shell, without starting the reader (Review Focus 2). Nothing is
     // broadcast: playback events belong to the offscreen controller (the worker ignores any other sender), and a popup
     // on this tab points to these controls.
     const state = errorState(await loadSettings(), NO_TEXT_MESSAGE)
@@ -253,19 +284,23 @@ async function main(): Promise<void> {
   show({ items: built.items, notice: more ? { kind: 'partial', message: more.trim() } : null })
 }
 
-/** Set once main() can render the toolbar; a start-up failure before that renders it directly. */
-let shown: ((patch: Partial<ViewerToolbarProps>) => void) | null = null
+/** Set once main() can render the shell; a start-up failure before that renders it directly. */
+let shown: ((patch: Partial<ReaderShellProps>) => void) | null = null
 
 // Whatever goes wrong, the tab shows it rather than hanging on "Opening the PDF…".
 void settle(main, (message) => {
-  const patch: Partial<ViewerToolbarProps> = { notice: null, localState: errorState(DEFAULT_SETTINGS, message) }
+  const patch: Partial<ReaderShellProps> = { notice: null, localState: errorState(DEFAULT_SETTINGS, message) }
   if (shown) shown(patch)
   else
-    renderToolbar(toolbarEl, {
+    renderShell(shellEl, {
+      title: 'PDF',
       tabId: null,
       items: null,
+      notice: null,
+      localState: null,
+      startIndexForPlay: () => 0,
       onSentence: () => {},
       onIdle: () => {},
       ...patch,
-    } as ViewerToolbarProps)
+    })
 })

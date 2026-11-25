@@ -4,7 +4,7 @@
 // The Chrome APIs are injected so this stays testable.
 import { FILE_PATTERN, originPattern } from '../popup/pdf-action'
 import { describeLoadError, type FileAccess } from './pdf-errors'
-import type { Notice } from './viewer-ui'
+import type { Notice } from './notice'
 
 export const LOCAL_FILES_DECLINED = 'Access to local files was not allowed, so this PDF cannot be read.'
 

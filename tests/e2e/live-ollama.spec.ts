@@ -35,8 +35,9 @@ test.beforeAll(async () => {
   }
 })
 
-const status = (p: Page) => p.locator('.transport').getAttribute('data-status')
-const mainButton = (p: Page) => p.locator('button[data-main]')
+// The popup's Transport or the PDF viewer's reader shell (one of them per page).
+const status = (p: Page) => p.locator('.transport, .rd-shell').first().getAttribute('data-status')
+const mainButton = (p: Page) => p.locator('button[data-main], .rd-pill__main button').first()
 const sentences = (p: Page) => p.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences)
 const snapshot = (p: Page) => p.evaluate(() => chrome.runtime.sendMessage({ type: 'cmd/get-snapshot' })) as Promise<Snapshot>
 const audioState = () =>
@@ -60,7 +61,7 @@ async function recordSentences(p: Page): Promise<void> {
 
 /** The extension's error, with the fix it would show, as an actionable test failure message. */
 async function describeError(p: Page): Promise<string> {
-  const kind = (await p.locator('.transport').getAttribute('data-error-kind')) as ErrorKind | null
+  const kind = (await p.locator('.transport, .rd-shell').first().getAttribute('data-error-kind')) as ErrorKind | null
   const alert = await p.getByRole('alert').first().textContent().catch(() => null)
   return `The extension reported an error (${kind ?? 'unknown'}): ${alert ?? ''}` + (kind ? `\nFix: ${fixFor(kind, PLATFORM)}` : '')
 }
@@ -225,7 +226,7 @@ test.describe('live Ollama', () => {
     await h.setSettings({ voice: 'Freya', speed: 1 })
     const page = await h.context.newPage()
     await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`)
-    await page.locator('.transport').waitFor()
+    await page.locator('.rd-pill').waitFor()
     await expect(page.locator('.os-page')).toHaveCount(2)
     await recordSentences(page)
     const readingText = () => page.locator('.textLayer span.os-reading').evaluateAll((els) => els.map((e) => e.textContent).join(' '))

@@ -36,7 +36,7 @@ async function openViewer(src: string): Promise<{ page: Page; tabId: number; err
   page.on('pageerror', (e) => errors.push(e))
   const url = viewerUrl(src)
   await page.goto(url)
-  await page.locator('.transport').waitFor()
+  await page.locator('.rd-pill').waitFor()
   await page.evaluate(() => {
     const w = window as unknown as { __sentences: number[] }
     w.__sentences = []
@@ -48,8 +48,9 @@ async function openViewer(src: string): Promise<{ page: Page; tabId: number; err
   return { page, tabId: await tabIdOf(url), errors }
 }
 
-const status = (p: Page) => p.locator('.transport').getAttribute('data-status')
-const mainButton = (p: Page) => p.locator('button[data-main]')
+const status = (p: Page) => p.locator('.rd-shell').getAttribute('data-status')
+/** The pill's big button: Play / Pause / Resume / Retry (its aria-label). */
+const mainButton = (p: Page) => p.locator('.rd-pill__main button')
 const reading = (p: Page) => p.locator('.textLayer span.os-reading')
 const readingText = (p: Page) => reading(p).evaluateAll((els) => els.map((e) => e.textContent))
 const hasOffscreen = () =>
@@ -61,7 +62,7 @@ test.describe('reading a PDF in the viewer', () => {
     h = await launchWithExtension({ audioMs: 2500 })
     const { page, tabId, errors } = await openViewer(h.pageUrl('text.pdf'))
     await expect(page.locator('.os-page')).toHaveCount(2)
-    await expect(mainButton(page)).toHaveText('Read PDF')
+    await expect(mainButton(page)).toHaveAttribute('aria-label', 'Play')
     await expect(mainButton(page)).toBeEnabled()
     await expect(page.locator('button[aria-label="Read selection"]')).toHaveCount(0)
 
@@ -73,15 +74,17 @@ test.describe('reading a PDF in the viewer', () => {
       'ple of what this extension does.',
     ])
     await expect.poll(() => status(page)).toBe('playing')
-    await expect(page.locator('[data-position]')).toHaveText(`1 / ${TEXT_PDF.length}`)
+    await expect(page.locator('.rd-shell')).toHaveAttribute('data-position', `1 / ${TEXT_PDF.length}`)
     expect(
       await h.sw.evaluate(async () => ((await chrome.storage.session.get('snapshot')).snapshot as { sourceTabId?: number }).sourceTabId),
     ).toBe(tabId)
 
     await page.getByRole('button', { name: 'Next sentence' }).click()
     await expect.poll(() => readingText(page)).toEqual(['The second paragraph has two sentences. It'])
-    await page.getByRole('button', { name: 'Next paragraph' }).click()
-    // The next paragraph is on page 2: its page is rendered on demand and highlighted there.
+    await page.getByRole('button', { name: 'Next sentence' }).click()
+    await expect.poll(() => readingText(page)).toEqual(['The second paragraph has two sentences. It', 'ends on this line.'])
+    await page.getByRole('button', { name: 'Next sentence' }).click()
+    // The next sentence is on page 2: its page is rendered on demand and highlighted there.
     await expect.poll(() => readingText(page)).toEqual(['Page two has one paragraph only.'])
     await expect(page.locator('.os-page[data-page="2"] .os-reading')).toHaveCount(1)
     await expect.poll(() => h.mock.calls.some((c) => c.input === TEXT_PDF[3])).toBe(true)
@@ -89,9 +92,13 @@ test.describe('reading a PDF in the viewer', () => {
     expect(seen).toContain(1)
     expect(seen.at(-1)).toBe(3)
 
-    await page.getByRole('button', { name: 'Stop' }).click()
+    // Close stops the read and collapses the pill into a "Show player" button that brings it back.
+    await page.getByRole('button', { name: 'Close player' }).click()
     await expect.poll(() => status(page)).toBe('idle')
     await expect(reading(page)).toHaveCount(0)
+    await expect(page.locator('.rd-pill')).toHaveCount(0)
+    await page.getByRole('button', { name: 'Show player' }).click()
+    await expect(mainButton(page)).toHaveAttribute('aria-label', 'Play')
     expect(errors).toEqual([])
   })
 
@@ -106,10 +113,10 @@ test.describe('reading a PDF in the viewer', () => {
     await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
     await expect(popup.getByText('Use the controls in the PDF tab.')).toBeVisible()
     await expect(popup.locator('button[aria-label="Read selection"]')).toHaveCount(0)
-    await expect(mainButton(popup)).toHaveText('Pause')
-    await mainButton(popup).click()
+    await expect(popup.locator('button[data-main]')).toHaveText('Pause')
+    await popup.locator('button[data-main]').click()
     await expect.poll(() => status(page)).toBe('paused')
-    await expect(mainButton(page)).toHaveText('Resume')
+    await expect(mainButton(page)).toHaveAttribute('aria-label', 'Resume')
   })
 })
 
@@ -119,7 +126,7 @@ test.describe('PDFs the viewer cannot read', () => {
     const { page, errors } = await openViewer(h.pageUrl('scanned.pdf'))
     await expect(page.locator('.pdf-notice[data-notice-kind="no-text"]')).toContainText(NO_TEXT)
     await expect.poll(() => status(page)).toBe('error')
-    await expect(page.locator('.transport')).toHaveAttribute('data-error-kind', 'no-text')
+    await expect(page.locator('.rd-shell')).toHaveAttribute('data-error-kind', 'no-text')
     await expect(mainButton(page)).toBeDisabled()
     await expect(page.locator('.os-page')).toHaveCount(1) // the page itself is still shown
     await page.waitForTimeout(500)
@@ -151,7 +158,7 @@ test.describe('PDFs the viewer cannot read', () => {
     const { page, errors } = await openViewer(FILE_PDF)
     await expect(page.locator('.os-page')).toHaveCount(2)
     await expect(page.locator('.pdf-notice')).toHaveCount(0)
-    await expect(mainButton(page)).toHaveText('Read PDF')
+    await expect(mainButton(page)).toHaveAttribute('aria-label', 'Play')
     await expect(mainButton(page)).toBeEnabled()
     await mainButton(page).click()
     await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF[0])
@@ -247,4 +254,150 @@ test.describe('popup "Read this PDF"', () => {
     const perm = await popup.evaluate(() => (window as unknown as { __perm: unknown }).__perm)
     expect(perm).toEqual({ contains: [{ origins: [`${new URL(pdfUrl).origin}/*`] }], request: [] })
   })
+})
+
+test.describe('reader shell: themes, hover and click-to-jump', () => {
+  /** A text-layer span of text.pdf by its exact text (its page is rendered first). */
+  const span = (p: Page, text: string) => p.locator('.textLayer span').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+  const bg = (p: Page, text: string) => span(p, text).evaluate((e) => getComputedStyle(e).backgroundColor)
+  const theme = (p: Page) => p.evaluate(() => document.documentElement.getAttribute('data-theme'))
+  async function ready(p: Page): Promise<void> {
+    await expect(mainButton(p)).toBeEnabled({ timeout: 5000 })
+    await expect(span(p, 'Page two has one paragraph only.')).toHaveCount(1, { timeout: 5000 })
+  }
+
+  test('renders dark and light from the system preference, with white pages', async () => {
+    h = await launchWithExtension()
+    const backgrounds: string[] = []
+    for (const colorScheme of ['dark', 'light'] as const) {
+      const page = await h.context.newPage()
+      await page.emulateMedia({ colorScheme })
+      await page.goto(viewerUrl(h.pageUrl('text.pdf')))
+      await ready(page)
+      await expect.poll(() => theme(page)).toBe(colorScheme)
+      await expect(page.locator('.rd-header')).toContainText('text.pdf')
+      expect(await page.locator('.os-page').first().evaluate((e) => getComputedStyle(e).backgroundColor)).toBe('rgb(255, 255, 255)')
+      await expect(page.locator('.os-page[data-page="1"] canvas')).toHaveCount(1)
+      backgrounds.push(await page.evaluate(() => getComputedStyle(document.body).backgroundColor))
+      await page.close()
+    }
+    expect(backgrounds[0]).not.toBe(backgrounds[1])
+  })
+
+  test('the theme control switches the theme and it persists across a reload', async () => {
+    h = await launchWithExtension()
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await page.emulateMedia({ colorScheme: 'dark' })
+    await expect.poll(() => theme(page)).toBe('dark')
+    await page.getByRole('radio', { name: 'Light' }).click()
+    await expect.poll(() => theme(page)).toBe('light')
+    await page.reload()
+    await ready(page)
+    await expect.poll(() => theme(page)).toBe('light')
+    await expect(page.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
+    expect(errors).toEqual([])
+  })
+
+  test('hovering a sentence tints its spans only, and the tint clears on leave', async () => {
+    h = await launchWithExtension()
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await ready(page)
+    const first = 'Reading a PDF aloud is an exam-'
+    const second = 'ple of what this extension does.'
+    const other = 'ends on this line.'
+    const before = await bg(page, first)
+    await span(page, first).hover()
+    await expect.poll(() => bg(page, first)).not.toBe(before)
+    await expect.poll(() => bg(page, second)).not.toBe(before) // the same sentence's other line
+    expect(await bg(page, other)).toBe(before)
+    await expect(span(page, first)).toHaveClass(/os-hover/)
+    await expect(span(page, first)).toHaveCSS('cursor', 'pointer')
+    await page.mouse.move(2, 400) // the canvas beside the page: no sentence
+    await expect.poll(() => bg(page, first)).toBe(before)
+    await expect(page.locator('.os-hover')).toHaveCount(0)
+    await span(page, other).hover()
+    await expect(page.locator('.os-hover')).toHaveCount(2) // sentence 2 starts in the shared line "...sentences. It"
+    await page.locator('.rd-header').hover() // leaves the pages container
+    await expect(page.locator('.os-hover')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
+  test('clicking a sentence while playing jumps there (the band wins over the hover tint)', async () => {
+    h = await launchWithExtension({ audioMs: 4000 })
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await ready(page)
+    await mainButton(page).click()
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
+    await expect.poll(() => h.mock.calls.length, { timeout: 5000 }).toBe(3) // sentence 0 plus the prefetch window
+    const first = 'Reading a PDF aloud is an exam-'
+    const band = await bg(page, first)
+    await span(page, first).hover()
+    await expect(span(page, first)).toHaveClass(/os-hover/)
+    expect(await bg(page, first)).toBe(band)
+
+    const n = h.mock.calls.length
+    await span(page, 'Page two has one paragraph only.').click()
+    await expect.poll(() => h.mock.calls[n]?.input, { timeout: 5000 }).toBe(TEXT_PDF[3])
+    await expect.poll(() => readingText(page)).toEqual(['Page two has one paragraph only.'])
+    expect(errors).toEqual([])
+  })
+
+  test('clicking a sentence while idle starts reading there', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await ready(page)
+    await span(page, 'ends on this line.').click()
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF[2])
+    await expect.poll(() => status(page)).toBe('playing')
+    expect(errors).toEqual([])
+  })
+
+  test('selecting text by dragging or double-clicking does not jump or start reading', async () => {
+    h = await launchWithExtension()
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await ready(page)
+    const box = (await span(page, 'Page two has one paragraph only.').boundingBox())!
+    const y = box.y + box.height / 2
+    await page.mouse.move(box.x + 4, y)
+    await page.mouse.down()
+    await page.mouse.move(box.x + box.width / 2, y, { steps: 6 })
+    await page.mouse.up()
+    expect((await page.evaluate(() => getSelection()?.toString() ?? '')).length).toBeGreaterThan(0)
+    await span(page, 'ends on this line.').dblclick()
+    await page.waitForTimeout(800)
+    expect(h.mock.calls).toEqual([])
+    expect(await status(page)).toBe('idle')
+    expect(errors).toEqual([])
+  })
+
+  test('Play from idle starts at the first sentence of the page in view', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+    await ready(page)
+    await page.locator('.os-page[data-page="2"]').evaluate((e) => e.scrollIntoView({ block: 'start' }))
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF[3])
+    expect(errors).toEqual([])
+  })
+
+  for (const width of [1280, 320]) {
+    test(`at ${width}px the pill fits the window and never covers the last lines`, async () => {
+      h = await launchWithExtension()
+      const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
+      await page.setViewportSize({ width, height: 640 })
+      await ready(page)
+      const pill = (await page.locator('.rd-pill').boundingBox())!
+      expect(pill.x).toBeGreaterThanOrEqual(0)
+      expect(pill.x + pill.width).toBeLessThanOrEqual(width)
+      for (const name of ['Mute', 'Previous sentence', 'Play', 'Next sentence', 'Close player']) {
+        await expect(page.locator('.rd-pill').getByRole('button', { name, exact: true })).toBeVisible()
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      const last = (await page.locator('.os-page[data-page="2"]').boundingBox())!
+      const pillAfter = (await page.locator('.rd-pill').boundingBox())!
+      expect(last.y + last.height).toBeLessThanOrEqual(pillAfter.y)
+      expect(errors).toEqual([])
+    })
+  }
 })

@@ -1,0 +1,77 @@
+// The viewer's one runtime listener. Like the popup it handles evt/* only (never cmd/* or tab/*, never returning
+// true), and only events for its own tab (or state replies without a source). It also answers the worker's
+// viewer/read (Alt+A, the context menu on this tab) synchronously, by doing what the pill's Play does.
+import { useEffect, useRef, useState } from 'preact/hooks'
+import type { PlaybackCommand, PlaybackEvent, Snapshot, ViewerReadReply } from '../shared/messages'
+import { DEFAULT_SETTINGS } from '../shared/settings'
+import type { PlaybackState } from '../shared/types'
+
+export const INITIAL_STATE: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
+
+export interface ViewerEventHandlers {
+  /** Start reading (viewer/read); false when there is nothing to read. */
+  read(): boolean
+  /** Playback moved to sentence `index` of this tab's read. */
+  onSentence(index: number): void
+  /** Reading of this tab ended (stopped, finished, failed, or another tab took over). */
+  onIdle(): void
+}
+
+/**
+ * This tab's playback state and the sentence being read (`index` follows evt/sentence: state.index can move on
+ * while paused after the end). `localState` (the no-text error) replaces the state when set.
+ */
+export function useViewerEvents(tabId: number | null, localState: PlaybackState | null, handlers: ViewerEventHandlers): { state: PlaybackState; index: number } {
+  const [state, setState] = useState<PlaybackState>(INITIAL_STATE)
+  const [index, setIndex] = useState(0)
+  const cb = useRef(handlers)
+  cb.current = handlers
+  const localRef = useRef(localState)
+  localRef.current = localState
+
+  useEffect(() => {
+    if (localState) setState(localState)
+  }, [localState])
+
+  useEffect(() => {
+    if (tabId === null) return
+    let live = false // an evt/state arrived: it is newer than the snapshot reply
+    const sentence = (i: number) => {
+      setIndex(i)
+      cb.current.onSentence(i)
+    }
+    const listener = (msg: unknown, sender: chrome.runtime.MessageSender, sendResponse: (r: ViewerReadReply) => void) => {
+      const evt = msg as PlaybackEvent | null
+      const type: string = typeof evt?.type === 'string' ? evt.type : ''
+      // Alt+A or the context menu on this tab, relayed by the worker (not a content script: those have a tab).
+      if (type === 'viewer/read') {
+        if (sender?.id === chrome.runtime.id && !sender.tab) sendResponse({ started: cb.current.read() })
+        return undefined // answered synchronously: never keep the channel open
+      }
+      if (!type.startsWith('evt/') || !evt) return undefined
+      if (evt.type === 'evt/state' && evt.state && evt.sourceTabId === tabId) {
+        live = true
+        setState(evt.state)
+        if (evt.state.status === 'idle' || evt.state.status === 'error') cb.current.onIdle()
+      } else if (evt.type === 'evt/sentence' && evt.sourceTabId === tabId && Number.isInteger(evt.index)) {
+        sentence(evt.index)
+      }
+      return undefined
+    }
+    chrome.runtime.onMessage.addListener(listener)
+    ;(chrome.runtime.sendMessage({ type: 'cmd/get-snapshot' } satisfies PlaybackCommand) as Promise<Snapshot | undefined>)
+      .then((snap) => {
+        if (live || localRef.current || !snap?.state) return
+        if (snap.sourceTabId === tabId) {
+          setState(snap.state)
+          if (snap.state.status !== 'idle' && snap.state.status !== 'error') sentence(snap.state.index)
+        } else if (snap.sourceTabId === null) {
+          setState(snap.state)
+        }
+      })
+      .catch(() => {})
+    return () => chrome.runtime.onMessage.removeListener(listener)
+  }, [tabId])
+
+  return { state, index }
+}

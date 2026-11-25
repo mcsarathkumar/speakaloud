@@ -1,9 +1,10 @@
-// The PDF viewer answers the worker's viewer/read (Alt+A, the context menu) like its own "Read PDF" button.
+// The PDF viewer answers the worker's viewer/read (Alt+A, the context menu) like its pill's Play button: from the
+// first sentence of the first page in view.
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import { ViewerToolbar, type ViewerToolbarProps } from '../../src/pdf/viewer-ui'
+import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
 import type { SentenceItem } from '../../src/shared/types'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
@@ -47,9 +48,11 @@ afterEach(() => {
 })
 
 const settle = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)) })
-async function mount(p: Partial<ViewerToolbarProps> = {}) {
-  const props: ViewerToolbarProps = { tabId: 12, items, notice: null, localState: null, onSentence: () => {}, onIdle: () => {}, ...p }
-  act(() => render(<ViewerToolbar {...props} />, root))
+async function mount(p: Partial<ReaderShellProps> = {}) {
+  const props: ReaderShellProps = {
+    title: 'a.pdf', tabId: 12, items, notice: null, localState: null, startIndexForPlay: () => 0, onSentence: () => {}, onIdle: () => {}, ...p,
+  }
+  act(() => render(<ReaderShell {...props} />, root))
   await settle()
 }
 /** Delivers `msg` to every listener; returns what they returned and what they answered. */
@@ -69,7 +72,19 @@ describe('viewer/read', () => {
     const { returned, answers } = deliver({ type: 'viewer/read', mode })
     expect(returned.every((r) => r === undefined)).toBe(true)
     expect(answers).toEqual([{ started: true }])
-    expect(reads()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12 }])
+    expect(reads()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 0 }])
+  })
+
+  it('starts where Play would: the host start index (first sentence of the first page in view)', async () => {
+    await mount({ startIndexForPlay: () => 1 })
+    expect(deliver({ type: 'viewer/read', mode: 'auto' }).answers).toEqual([{ started: true }])
+    expect(reads()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 1 }])
+  })
+
+  it('does not answer (no listener yet) and sends nothing before the tab id is known', async () => {
+    await mount({ tabId: null })
+    expect(deliver({ type: 'viewer/read', mode: 'auto' }).answers).toEqual([])
+    expect(reads()).toEqual([])
   })
 
   it('answers started:false and sends nothing while the PDF has no sentences (loading or no text)', async () => {

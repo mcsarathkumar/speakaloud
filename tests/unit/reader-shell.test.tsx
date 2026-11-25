@@ -1,0 +1,396 @@
+// The PDF viewer's reader shell: header and theme control, the player pill wired to this tab and to the saved
+// settings, notices, and the sentence hover tint and click-to-jump over the text layer.
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { render } from 'preact'
+import { act } from 'preact/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installChromeFake } from '../support/chrome-fake'
+import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
+import { SentenceTargets } from '../../src/pdf/sentence-pointer'
+import type { Notice } from '../../src/pdf/notice'
+import type { PlaybackState, SentenceItem } from '../../src/shared/types'
+
+type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
+
+const fake = installChromeFake()
+let listeners: Listener[]
+let sent: { type: string; [k: string]: unknown }[]
+let root: HTMLElement
+
+const items: SentenceItem[] = [
+  { id: 0, text: 'One two three.', paragraph: 0 },
+  { id: 1, text: 'Four five.', paragraph: 0 },
+  { id: 2, text: 'Six.', paragraph: 1 },
+]
+// Sentence 0 = page 1 items 0-1, sentence 1 = page 1 items 1-2 (item 1 shared: sentence 0 wins), sentence 2 = page 2 item 0.
+const spans = [
+  { page: 1, itemIndexes: [0, 1] },
+  { page: 1, itemIndexes: [1, 2] },
+  { page: 2, itemIndexes: [0] },
+]
+
+beforeEach(() => {
+  fake.reset()
+  listeners = []
+  sent = []
+  const c = globalThis.chrome as unknown as Record<string, unknown>
+  c.runtime = {
+    id: 'ext',
+    onMessage: {
+      addListener: (l: Listener) => void listeners.push(l),
+      removeListener: (l: Listener) => void (listeners = listeners.filter((x) => x !== l)),
+    },
+    sendMessage: vi.fn(async (m: { type: string }) => {
+      sent.push(m)
+      return m.type === 'cmd/get-snapshot'
+        ? { state: { status: 'idle', index: 0, total: 0, voice: 'default', speed: 1 }, items: [], sourceTabId: null }
+        : undefined
+    }),
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+  document.documentElement.removeAttribute('data-theme')
+  document.body.innerHTML = '<div id="root"></div><main id="pages"></main>'
+  root = document.getElementById('root')!
+  getSelection()?.removeAllRanges()
+})
+afterEach(() => {
+  act(() => render(null, root))
+  vi.unstubAllGlobals()
+})
+
+const settle = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)) })
+const frame = () => act(async () => { await new Promise((r) => setTimeout(r, 50)) })
+
+async function mount(p: Partial<ReaderShellProps> = {}) {
+  const props: ReaderShellProps = {
+    title: 'report.pdf', tabId: 12, items, notice: null, localState: null,
+    startIndexForPlay: () => 0, onSentence: () => {}, onIdle: () => {}, clickDelayMs: 0, ...p,
+  }
+  act(() => render(<ReaderShell {...props} />, root))
+  await settle()
+}
+function deliver(msg: unknown, sender: object = { id: 'ext' }): unknown[] {
+  let returned: unknown[] = []
+  act(() => { returned = listeners.map((l) => l(msg, sender, () => {})) })
+  return returned
+}
+const playing = (index = 0): PlaybackState => ({ status: 'playing', index, total: items.length, voice: 'default', speed: 1 })
+const cmds = () => sent.filter((m) => m.type !== 'cmd/get-snapshot')
+const button = (name: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+const stored = async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as Record<string, unknown>
+
+/** Two pages of text-layer spans registered with a SentenceTargets, as the viewer does when it renders them. */
+function buildPages(): { pagesEl: HTMLElement; targets: SentenceTargets; span: (page: number, item: number) => HTMLElement } {
+  const pagesEl = document.getElementById('pages')!
+  const targets = new SentenceTargets()
+  const layers: HTMLElement[][] = []
+  for (const [page, texts] of [[1, ['One two', 'three. Four', 'five.', 'unmapped']], [2, ['Six.']]] as const) {
+    const pageEl = document.createElement('div')
+    pageEl.className = 'os-page'
+    const layer = document.createElement('div')
+    layer.className = 'textLayer'
+    const divs = texts.map((t) => {
+      const s = document.createElement('span')
+      s.textContent = t
+      layer.append(s)
+      return s
+    })
+    pageEl.append(layer)
+    pagesEl.append(pageEl)
+    layers[page] = divs
+    targets.register(page, divs)
+  }
+  targets.setSpans(spans)
+  return { pagesEl, targets, span: (page, item) => layers[page]![item]! }
+}
+const move = (el: Element) => el.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }))
+const click = (el: Element, init: MouseEventInit = {}) =>
+  act(() => { el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1, ...init })) })
+const hovered = (pagesEl: HTMLElement) => [...pagesEl.querySelectorAll('.os-hover')].map((e) => e.textContent)
+
+describe('ReaderShell: header, theme and pill', () => {
+  it('shows the file title and the pill, without dead header buttons', async () => {
+    await mount()
+    expect(root.querySelector('.rd-header')?.textContent).toContain('report.pdf')
+    expect(root.querySelector('.rd-pill[role="group"]')).toBeTruthy()
+    expect(root.querySelector('.rd-header')?.querySelectorAll('button[aria-label="Search"], button[aria-label="Share"]').length).toBe(0)
+  })
+
+  it('applies the theme, and the theme control saves it and changes data-theme', async () => {
+    await mount()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light') // system, jsdom: no dark preference
+    const radio = (name: string) =>
+      [...root.querySelectorAll<HTMLButtonElement>('.rd-header [role="radio"]')].find((b) => b.textContent === name)!
+    act(() => radio('Dark').click())
+    await settle()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+    expect((await stored()).theme).toBe('dark')
+    act(() => radio('Light').click())
+    await settle()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    expect((await stored()).theme).toBe('light')
+  })
+
+  it('follows a theme saved elsewhere (another tab or the options page)', async () => {
+    await mount()
+    await act(async () => { await chrome.storage.sync.set({ settings: { theme: 'dark' } }) })
+    await settle()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+  })
+
+  it('Play from idle starts at the host start index', async () => {
+    const start = vi.fn(() => 2)
+    await mount({ startIndexForPlay: start })
+    act(() => button('Play')!.click())
+    expect(start).toHaveBeenCalled()
+    expect(cmds()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 2 }])
+  })
+
+  it('Play is disabled while there is nothing to read', async () => {
+    await mount({ items: null })
+    expect(button('Play')!.disabled).toBe(true)
+  })
+
+  it('mute, speed and voice go through the saved settings, never cmd/set-*', async () => {
+    await mount()
+    act(() => button('Mute')!.click())
+    await settle()
+    expect((await stored()).muted).toBe(true)
+    expect(button('Unmute')).toBeTruthy()
+    expect(sent.some((m) => m.type.startsWith('cmd/set-'))).toBe(false)
+  })
+
+  it('shows the saved speed on the speed chip', async () => {
+    await chrome.storage.sync.set({ settings: { speed: 1.5 } })
+    await mount()
+    expect(button('Speed: 1.5')).toBeTruthy()
+  })
+
+  it('follows evt/state and evt/sentence for this tab only', async () => {
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    deliver({ type: 'evt/state', state: playing(), sourceTabId: 99 })
+    expect(button('Pause')).toBeNull()
+    deliver({ type: 'evt/sentence', index: 1, sourceTabId: 99 })
+    expect(onSentence).not.toHaveBeenCalled()
+    deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
+    expect(button('Pause')).toBeTruthy()
+    expect(root.querySelector('.rd-shell')?.getAttribute('data-position')).toBe('1 / 3')
+    deliver({ type: 'evt/sentence', index: 1, sourceTabId: 12 })
+    expect(onSentence).toHaveBeenCalledWith(1, expect.objectContaining({ highlight: true }))
+  })
+
+  it('Close stops reading and collapses into a "Show player" button that restores the pill', async () => {
+    await mount()
+    deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
+    act(() => button('Close player')!.click())
+    expect(cmds()).toEqual([{ type: 'cmd/stop' }])
+    expect(root.querySelector('.rd-pill')).toBeNull()
+    const show = button('Show player')!
+    expect(show.tagName).toBe('BUTTON')
+    act(() => show.click())
+    expect(root.querySelector('.rd-pill')).toBeTruthy()
+  })
+
+  it('reopens the collapsed pill when a read starts (Alt+A, the context menu)', async () => {
+    await mount()
+    act(() => button('Close player')!.click())
+    expect(root.querySelector('.rd-pill')).toBeNull()
+    deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
+    expect(root.querySelector('.rd-pill')).toBeTruthy()
+  })
+})
+
+describe('ReaderShell: notices and errors', () => {
+  it('announces loading politely', async () => {
+    await mount({ items: null, notice: { kind: 'loading', message: 'Opening the PDF…' } })
+    const card = root.querySelector('.pdf-notice[data-notice-kind="loading"]')!
+    expect(card.querySelector('[role="status"]')?.textContent).toBe('Opening the PDF…')
+  })
+
+  it('announces a load error as an alert, with its detail and debug note', async () => {
+    const notice: Notice = { kind: 'invalid', message: 'This file is not a valid PDF.', detail: 'More.', debug: 'XHR failed' }
+    await mount({ items: null, notice })
+    const card = root.querySelector('.pdf-notice[data-notice-kind="invalid"]')!
+    expect(card.querySelector('[role="alert"]')?.textContent).toBe('This file is not a valid PDF.')
+    expect(card.textContent).toContain('More.')
+    expect(card.querySelector('small')?.textContent).toBe('XHR failed')
+  })
+
+  it('runs the notice action (the file permission button) and shows its result', async () => {
+    const run = vi.fn(async () => 'Declined.')
+    await mount({ items: null, notice: { kind: 'file-permission', message: 'Needs permission.', action: { label: 'Allow access to local files', run } } })
+    const b = [...root.querySelectorAll('button')].find((x) => x.textContent === 'Allow access to local files')!
+    act(() => b.click())
+    expect(run).toHaveBeenCalledTimes(1)
+    await settle()
+    expect(root.querySelector('.pdf-notice [role="status"]')?.textContent).toBe('Declined.')
+  })
+
+  it('shows the no-text message once, with the error state and no Play', async () => {
+    const message = 'This PDF has no text layer. OCR is not supported yet.'
+    const localState: PlaybackState = { status: 'error', index: 0, total: 0, voice: 'default', speed: 1, error: { kind: 'no-text', message } }
+    await mount({ items: null, notice: { kind: 'no-text', message }, localState })
+    expect(root.querySelector('.pdf-notice[data-notice-kind="no-text"] [role="alert"]')?.textContent).toBe(message)
+    expect(root.querySelector('.rd-shell')?.getAttribute('data-status')).toBe('error')
+    expect(root.querySelector('.rd-shell')?.getAttribute('data-error-kind')).toBe('no-text')
+    expect(root.querySelectorAll('.rd-error').length).toBe(0)
+    expect(button('Play')!.disabled).toBe(true)
+  })
+
+  it('shows a playback error with its fix', async () => {
+    await mount()
+    const state: PlaybackState = { ...playing(), status: 'error', error: { kind: 'origin-blocked', message: 'Blocked.', fix: 'OLLAMA_ORIGINS=…' } }
+    deliver({ type: 'evt/state', state, sourceTabId: 12 })
+    const card = root.querySelector('.rd-error[data-error-kind="origin-blocked"]')!
+    expect(card.querySelector('[role="alert"]')?.textContent).toBe('Blocked.')
+    expect(card.querySelector('pre')?.textContent).toBe('OLLAMA_ORIGINS=…')
+  })
+
+  it('shows the Ollama health banner when Ollama is unreachable', async () => {
+    await mount()
+    await vi.waitFor(async () => {
+      await settle()
+      expect(root.querySelector('.rd-card--health .health-banner[data-health-kind="unreachable"]')).toBeTruthy()
+    })
+  })
+})
+
+describe('ReaderShell: hover tint and click-to-jump', () => {
+  it('tints only the hovered sentence\'s spans and clears on leave', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    move(span(1, 0))
+    await frame()
+    expect(hovered(pagesEl)).toEqual(['One two', 'three. Four'])
+    move(span(1, 2))
+    await frame()
+    // Sentence 1 covers items 1 and 2 (item 1 is shared): all of its spans are tinted, sentence 0's others are not.
+    expect(hovered(pagesEl)).toEqual(['three. Four', 'five.'])
+    expect(span(1, 0).classList.contains('os-hover')).toBe(false)
+    act(() => { pagesEl.dispatchEvent(new MouseEvent('pointerleave')) })
+    await frame()
+    expect(hovered(pagesEl)).toEqual([])
+  })
+
+  it('does no DOM work while the hovered sentence is unchanged, and ignores unmapped spans', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    move(span(1, 0))
+    await frame()
+    const mutations: MutationRecord[] = []
+    const mo = new MutationObserver((m) => mutations.push(...m))
+    mo.observe(pagesEl, { attributes: true, subtree: true })
+    move(span(1, 1)) // the shared item: still sentence 0
+    move(span(1, 0))
+    await frame()
+    await act(async () => { await Promise.resolve() })
+    expect(mo.takeRecords().length + mutations.length).toBe(0)
+    mo.disconnect()
+    move(span(1, 3)) // unmapped item
+    await frame()
+    expect(hovered(pagesEl)).toEqual([])
+  })
+
+  it('a plain click on a sentence while idle starts reading there', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    click(span(2, 0))
+    expect(cmds()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 2 }])
+  })
+
+  it('a plain click while playing jumps there', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
+    click(span(1, 2))
+    expect(cmds()).toEqual([{ type: 'cmd/jump', index: 1 }])
+  })
+
+  it('a click that ends a text selection, a modified, double or right click, or a link sends nothing', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    const range = document.createRange()
+    range.setStart(span(1, 0).firstChild!, 0)
+    range.setEnd(span(1, 0).firstChild!, 3)
+    getSelection()!.addRange(range)
+    click(span(1, 0))
+    getSelection()!.removeAllRanges()
+    click(span(1, 0), { detail: 2 })
+    click(span(1, 0), { shiftKey: true })
+    click(span(1, 0), { button: 2 })
+    const a = document.createElement('a')
+    a.href = '#x'
+    span(1, 0).append(a)
+    click(a)
+    expect(cmds()).toEqual([])
+  })
+
+  it('a click on the background or an unmapped span sends nothing', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    click(pagesEl)
+    click(span(1, 3))
+    click(pagesEl.querySelector('.os-page')!)
+    expect(cmds()).toEqual([])
+  })
+
+  it('the second click of a double-click cancels the pending jump', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets, clickDelayMs: 40 })
+    click(span(1, 0))
+    click(span(1, 0), { detail: 2 })
+    await frame()
+    expect(cmds()).toEqual([])
+    click(span(1, 0))
+    await frame()
+    expect(cmds()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 0 }])
+  })
+
+  it('pages without a text layer yet have nothing mapped and do not throw', async () => {
+    const pagesEl = document.getElementById('pages')!
+    const targets = new SentenceTargets()
+    targets.setSpans(spans)
+    const page = document.createElement('div')
+    page.className = 'os-page'
+    pagesEl.append(page)
+    await mount({ pages: pagesEl, targets })
+    move(page)
+    await frame()
+    click(page)
+    expect(targets.elementsOf(2)).toEqual([])
+    expect(cmds()).toEqual([])
+  })
+})
+
+describe('ReaderShell: UI listener rule', () => {
+  it('registers one listener and never returns true for cmd/*, tab/* or evt/*', async () => {
+    await mount()
+    expect(listeners).toHaveLength(1)
+    const r = [
+      ...deliver({ type: 'cmd/get-snapshot' }),
+      ...deliver({ type: 'cmd/read', items, sourceTabId: 12 }),
+      ...deliver({ type: 'tab/read', tabId: 12, mode: 'page' }),
+      ...deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 }),
+    ]
+    expect(r.every((x) => x === undefined)).toBe(true)
+    expect(cmds()).toEqual([])
+  })
+})
+
+describe('viewer.css', () => {
+  const css = readFileSync(path.resolve(import.meta.dirname, '../../src/pdf/viewer.css'), 'utf8')
+  it('lets the reading band win over the hover tint', () => {
+    const hover = css.search(/\.textLayer span\.os-hover\s*[{,]/)
+    const band = css.search(/\.textLayer span\.os-reading\.os-hover/)
+    expect(hover).toBeGreaterThanOrEqual(0)
+    expect(band).toBeGreaterThan(hover)
+    const rule = css.slice(band, css.indexOf('}', band))
+    expect(rule).toContain('var(--os-reading-band)')
+  })
+  it('keeps text selectable and pages white', () => {
+    expect(css).not.toMatch(/user-select:\s*none/)
+    expect(css).toMatch(/\.os-page\s*{[^}]*background:\s*#fff/)
+  })
+})

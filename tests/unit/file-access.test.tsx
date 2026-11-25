@@ -13,7 +13,8 @@ import {
   type NoticeDeps,
 } from '../../src/pdf/file-access'
 import { FILE_ACCESS_HINT, FILE_PERMISSION_MESSAGE, FILE_UNREADABLE_MESSAGE } from '../../src/pdf/pdf-errors'
-import { ViewerToolbar, type Notice, type ViewerToolbarProps } from '../../src/pdf/viewer-ui'
+import type { Notice } from '../../src/pdf/notice'
+import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
 
 /** A fake XMLHttpRequest that finishes the way `outcome` says when sent. */
 function fakeXhr(outcome: { event: 'load' | 'error' | 'throw' | 'abort' | 'timeout'; status?: number; statusText?: string; bytes?: number }) {
@@ -247,7 +248,7 @@ describe('loadErrorNotice', () => {
   })
 })
 
-// The viewer's notice, rendered by its toolbar, with the button clicked.
+// The viewer's notice, rendered as a card by its reader shell, with the button clicked.
 const fake = installChromeFake()
 let root: HTMLElement
 
@@ -270,8 +271,10 @@ afterEach(() => {
 
 const flush = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)) })
 async function mount(notice: Notice) {
-  const props: ViewerToolbarProps = { tabId: 12, items: null, notice, localState: null, onSentence: () => {}, onIdle: () => {} }
-  act(() => render(<ViewerToolbar {...props} />, root))
+  const props: ReaderShellProps = {
+    title: 'a.pdf', tabId: 12, items: null, notice, localState: null, startIndexForPlay: () => 0, onSentence: () => {}, onIdle: () => {},
+  }
+  act(() => render(<ReaderShell {...props} />, root))
   await flush()
 }
 const button = () =>
