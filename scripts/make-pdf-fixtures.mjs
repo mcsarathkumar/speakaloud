@@ -8,6 +8,9 @@
 //   not-a-pdf.pdf  a plain text file with a .pdf name.
 //   many-pages.pdf 20 pages of one short paragraph each (canvas memory cap).
 //   100%.pdf       text.pdf under a name with a raw "%" (not a valid percent-escape).
+//   long.pdf       4 pages of one long paragraph each: 10 sentences of 35 words per page, 1,400 words in all (auto
+//                  speed crosses 650 at sentence 18 and 1,300 at sentence 37, 0-based). Sentence k (0-based) starts with the
+//                  word "Sentence" and its number spelled as digits, e.g. "Sentence 7 ...".
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -68,6 +71,36 @@ function manyPagesPdf(n) {
     `<< /Type /Pages /Kids [${kids}] /Count ${n} >>`,
     FONT,
     ...pages,
+    ...contents,
+  ])
+}
+
+const VOCAB = ['the', 'quiet', 'river', 'runs', 'past', 'old', 'mills', 'and', 'green', 'fields', 'where', 'birds',
+  'sing', 'at', 'dawn', 'while', 'tall', 'trees', 'sway', 'in', 'a', 'soft', 'warm', 'wind']
+
+/** Sentence k of long.pdf: "Sentence k" then 33 more vocabulary words, 35 words in all. */
+function longSentence(k) {
+  const words = ['Sentence', String(k)]
+  for (let i = 0; words.length < 35; i++) words.push(VOCAB[(k * 7 + i) % VOCAB.length])
+  return words.join(' ') + '.'
+}
+
+function longPdf() {
+  const pagesN = 4
+  const perPage = 10
+  const contents = []
+  for (let p = 0; p < pagesN; p++) {
+    const words = Array.from({ length: perPage }, (_, i) => longSentence(p * perPage + i)).join(' ').split(' ')
+    const lines = []
+    for (let i = 0; i < words.length; i += 13) lines.push(words.slice(i, i + 13).join(' '))
+    contents.push(stream(textStream(lines.map((s, i) => [740 - i * 15, s]))))
+  }
+  const kids = Array.from({ length: pagesN }, (_, i) => `${4 + i} 0 R`).join(' ')
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    `<< /Type /Pages /Kids [${kids}] /Count ${pagesN} >>`,
+    FONT,
+    ...Array.from({ length: pagesN }, (_, i) => page(4 + pagesN + i)),
     ...contents,
   ])
 }
@@ -136,5 +169,6 @@ writeFileSync(path.join(OUT, 'scanned.pdf'), scannedPdf())
 writeFileSync(path.join(OUT, 'locked.pdf'), lockedPdf())
 writeFileSync(path.join(OUT, 'many-pages.pdf'), manyPagesPdf(20))
 writeFileSync(path.join(OUT, '100%.pdf'), textPdf())
+writeFileSync(path.join(OUT, 'long.pdf'), longPdf())
 writeFileSync(path.join(OUT, 'not-a-pdf.pdf'), 'This is a plain text file with a .pdf name, not a PDF.\n')
-console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf and not-a-pdf.pdf to', OUT)
+console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf, long.pdf and not-a-pdf.pdf to', OUT)

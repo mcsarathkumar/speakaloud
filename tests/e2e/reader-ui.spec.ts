@@ -1,0 +1,250 @@
+// The reader UI of the PDF viewer end to end (mock Ollama): themes, the pill's names, Play from the page in view,
+// speed and mute reaching the offscreen audio, hover and click-to-jump, "Scroll to listening" with the follow-scroll
+// pause, and auto speed through the saved settings. Deeper hover/click/selection cases live in read-pdf.spec.ts.
+import { expect, test, type Page } from '@playwright/test'
+import { AUTO_SPEED_CAP } from '../../src/reader/math'
+import { evalInOffscreen, launchWithExtension } from './fixtures'
+
+type Harness = Awaited<ReturnType<typeof launchWithExtension>>
+type Audio = { playbackRate: number; muted: boolean; paused: boolean; currentTime: number; state: { status: string; index: number } }
+
+let h: Harness
+test.afterEach(async () => {
+  await h?.close()
+})
+
+const TEXT_PDF_LAST = 'Page two has one paragraph only.'
+const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(src)}`
+
+/** Opens the viewer on fixture `name`; collects page errors and console errors (both must stay empty). */
+async function openViewer(name: string, o: { colorScheme?: 'dark' | 'light'; height?: number } = {}): Promise<{ page: Page; problems: string[] }> {
+  const page = await h.context.newPage()
+  const problems: string[] = []
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
+  await page.setViewportSize({ width: 1000, height: o.height ?? 760 })
+  if (o.colorScheme) await page.emulateMedia({ colorScheme: o.colorScheme })
+  await page.goto(viewerUrl(h.pageUrl(name)))
+  await expect(mainButton(page)).toBeEnabled({ timeout: 10_000 })
+  return { page, problems }
+}
+
+const mainButton = (p: Page) => p.locator('.rd-pill__main button')
+const status = (p: Page) => p.locator('.rd-shell').getAttribute('data-status')
+const speedChip = (p: Page) => p.locator('.rd-pill button[aria-label^="Speed:"]')
+const scrollButton = (p: Page) => p.getByRole('button', { name: 'Scroll to listening' })
+const NO_AUDIO: Audio = { playbackRate: Number.NaN, muted: false, paused: true, currentTime: 0, state: { status: 'none', index: -1 } }
+/** The offscreen audio's state; NO_AUDIO while the offscreen document (or its script) is not there yet, for polls. */
+const audio = (): Promise<Audio> =>
+  evalInOffscreen(h.context, () => (window as unknown as { __openspeech?: { audioState(): Audio } }).__openspeech?.audioState() ?? null)
+    .then((a) => a ?? NO_AUDIO, () => NO_AUDIO)
+const settings = () => h.sw.evaluate(async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as { speed?: number; autoSpeed?: boolean })
+/** The first span of the sentence being read is (partly) visible below the sticky header. */
+const readingInView = (p: Page) =>
+  p.evaluate(() => {
+    const el = document.querySelector('.textLayer span.os-reading')
+    if (!el) return false
+    const r = el.getBoundingClientRect()
+    return r.bottom > 48 && r.top < innerHeight
+  })
+const readingText = (p: Page) => p.locator('.textLayer span.os-reading').first().textContent()
+const span = (p: Page, text: string) => p.locator('.textLayer span').filter({ hasText: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) })
+
+test.describe('reader UI', () => {
+  test('renders dark and light with a white PDF page canvas', async () => {
+    h = await launchWithExtension()
+    for (const colorScheme of ['dark', 'light'] as const) {
+      const { page, problems } = await openViewer('text.pdf', { colorScheme })
+      await expect.poll(() => page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe(colorScheme)
+      await expect(page.locator('.os-page[data-page="1"] canvas')).toHaveCount(1)
+      // A corner pixel of the drawn page: white in both themes (the canvas is never themed).
+      await expect
+        .poll(() => page.locator('.os-page[data-page="1"] canvas').evaluate((c: HTMLCanvasElement) =>
+          [...c.getContext('2d')!.getImageData(4, 4, 1, 1).data].join(',')))
+        .toBe('255,255,255,255')
+      expect(problems).toEqual([])
+      await page.close()
+    }
+  })
+
+  test('every control of the pill has a name, and the main button shows a focus ring', async () => {
+    h = await launchWithExtension()
+    const { page, problems } = await openViewer('text.pdf')
+    const names = await page.locator('.rd-pill button').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim()))
+    expect(names.length).toBeGreaterThanOrEqual(7)
+    for (const n of names) expect(n).not.toBe('')
+    for (const name of ['Mute', 'Previous sentence', 'Play', 'Next sentence', 'Close player']) {
+      await expect(page.locator('.rd-pill').getByRole('button', { name, exact: true })).toBeVisible()
+    }
+    await expect(speedChip(page)).toHaveAccessibleName('Speed: 1')
+    await expect(page.locator('.rd-pill button[aria-label^="Voice:"]')).toHaveCount(1)
+    // Keyboard focus on the accent main button draws the focus ring (outline), wider than the default.
+    await page.getByRole('button', { name: 'Voice: default' }).focus()
+    await page.keyboard.press('Tab') // Previous (disabled) is skipped
+    await expect(mainButton(page)).toBeFocused()
+    const ring = await mainButton(page).evaluate((e) => {
+      const cs = getComputedStyle(e)
+      return { style: cs.outlineStyle, width: parseFloat(cs.outlineWidth) }
+    })
+    expect(ring).toEqual({ style: 'solid', width: 3 })
+    expect(problems).toEqual([])
+  })
+
+  test('Play from idle starts at the first page in view', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page, problems } = await openViewer('many-pages.pdf')
+    await page.locator('.os-page[data-page="5"]').evaluate((e) => e.scrollIntoView({ block: 'start' }))
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe('This is page 5 of the long document.')
+    expect(problems).toEqual([])
+  })
+
+  test('a speed preset reaches the audio without restarting the sentence, and persists across a reload', async () => {
+    h = await launchWithExtension({ audioMs: 6000 })
+    const { page, problems } = await openViewer('text.pdf')
+    await mainButton(page).click()
+    await expect.poll(async () => (await audio()).currentTime, { timeout: 5000 }).toBeGreaterThan(0.4)
+    const before = await audio()
+    const calls = h.mock.calls.length
+    await speedChip(page).click()
+    await page.getByRole('dialog', { name: 'Playback speed' }).getByRole('button', { name: '2×', exact: true }).click()
+    await expect.poll(async () => (await audio()).playbackRate).toBe(2)
+    const after = await audio()
+    expect(after.state.index).toBe(before.state.index)
+    expect(after.currentTime).toBeGreaterThanOrEqual(before.currentTime) // same audio, still going: not restarted
+    expect(after.paused).toBe(false)
+    expect(h.mock.calls.slice(calls).map((c) => c.input)).not.toContain(h.mock.calls[0]!.input) // not synthesised again
+    await expect.poll(async () => (await settings()).speed).toBe(2)
+    await page.keyboard.press('Escape')
+    await page.reload()
+    await expect(mainButton(page)).toBeEnabled({ timeout: 10_000 })
+    await expect(speedChip(page)).toHaveAccessibleName('Speed: 2')
+    expect(problems).toEqual([])
+  })
+
+  test('the speed popover: a vertical slider (max on top, ArrowUp faster) and the popovers clear the pill', async () => {
+    h = await launchWithExtension()
+    const { page, problems } = await openViewer('text.pdf')
+    const pillTop = (await page.locator('.rd-pill').boundingBox())!.y
+    await speedChip(page).click()
+    const dialog = page.getByRole('dialog', { name: 'Playback speed' })
+    await expect(dialog).not.toHaveCSS('opacity', '0')
+    const box = (await dialog.boundingBox())!
+    expect(box.y + box.height).toBeLessThanOrEqual(pillTop) // not over the pill
+    const slider = dialog.getByRole('slider', { name: 'Speed' })
+    expect(await slider.evaluate((e) => getComputedStyle(e).writingMode)).toBe('vertical-lr')
+    const s = (await slider.boundingBox())!
+    expect(s.height).toBeGreaterThan(s.width * 3)
+    const ticks = (await dialog.locator('.os-vslider__ticks').boundingBox())!
+    expect(Math.abs(ticks.y - s.y)).toBeLessThanOrEqual(1) // ticks span the track
+    expect(Math.abs(ticks.y + ticks.height - (s.y + s.height))).toBeLessThanOrEqual(1)
+    await slider.focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(speedChip(page)).toHaveAccessibleName('Speed: 1.05')
+    // The minimum is at the bottom: a click near the bottom of the track gives a slow speed, near the top a fast one.
+    await page.mouse.click(s.x + s.width / 2, s.y + s.height - 3)
+    await expect.poll(async () => Number(await slider.inputValue())).toBeLessThan(0.7)
+    await page.mouse.click(s.x + s.width / 2, s.y + 3)
+    await expect.poll(async () => Number(await slider.inputValue())).toBeGreaterThan(2.8)
+    await page.keyboard.press('Escape')
+    await page.locator('.rd-pill button[aria-label^="Voice:"]').click()
+    const voices = (await page.getByRole('dialog', { name: 'Voices' }).boundingBox())!
+    expect(voices.y + voices.height).toBeLessThanOrEqual(pillTop)
+    expect(problems).toEqual([])
+  })
+
+  test('mute mutes the offscreen audio and playback goes on', async () => {
+    h = await launchWithExtension({ audioMs: 6000 })
+    const { page, problems } = await openViewer('text.pdf')
+    await mainButton(page).click()
+    await expect.poll(async () => (await audio()).currentTime, { timeout: 5000 }).toBeGreaterThan(0.2)
+    await page.getByRole('button', { name: 'Mute', exact: true }).click()
+    await expect.poll(async () => (await audio()).muted).toBe(true)
+    const t = (await audio()).currentTime
+    await expect.poll(async () => (await audio()).currentTime).toBeGreaterThan(t + 0.3)
+    expect(await status(page)).toBe('playing')
+    await expect(page.getByRole('button', { name: 'Unmute', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    expect(problems).toEqual([])
+  })
+
+  test('hover tints a sentence and a click jumps there (smoke)', async () => {
+    h = await launchWithExtension({ audioMs: 4000 })
+    const { page, problems } = await openViewer('text.pdf')
+    await mainButton(page).click()
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
+    const last = span(page, TEXT_PDF_LAST)
+    const plain = await last.evaluate((e) => getComputedStyle(e).backgroundColor)
+    await last.hover()
+    await expect(last).toHaveClass(/os-hover/)
+    expect(await last.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(plain)
+    await page.locator('.rd-header').hover()
+    await expect(page.locator('.os-hover')).toHaveCount(0)
+    await last.click()
+    await expect.poll(() => h.mock.calls.at(-1)?.input, { timeout: 5000 }).toBe(TEXT_PDF_LAST)
+    await expect.poll(() => readingText(page)).toBe(TEXT_PDF_LAST)
+    expect(problems).toEqual([])
+  })
+
+  test('"Scroll to listening" appears after scrolling away, brings the sentence back and resumes following', async () => {
+    h = await launchWithExtension({ audioMs: 1500 })
+    const { page, problems } = await openViewer('many-pages.pdf')
+    await mainButton(page).click()
+    await expect.poll(() => readingText(page), { timeout: 5000 }).toBe('This is page 1 of the long document.')
+    await expect(scrollButton(page)).toHaveCount(0)
+
+    await page.mouse.move(500, 300)
+    await page.mouse.wheel(0, 5000) // the user scrolls away
+    await expect(scrollButton(page)).toBeVisible({ timeout: 5000 })
+    const scrolled = await page.evaluate(() => scrollY)
+    // Following is paused: the next sentences do not pull the page back.
+    await expect.poll(() => readingText(page), { timeout: 10_000 }).toBe('This is page 3 of the long document.')
+    expect(await page.evaluate(() => scrollY)).toBe(scrolled)
+    expect(await readingInView(page)).toBe(false)
+    await expect(scrollButton(page)).toBeVisible()
+
+    await scrollButton(page).click()
+    await expect.poll(() => readingInView(page)).toBe(true)
+    await expect(scrollButton(page)).toHaveCount(0)
+    // Following again: the next sentence (on the next page) is scrolled into view by the viewer.
+    const now = await readingText(page)
+    await expect.poll(() => readingText(page), { timeout: 10_000 }).not.toBe(now)
+    await expect.poll(() => readingInView(page)).toBe(true)
+    await expect(scrollButton(page)).toHaveCount(0)
+    expect(problems).toEqual([])
+  })
+
+  test('auto speed: +0.05 per 650 words through the saved settings, the audio follows, no double count, capped', async () => {
+    test.setTimeout(120_000)
+    h = await launchWithExtension({ audioMs: 120 })
+    await h.setSettings({ autoSpeed: true, speed: 1 })
+    const { page, problems } = await openViewer('long.pdf')
+    const seen = new Set<number>()
+    const watch = async (): Promise<number> => {
+      const s = (await settings()).speed!
+      seen.add(s)
+      return s
+    }
+    await mainButton(page).click()
+    // long.pdf: 35-word sentences, so 650 words are crossed at sentence 18 (0-based) and 1,300 at sentence 37.
+    await expect.poll(watch, { timeout: 30_000, intervals: [50] }).toBe(1.05)
+    await expect.poll(async () => (await audio()).playbackRate, { intervals: [50] }).toBeGreaterThanOrEqual(1.05)
+    // Jump back to the start: the sentences read again are not counted a second time.
+    await page.locator('.textLayer span').filter({ hasText: /^Sentence 0 / }).click()
+    await expect.poll(() => h.mock.calls.filter((c) => c.input.startsWith('Sentence 0 ')).length, { timeout: 10_000 }).toBe(2)
+    await expect.poll(() => status(page), { timeout: 60_000 }).toBe('idle') // read to the end
+    expect(await watch()).toBe(1.1) // 1,400 words: two boundaries (a double count would give 1.15)
+    expect([...seen].sort()).toEqual([1, 1.05, 1.1])
+    await expect.poll(async () => (await audio()).playbackRate).toBe(1.1)
+
+    // The cap: from 2.45 the first boundary gives 2.5 and the second changes nothing.
+    await h.setSettings({ speed: 2.45 })
+    await expect(speedChip(page)).toHaveAccessibleName('Speed: 2.45')
+    await page.locator('.os-page[data-page="1"]').evaluate((e) => e.scrollIntoView({ block: 'start' }))
+    await mainButton(page).click()
+    await expect.poll(() => status(page), { timeout: 5000 }).not.toBe('idle')
+    await expect.poll(() => status(page), { timeout: 60_000 }).toBe('idle')
+    expect((await settings()).speed).toBe(AUTO_SPEED_CAP)
+    await expect.poll(async () => (await audio()).playbackRate).toBe(AUTO_SPEED_CAP)
+    expect(problems).toEqual([])
+  })
+})
