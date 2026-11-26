@@ -89,7 +89,15 @@ describe('groupIntoParagraphs', () => {
       { str: '  ', transform: [12, 0, 0, 12, 200, 700], width: 6, height: 12 },
     ]
     const paras = groupIntoParagraphs(3, items)
-    expect(paras).toEqual([{ page: 3, text: 'Only real text.', itemIndexes: [1], ranges: [{ itemIndex: 1, start: 0, end: 15, raw: 'Only real text.' }] }])
+    expect(paras).toEqual([
+      {
+        page: 3,
+        text: 'Only real text.',
+        itemIndexes: [1],
+        ranges: [{ itemIndex: 1, start: 0, end: 15, raw: 'Only real text.' }],
+        box: { x0: 72, x1: 162, top: 712, bottom: 700, h: 12 },
+      },
+    ])
   })
 
   it('handles a single-line page and an empty page', () => {
@@ -159,6 +167,48 @@ describe('groupIntoParagraphs on ordinary single-column layouts', () => {
       item('continues on the next line.', 72, 688, 10, 140),
     ])
     expect(paras.map((p) => p.text)).toEqual(['This line has one BIG word inside it and continues on the next line.'])
+    expect(paras[0]!.box!.h).toBe(10) // the height most characters are set in, not the largest
+    expect(paras[0]!.box!.top).toBe(714) // the BIG word: 700 + 14
+  })
+
+  it('box covers the paragraph pieces: top = highest baseline + height, bottom = lowest baseline', () => {
+    const [p] = groupIntoParagraphs(1, [
+      item('First line of it', 80, 700, 12, 100),
+      item('and a longer second line', 72, 686, 12, 150),
+      item('end.', 72, 672, 12, 20),
+    ])
+    expect(p!.box).toEqual({ x0: 72, x1: 222, top: 712, bottom: 672, h: 12 })
+  })
+
+  it('box.h is the height most characters are set in, and a raised small piece does not raise the top', () => {
+    const [p] = groupIntoParagraphs(1, [
+      item('showed a strong effect', 72, 700, 12, 130),
+      item('3', 202, 704, 6.5, 3.5),
+      item('across all groups.', 209, 700, 12, 100),
+    ])
+    expect(p!.box).toEqual({ x0: 72, x1: 309, top: 712, bottom: 700, h: 12 })
+  })
+
+  it('the raised small "3" after "effect" has sup: true; the other ranges do not', () => {
+    const [p] = groupIntoParagraphs(1, [
+      item('showed a strong effect', 72, 700, 12, 130),
+      item('3', 202, 704, 6.5, 3.5), // raised by 4
+      item('across all groups.', 209, 700, 12, 100),
+    ])
+    expect(p!.ranges!.map((r) => r.sup)).toEqual([undefined, true, undefined])
+    expect(p!.text).toBe('showed a strong effect3 across all groups.')
+  })
+
+  it('a lowered subscript and a small piece on the baseline are not sup', () => {
+    const [p] = groupIntoParagraphs(1, [
+      item('Water is H', 72, 700, 12, 60),
+      item('2', 132, 697, 7, 4), // lowered by 3
+      item('O and', 136, 700, 12, 30),
+      item('SMALL', 170, 700, 7, 25), // small but on the baseline
+      item('CAPS', 199, 701, 7, 20), // small, 1 unit of baseline jitter (under 0.1 x 12)
+      item('here.', 223, 700, 12, 30),
+    ])
+    expect(p!.ranges!.some((r) => r.sup)).toBe(false)
   })
 
   it('stays fast on 20,000 items (no quadratic step)', () => {

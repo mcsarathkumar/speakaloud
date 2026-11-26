@@ -2,8 +2,11 @@
 // fragments, and the reading-order streams (full-width bands, then each band column by column). Pure.
 import { markerKind } from './list-marker'
 
-/** One PDF.js text item, normalised: `str` is its whitespace-collapsed text, x0/x1 its horizontal extent, y its baseline. */
-export interface Piece { index: number; raw: string; str: string; lead: boolean; trail: boolean; x0: number; x1: number; y: number; h: number }
+/**
+ * One PDF.js text item, normalised: `str` is its whitespace-collapsed text, x0/x1 its horizontal extent, y its baseline.
+ * `sup`: a small piece raised above the baseline of the row it joined (pdf-text.ts rows()).
+ */
+export interface Piece { index: number; raw: string; str: string; lead: boolean; trail: boolean; x0: number; x1: number; y: number; h: number; sup?: true }
 /** A run of pieces on one row with no gap wider than FRAGMENT_GAP median heights. */
 export interface Fragment { pieces: Piece[]; x0: number; x1: number; y: number; h: number }
 export interface Gutter { start: number; end: number }

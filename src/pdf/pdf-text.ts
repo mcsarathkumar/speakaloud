@@ -4,7 +4,10 @@
 // Heuristics (v1) and their limits:
 // - Rows: items whose baselines (transform[5]) are within half an item height of each other share a row. Small items
 //   (under 0.75x the median height: footnote markers, exponents, subscripts) then join the nearest row whose baseline
-//   they sit within (0.7x its height above, 0.35x below), so "effect¹" and "mc²" read inline.
+//   they sit within (0.7x its height above, 0.35x below), so "effect¹" and "mc²" read inline. One raised by more than
+//   0.1x the row height is marked `sup` on its range (skip-blocks.ts and skip-text.ts use it for footnote references;
+//   an exponent is marked too).
+// - Box: each paragraph records its extent (`box`, PDF units, y up) and the height most of its characters are set in.
 // - Fragments: a row splits where the horizontal gap between two items exceeds one median text height (wider than
 //   any word space), so the two columns of a row become two fragments.
 // - Columns: gaps in the x-projection of "narrow" fragments (narrower than 60% of the text width) that are at least one
@@ -45,10 +48,15 @@ import { lineMarker, type ListMarker } from './list-marker'
 export { markerKind, type ListMarker } from './list-marker'
 
 export interface PdfTextItem { str: string; transform: number[]; width: number; height: number; hasEOL?: boolean }
-/** Where one text-layer item's text sits in its paragraph's text (`end` exclusive); `raw` is the item's own `str`. */
-export interface PdfItemRange { itemIndex: number; start: number; end: number; raw?: string }
+/**
+ * Where one text-layer item's text sits in its paragraph's text (`end` exclusive); `raw` is the item's own `str`.
+ * `sup`: the item is a small piece raised above its row's baseline (a footnote reference or an exponent).
+ */
+export interface PdfItemRange { itemIndex: number; start: number; end: number; raw?: string; sup?: true }
+/** A paragraph's extent in PDF units, y up (top > bottom): top = highest baseline + its height, bottom = lowest baseline. h = dominant height. */
+export interface ParaBox { x0: number; x1: number; top: number; bottom: number; h: number }
 /** itemIndexes index into that page's items. `ranges` (same items, reading order) maps the text back to them. */
-export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[]; marker?: ListMarker }
+export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[]; marker?: ListMarker; box?: ParaBox }
 
 
 const ROW_TOLERANCE = 0.5 // of the smaller height
@@ -57,6 +65,7 @@ const HEADING_RATIO = 1.3
 const SMALL = 0.75 // of the median height: superscripts, subscripts, footnote markers
 const SUPER_RISE = 0.7 // of the row height
 const SUB_DROP = 0.35
+const SUP_MIN = 0.1 // of the row height: a small piece raised by more than this is `sup` (not baseline jitter)
 
 function median(xs: number[], lower = false): number {
   if (xs.length === 0) return 0
@@ -129,8 +138,11 @@ function rows(pieces: Piece[], medH: number): Piece[][] {
   if (normal.length) {
     for (const p of small) {
       const row = hostRow(out, p)
-      if (row) row.pieces.push(p)
-      else stray.push(p)
+      if (!row) stray.push(p)
+      else {
+        if (p.y > row.y + SUP_MIN * row.h) p.sup = true
+        row.pieces.push(p)
+      }
     }
   }
   const all = stray.length ? [...out, ...groupRows(stray)] : out
@@ -207,10 +219,18 @@ function assemble(page: number, paraLines: Line[], marker: ListMarker | null): P
       }
       const start = text.length
       text += p.str
-      ranges.push({ itemIndex: p.index, start, end: text.length, raw: p.raw })
+      ranges.push({ itemIndex: p.index, start, end: text.length, raw: p.raw, ...(p.sup ? { sup: true as const } : {}) })
     })
   }
-  const para: PdfParagraph = { page, text, itemIndexes: ranges.map((r) => r.itemIndex), ranges }
+  const all = paraLines.flatMap((l) => l.pieces)
+  const box: ParaBox = { x0: Infinity, x1: -Infinity, top: -Infinity, bottom: Infinity, h: dominant(all).h }
+  for (const p of all) {
+    box.x0 = Math.min(box.x0, p.x0)
+    box.x1 = Math.max(box.x1, p.x1)
+    box.top = Math.max(box.top, p.y + p.h)
+    box.bottom = Math.min(box.bottom, p.y)
+  }
+  const para: PdfParagraph = { page, text, itemIndexes: ranges.map((r) => r.itemIndex), ranges, box }
   if (marker) para.marker = marker
   return para
 }
