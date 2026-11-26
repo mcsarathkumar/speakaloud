@@ -1,6 +1,7 @@
 // Sentence-exact bands in real Chrome (mock Ollama): the reading band and the hover tint start at the sentence's first
 // word and end after its last character, mid-line, when sentences share a line (tests/fixtures/shared-line.pdf,
-// scripts/make-pdf-fixtures.mjs). Geometry comes from real layout: DOM Range rects of the words in the text layer.
+// scripts/make-pdf-fixtures.mjs), and a list item's band covers its marker and stops before the next item
+// (tests/fixtures/list.pdf). Geometry comes from real layout: DOM Range rects of the words in the text layer.
 import { expect, test, type Page } from '@playwright/test'
 import { launchWithExtension } from './fixtures'
 
@@ -19,13 +20,13 @@ test.afterEach(async () => {
   await h?.close()
 })
 
-async function open(): Promise<{ page: Page; problems: string[] }> {
+async function open(fixture = 'shared-line.pdf'): Promise<{ page: Page; problems: string[] }> {
   const page = await h.context.newPage()
   const problems: string[] = []
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
   await page.setViewportSize({ width: 1100, height: 800 })
-  await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('shared-line.pdf'))}`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`)
   await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 })
   await expect(page.locator('.os-page[data-page="1"] .textLayer span').first()).toBeAttached({ timeout: 5000 })
   return { page, problems }
@@ -55,6 +56,15 @@ const spanRect = (p: Page, word: string): Promise<Rect> =>
     const b = span.getBoundingClientRect()
     return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }
   }, word)
+
+/** The client rect of the text-layer span whose whole text is `text` (a list marker such as "3."). */
+const exactSpanRect = (p: Page, text: string): Promise<Rect> =>
+  p.evaluate((t) => {
+    const span = [...document.querySelectorAll('.textLayer span')].find((s) => s.textContent === t)
+    if (!span) throw new Error(`no span "${t}"`)
+    const b = span.getBoundingClientRect()
+    return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }
+  }, text)
 
 /** The drawn bands of `kind`, top to bottom. */
 const bands = (p: Page, kind: 'hover' | 'reading'): Promise<Rect[]> =>
@@ -146,6 +156,28 @@ test.describe('sentence-exact bands', () => {
     expect(band.top).toBeLessThanOrEqual(th.top)
     expect(band.bottom).toBeGreaterThanOrEqual(may.bottom)
     expect(band.right).toBeGreaterThanOrEqual(may.right)
+    expect(problems).toEqual([])
+  })
+
+  test('list items: the band of item 2 covers its marker and ends before marker "3."', async () => {
+    h = await launchWithExtension({ audioMs: 4000 })
+    const { page, problems } = await open('list.pdf')
+    const against = await wordRect(page, 'Against')
+    await page.mouse.click(centre(against).x, centre(against).y) // idle: starts reading at item 2
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe('2. Against this fees, Venu agrees to sell the land after 6 months to Ajay')
+    await expect.poll(async () => (await bands(page, 'reading')).length).toBe(1)
+    const band = (await bands(page, 'reading'))[0]!
+    const two = await exactSpanRect(page, '2.')
+    const three = await exactSpanRect(page, '3.')
+    expect(band.left).toBeLessThanOrEqual(two.left)
+    // One band, on item 2's line only: it ends at that line's text plus the band padding (3 px), never on the "3." line.
+    // At this 14 pt pitch the text boxes of adjacent lines touch, so the padding alone reaches 1 to 3 px past the top
+    // of the "3." span; the old bug drew a whole band box over "3.".
+    expect(band.bottom).toBeLessThanOrEqual(Math.max(two.bottom, against.bottom) + 3.5)
+    expect(band.bottom).toBeLessThan((three.top + three.bottom) / 2)
+    // The bullet item is read without its "o".
+    await expect.poll(() => h.mock.calls.some((c) => c.input === 'Spot markets settle now'), { timeout: 10_000 }).toBe(true)
+    expect(h.mock.calls.some((c) => /^o\b/.test(c.input))).toBe(false)
     expect(problems).toEqual([])
   })
 })

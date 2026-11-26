@@ -14,6 +14,12 @@
 //   shared-line.pdf 1 page, one paragraph of 4 lines where sentences share lines: line 1 holds two whole sentences
 //                  ("Alpha ... sentence. Bravo ... one."), line 3 ends one sentence and starts the next ("on the next.
 //                  Delta follows."), and line 4 has a raised small "th" (a superscript: "the 26th of May").
+//   list.pdf       3 pages, each with a running header ("Chapter 3 Options and Futures" at x 72 and "Study notes" at
+//                  x 500, 9 pt, y 760) and a centred page number (10 pt, y 40). Page 1: an intro line at x 72, then a
+//                  numbered list as a word processor writes it: markers "1." "2." "3." as separate runs at x 90, item
+//                  text at x 108 on the same 14 pt pitch (items 1 and 3 wrap to a second line at x 108); "Bullets
+//                  follow."; items marked "o", "\x95" (a bullet) and "a)"; then the prose line "He scored 3. Then he left.
+//                  In 2009 prices rose 2. The next year fell." (one run). Pages 2 and 3 have one body sentence each.
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -78,6 +84,46 @@ function sharedLinePdf() {
     FONT,
     page(5),
     stream(content),
+  ])
+}
+
+/** Text runs [x, y, text, size] (Helvetica). */
+const runs = (list) => list.map(([x, y, t, size = 12]) => `BT /F1 ${size} Tf ${x} ${y} Td (${esc(t)}) Tj ET`).join('\n')
+
+function listPdf() {
+  const furniture = (n) => [
+    [72, 760, 'Chapter 3 Options and Futures', 9],
+    [500, 760, 'Study notes', 9],
+    [303, 40, String(n), 10],
+  ]
+  const page1 = [
+    [72, 716, 'Consider the following agreement between two parties:'],
+    [90, 702, '1.'],
+    [108, 702, 'Ajay pays an upfront fee of Rs.50,000 to Venu, which Venu'],
+    [108, 688, 'keeps whatever Ajay pays'],
+    [90, 674, '2.'],
+    [108, 674, 'Against this fees, Venu agrees to sell the land after 6 months to Ajay'],
+    [90, 660, '3.'],
+    [108, 660, 'The price of the sale( which will take place after 6 months) is fixed'],
+    [108, 646, 'today at Rs.500,000/-'],
+    [72, 618, 'Bullets follow.'],
+    [90, 604, 'o'],
+    [108, 604, 'Spot markets settle now'],
+    [90, 590, '\x95'],
+    [108, 590, 'Forward markets settle later'],
+    [90, 576, 'a)'],
+    [108, 576, 'An option is a right, not a duty'],
+    [72, 548, 'He scored 3. Then he left. In 2009 prices rose 2. The next year fell.'],
+  ]
+  const bodies = [page1, [[72, 716, 'Page two explains how futures are settled each day.']], [[72, 716, 'Page three ends the chapter.']]]
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R 5 0 R 6 0 R] /Count 3 >>',
+    FONT,
+    page(7),
+    page(8),
+    page(9),
+    ...bodies.map((b, i) => stream(runs([...furniture(i + 1), ...b]))),
   ])
 }
 
@@ -190,5 +236,6 @@ writeFileSync(path.join(OUT, 'many-pages.pdf'), manyPagesPdf(20))
 writeFileSync(path.join(OUT, '100%.pdf'), textPdf())
 writeFileSync(path.join(OUT, 'long.pdf'), longPdf())
 writeFileSync(path.join(OUT, 'shared-line.pdf'), sharedLinePdf())
+writeFileSync(path.join(OUT, 'list.pdf'), listPdf())
 writeFileSync(path.join(OUT, 'not-a-pdf.pdf'), 'This is a plain text file with a .pdf name, not a PDF.\n')
-console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf, long.pdf, shared-line.pdf and not-a-pdf.pdf to', OUT)
+console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf, long.pdf, shared-line.pdf, list.pdf and not-a-pdf.pdf to', OUT)

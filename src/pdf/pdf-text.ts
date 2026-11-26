@@ -1,5 +1,5 @@
-// PDF text model: turns PDF.js text-content items of one page into paragraphs in reading order, and paragraphs into
-// the sentence items the reader plays plus, per sentence, the text-layer items to highlight. Pure: no DOM, no PDF.js.
+// PDF text model: turns PDF.js text-content items of one page into paragraphs in reading order (pdf-items.ts turns
+// paragraphs into the sentence items the reader plays). Pure: no DOM, no PDF.js.
 //
 // Heuristics (v1) and their limits:
 // - Rows: items whose baselines (transform[5]) are within half an item height of each other share a row. Small items
@@ -13,25 +13,35 @@
 //   the other side), so a centered heading or page number over short lines is not a column. A fragment crossing a
 //   gutter (a title or a full-width figure caption) is "spanning". Fragments are read top to bottom in bands:
 //   consecutive spanning fragments form one stream; the non-spanning fragments between them are read column by
-//   column (left column, then right). Limits: tables, side notes, ragged layouts and pages whose columns have
-//   different vertical offsets can come out in a different order; rotated text is treated as horizontal.
+//   column (left column, then right). A fragment that is a single list marker ("1." or a bullet set apart by a wide
+//   hanging indent) is not counted as narrow, so a column of markers is not a column of text. Limits: tables, side
+//   notes, ragged layouts and pages whose columns have different vertical offsets can come out in a different order;
+//   rotated text is treated as horizontal.
 // - Paragraphs: within a stream, a new paragraph starts when the gap between two lines' baselines exceeds 1.5x the
 //   page's (lower) median line gap (with fewer than two gaps: 1.5x of 1.2x the median text height), or when the text
 //   height most of the line is set in changes by more than 30% (a heading; one larger word does not count). A column
 //   or band change always starts a new paragraph, so a paragraph that continues into the next column is read as two.
 //   Paragraphs never continue across pages (v1).
+// - List items: a line also starts a new paragraph when its first piece is a separate list marker (ordinal: 1-3
+//   digits, one letter or a Roman numeral, followed by "." or ")", optionally after "("; bullet: one of the glyphs in
+//   BULLETS, including a lone "o"/"O" and the Symbol/Wingdings private-use bullets) and the next piece on the line
+//   starts at least 0.4 median heights to its right (word spaces are about 0.25 to 0.33 em). Only the line start is
+//   tested, so "prices rose 2. The" inside a run never matches. The paragraph records the marker (`marker`), so items
+//   can include it in the band and speak ordinals but not bullets. Limits: a marker in the same text run as its text
+//   ("3. The price ..." as one run) is not detected; a list continuing into the next column or page is read as
+//   separate paragraphs, as any paragraph is; a line that happens to start with a separate "2." followed by a gap of
+//   0.4 em or more (justified text, one run per word) starts a paragraph.
 // - Dehyphenation: a line ending in letter + "-" followed by a line starting with a lowercase letter is joined without
 //   the hyphen ("exam-" + "ple" -> "example"); otherwise the hyphen stays ("Jean-" + "Pierre", "COVID-" + "19"). A genuine
 //   lowercase compound broken at its hyphen ("well-" + "known") loses its hyphen.
-import { segmentText } from '../text/segment'
-import type { SentenceItem } from '../shared/types'
-import { sentenceParts, type ItemPart } from './text-offsets'
 
 export interface PdfTextItem { str: string; transform: number[]; width: number; height: number; hasEOL?: boolean }
 /** Where one text-layer item's text sits in its paragraph's text (`end` exclusive); `raw` is the item's own `str`. */
 export interface PdfItemRange { itemIndex: number; start: number; end: number; raw?: string }
+/** A list marker at the start of a paragraph: `end` is the offset just after it in the paragraph's text. */
+export interface ListMarker { end: number; kind: 'ordinal' | 'bullet' }
 /** itemIndexes index into that page's items. `ranges` (same items, reading order) maps the text back to them. */
-export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[] }
+export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[]; marker?: ListMarker }
 
 interface Piece { index: number; raw: string; str: string; lead: boolean; trail: boolean; x0: number; x1: number; y: number; h: number }
 interface Fragment { pieces: Piece[]; x0: number; x1: number; y: number; h: number }
@@ -46,6 +56,17 @@ const SMALL = 0.75 // of the median height: superscripts, subscripts, footnote m
 const SUPER_RISE = 0.7 // of the row height
 const SUB_DROP = 0.35
 const MAX_GUTTER_CHECKS = 3
+const MARKER_GAP = 0.4 // median heights between a list marker and its text
+
+const ORDINAL = /^\(?(?:\d{1,3}|[a-zA-Z]|[ivxlcdm]{1,6}|[IVXLCDM]{1,6})[.)]$/
+/** Bullet glyphs, a lone "o"/"O", and the Symbol/Wingdings private-use bullets (U+F0B7, U+F0A7, U+F0D8, U+F076). */
+const BULLETS = new Set(['•', '◦', '▪', '▫', '●', '○', '·', '∙', '‣', '⁃', '■', '□', '–', '—', '*', '-', 'o', 'O', '\uf0b7', '\uf0a7', '\uf0d8', '\uf076'])
+
+/** The kind of list marker `str` (a whole, trimmed text piece) is, or null. A letter is an ordinal only with "." or ")". */
+export function markerKind(str: string): ListMarker['kind'] | null {
+  if (BULLETS.has(str)) return 'bullet'
+  return ORDINAL.test(str) ? 'ordinal' : null
+}
 
 function median(xs: number[], lower = false): number {
   if (xs.length === 0) return 0
@@ -192,7 +213,8 @@ function gutters(frags: Fragment[], medH: number): Gutter[] {
     left = Math.min(left, f.x0)
     right = Math.max(right, f.x1)
   }
-  const narrow = frags.filter((f) => f.x1 - f.x0 < NARROW * (right - left)).sort((a, b) => a.x0 - b.x0)
+  const lone = (f: Fragment) => f.pieces.length === 1 && markerKind(f.pieces[0]!.str) !== null
+  const narrow = frags.filter((f) => f.x1 - f.x0 < NARROW * (right - left) && !lone(f)).sort((a, b) => a.x0 - b.x0)
   // Sorted by x0, every fragment before index i ends at or before the running end: before = i, after = n - i.
   const candidates: { g: Gutter; i: number }[] = []
   let end = -Infinity
@@ -258,7 +280,15 @@ function lines(stream: Fragment[]): Line[] {
   return out
 }
 
-function assemble(page: number, paraLines: Line[]): PdfParagraph {
+/** The list marker a line starts with: a separate marker piece followed by a gap of at least 0.4 median heights. */
+function lineMarker(line: Line, medH: number): ListMarker | null {
+  const [first, next] = line.pieces
+  if (!first || !next || next.x0 - first.x1 < MARKER_GAP * medH) return null
+  const kind = markerKind(first.str)
+  return kind ? { end: first.str.length, kind } : null
+}
+
+function assemble(page: number, paraLines: Line[], marker: ListMarker | null): PdfParagraph {
   let text = ''
   const ranges: PdfItemRange[] = []
   for (const line of paraLines) {
@@ -283,7 +313,9 @@ function assemble(page: number, paraLines: Line[]): PdfParagraph {
       ranges.push({ itemIndex: p.index, start, end: text.length, raw: p.raw })
     })
   }
-  return { page, text, itemIndexes: ranges.map((r) => r.itemIndex), ranges }
+  const para: PdfParagraph = { page, text, itemIndexes: ranges.map((r) => r.itemIndex), ranges }
+  if (marker) para.marker = marker
+  return para
 }
 
 /** One page's text items -> paragraphs in reading order. Items with an empty or blank `str` are ignored. */
@@ -301,42 +333,19 @@ export function groupIntoParagraphs(page: number, items: PdfTextItem[]): PdfPara
   const out: PdfParagraph[] = []
   for (const ls of lineGroups) {
     let cur: Line[] = []
+    let marker: ListMarker | null = null
     for (const line of ls) {
       const prev = cur.at(-1)
       const ratio = prev ? Math.max(prev.h, line.h) / Math.min(prev.h, line.h) : 1
-      if (prev && (prev.y - line.y > PARAGRAPH_GAP * reference || ratio > HEADING_RATIO)) {
-        out.push(assemble(page, cur))
+      const lm = lineMarker(line, medH)
+      if (prev && (prev.y - line.y > PARAGRAPH_GAP * reference || ratio > HEADING_RATIO || lm)) {
+        out.push(assemble(page, cur, marker))
         cur = []
       }
+      if (cur.length === 0) marker = lm
       cur.push(line)
     }
-    if (cur.length) out.push(assemble(page, cur))
+    if (cur.length) out.push(assemble(page, cur, marker))
   }
   return out
-}
-
-/** One sentence's page, the text-layer items it covers and, with ranges, the exact part of each (text-offsets.ts). */
-export interface PdfSentenceSpan { page: number; itemIndexes: number[]; parts?: ItemPart[] }
-
-/**
- * Paragraphs (all pages, in order) -> the sentences to read and, for sentence i, the page and text-layer items it
- * covers (the items whose character range overlaps the sentence) with the raw character range of each. `items[i].id
- * === i`; `paragraph` counts the non-empty paragraphs. Without `ranges` a sentence maps to all of its paragraph's
- * items, whole.
- */
-export function buildPdfItems(paras: PdfParagraph[]): { items: SentenceItem[]; spans: PdfSentenceSpan[] } {
-  const items: SentenceItem[] = []
-  const spans: PdfSentenceSpan[] = []
-  let paragraph = 0
-  for (const p of paras) {
-    const segs = segmentText(p.text)
-    if (segs.length === 0) continue
-    for (const s of segs) {
-      const parts = p.ranges ? sentenceParts(p.ranges, s.start, s.end) : []
-      items.push({ id: items.length, text: s.text, paragraph })
-      spans.push(parts.length ? { page: p.page, itemIndexes: parts.map((x) => x.itemIndex), parts } : { page: p.page, itemIndexes: [...p.itemIndexes] })
-    }
-    paragraph++
-  }
-  return { items, spans }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildPdfItems, groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from '../../src/pdf/pdf-text'
+import { groupIntoParagraphs, markerKind, type PdfParagraph, type PdfTextItem } from '../../src/pdf/pdf-text'
+import { buildPdfItems } from '../../src/pdf/pdf-items'
 
 /** A text item at (x, y) (PDF user space: y grows upwards), font size `h`, ~0.5 em per character. */
 const item = (str: string, x: number, y: number, h = 12, width = str.length * h * 0.5): PdfTextItem => ({
@@ -197,7 +198,8 @@ describe('buildPdfItems', () => {
 
   it('maps a sentence spanning two items to both item indexes, and others to only their items (with exact parts)', () => {
     const { spans } = buildPdfItems([...page1, ...page2])
-    expect(spans).toEqual([
+    expect(spans.every((s) => s.source !== undefined)).toBe(true) // `source` is checked in 'records the source slice ...'
+    expect(spans.map(({ page, itemIndexes, parts }) => ({ page, itemIndexes, parts }))).toEqual([
       { page: 1, itemIndexes: [0, 1], parts: [{ itemIndex: 0, from: 0, to: 31 }, { itemIndex: 1, from: 0, to: 32 }] },
       // "The second paragraph has two sentences. It": sentence 1 ends at the full stop, sentence 2 starts at "It".
       { page: 1, itemIndexes: [2], parts: [{ itemIndex: 2, from: 0, to: 39 }] },
@@ -227,5 +229,190 @@ describe('buildPdfItems', () => {
   it('skips empty paragraphs and returns nothing for none', () => {
     expect(buildPdfItems([])).toEqual({ items: [], spans: [] })
     expect(buildPdfItems([{ page: 1, text: '   ', itemIndexes: [] }])).toEqual({ items: [], spans: [] })
+  })
+})
+
+/** Page 1 of tests/fixtures/list.pdf as PDF.js reports it: markers are separate runs, then a blank run, then the text. */
+const LIST = [
+  item('Consider the following agreement between two parties:', 72, 716),
+  item('1.', 90, 702, 12, 10),
+  item(' ', 100, 702, 12, 8),
+  item('Ajay pays an upfront fee of Rs.50,000 to Venu, which Venu', 108, 702),
+  item('keeps whatever Ajay pays', 108, 688),
+  item('2.', 90, 674, 12, 10),
+  item(' ', 100, 674, 12, 8),
+  item('Against this fees, Venu agrees to sell the land after 6 months to Ajay', 108, 674),
+  item('3.', 90, 660, 12, 10),
+  item(' ', 100, 660, 12, 8),
+  item('The price of the sale( which will take place after 6 months) is fixed', 108, 660),
+  item('today at Rs.500,000/-', 108, 646),
+]
+const ITEM3 = '3. The price of the sale( which will take place after 6 months) is fixed today at Rs.500,000/-'
+const BULLETS = [
+  item('Bullets follow.', 72, 618),
+  item('o', 90, 604, 12, 6.7),
+  item('Spot markets settle now', 108, 604),
+  item('\u2022', 90, 590, 12, 4.2),
+  item('Forward markets settle later', 108, 590),
+  item('\uf0b7', 90, 576, 12, 4.2),
+  item('Options settle at expiry', 108, 576),
+  item('a)', 90, 562, 12, 10.7),
+  item('An option is a right, not a duty', 108, 562),
+]
+const PROSE = item('He scored 3. Then he left. In 2009 prices rose 2. The next year fell.', 72, 700)
+
+describe('list markers', () => {
+  it('starts a paragraph at each separate ordinal marker', () => {
+    const paras = groupIntoParagraphs(1, LIST)
+    expect(paras).toHaveLength(4)
+    expect(paras[1]!.text.startsWith('1. Ajay')).toBe(true)
+    expect(paras[1]!.text.endsWith('whatever Ajay pays')).toBe(true)
+    expect(paras[1]!.marker).toEqual({ end: 2, kind: 'ordinal' })
+    expect(paras[0]!.marker).toBeUndefined()
+  })
+
+  it('keeps wrapped continuation lines in their item', () => {
+    const paras = groupIntoParagraphs(1, LIST)
+    expect(paras[3]!.text).toBe(ITEM3)
+    expect(paras[3]!.marker).toEqual({ end: 2, kind: 'ordinal' })
+  })
+
+  it('bullets and lettered items each start a paragraph', () => {
+    const paras = groupIntoParagraphs(1, BULLETS)
+    expect(paras.map((p) => p.text)).toEqual([
+      'Bullets follow.',
+      'o Spot markets settle now',
+      '\u2022 Forward markets settle later',
+      '\uf0b7 Options settle at expiry',
+      'a) An option is a right, not a duty',
+    ])
+    expect(paras.map((p) => p.marker)).toEqual([
+      undefined,
+      { end: 1, kind: 'bullet' },
+      { end: 1, kind: 'bullet' },
+      { end: 1, kind: 'bullet' },
+      { end: 2, kind: 'ordinal' },
+    ])
+  })
+
+  it('inline "rose 2. The" in one piece is not a marker', () => {
+    const paras = groupIntoParagraphs(1, [PROSE])
+    expect(paras).toHaveLength(1)
+    expect(paras[0]!.marker).toBeUndefined()
+  })
+
+  it('a line starting with a separate "2." at word spacing (0.25 em) is not a marker', () => {
+    const paras = groupIntoParagraphs(1, [
+      item('The price went up by', 72, 700),
+      item('2.', 72, 686, 12, 10),
+      item('percent in the year.', 85, 686), // 3 units = 0.25 em after "2."
+    ])
+    expect(paras).toHaveLength(1)
+    expect(paras[0]!.marker).toBeUndefined()
+  })
+
+  it('markers with a wide hanging indent (1.5 em) do not form a column', () => {
+    // Marker ends at x 100, text starts at x 118: wider than a fragment gap, so marker and text are separate fragments,
+    // and the markers alone would look like a narrow column left of the item texts.
+    const paras = groupIntoParagraphs(1, [
+      item('An intro line that runs across the whole width of the text block.', 72, 716, 12, 400),
+      item('1.', 90, 702, 12, 10),
+      item('First item text that is long enough', 118, 702),
+      item('2.', 90, 688, 12, 10),
+      item('Second item text that is long enough', 118, 688),
+      item('3.', 90, 674, 12, 10),
+      item('Third item text that is long enough', 118, 674),
+    ])
+    expect(paras.map((p) => p.text)).toEqual([
+      'An intro line that runs across the whole width of the text block.',
+      '1. First item text that is long enough',
+      '2. Second item text that is long enough',
+      '3. Third item text that is long enough',
+    ])
+  })
+
+  it('two columns with a list each read left items then right items', () => {
+    const left = (n: number, y: number) => [item(`${n}.`, 50, y, 12, 10), item(`Left item ${n} text.`, 68, y, 12, 150)]
+    const right = (n: number, y: number) => [item(`${n}.`, 320, y, 12, 10), item(`Right item ${n} text.`, 338, y, 12, 150)]
+    const items = [...left(1, 700), ...right(1, 700), ...left(2, 686), ...right(2, 686), ...left(3, 672), ...right(3, 672)]
+    expect(groupIntoParagraphs(1, items).map((p) => p.text)).toEqual([
+      '1. Left item 1 text.',
+      '2. Left item 2 text.',
+      '3. Left item 3 text.',
+      '1. Right item 1 text.',
+      '2. Right item 2 text.',
+      '3. Right item 3 text.',
+    ])
+  })
+
+  it('markerKind', () => {
+    expect(markerKind('iv.')).toBe('ordinal')
+    expect(markerKind('(a)')).toBe('ordinal')
+    expect(markerKind('12)')).toBe('ordinal')
+    expect(markerKind('o')).toBe('bullet')
+    expect(markerKind('O')).toBe('bullet')
+    expect(markerKind('\u2022')).toBe('bullet')
+    expect(markerKind('\uf0b7')).toBe('bullet')
+    expect(markerKind('10.5')).toBeNull()
+    expect(markerKind('Ajay')).toBeNull()
+    expect(markerKind('1234.')).toBeNull()
+    expect(markerKind('a')).toBeNull()
+  })
+})
+
+describe('buildPdfItems with list markers', () => {
+  const MARKER_ONLY = /^\(?[\divxlcdma-z]{1,6}[.)]$/i
+
+  it('reads each item as its own sentence, the ordinal spoken and the band starting at the marker', () => {
+    const { items, spans } = buildPdfItems(groupIntoParagraphs(1, LIST))
+    expect(items.map((i) => i.text)).toEqual([
+      'Consider the following agreement between two parties:',
+      '1. Ajay pays an upfront fee of Rs.50,000 to Venu, which Venu keeps whatever Ajay pays',
+      '2. Against this fees, Venu agrees to sell the land after 6 months to Ajay',
+      ITEM3,
+    ])
+    expect(spans[2]!.itemIndexes).not.toContain(8) // the "3." piece
+    expect(spans[2]!.itemIndexes).toContain(5) // its own "2."
+    expect(spans[1]!.parts![0]).toEqual({ itemIndex: 1, from: 0, to: 2 })
+    expect(items.some((i) => MARKER_ONLY.test(i.text))).toBe(false)
+    expect(items.map((i) => i.paragraph)).toEqual([0, 1, 2, 3])
+  })
+
+  it('a bullet is in the band but not spoken; a lettered item is spoken', () => {
+    const { items, spans } = buildPdfItems(groupIntoParagraphs(1, BULLETS))
+    expect(items.map((i) => i.text)).toEqual([
+      'Bullets follow.',
+      'Spot markets settle now',
+      'Forward markets settle later',
+      'Options settle at expiry',
+      'a) An option is a right, not a duty',
+    ])
+    expect(spans[1]!.parts![0]).toEqual({ itemIndex: 1, from: 0, to: 1 })
+    expect(spans[1]!.source!.cuts).toEqual([{ start: 0, end: 1 }])
+    expect(items.some((i) => MARKER_ONLY.test(i.text))).toBe(false)
+  })
+
+  it('the prose line splits exactly as before', () => {
+    expect(buildPdfItems(groupIntoParagraphs(1, [PROSE])).items.map((i) => i.text)).toEqual([
+      'He scored 3.',
+      'Then he left.',
+      'In 2009 prices rose 2.',
+      'The next year fell.',
+    ])
+  })
+
+  it('records the source slice of each sentence and applies extra cuts', () => {
+    const paras = groupIntoParagraphs(1, [item('See x.org/a. Next one.', 72, 700)])
+    const { items, spans } = buildPdfItems(paras, { cuts: () => [{ start: 4, end: 11 }] })
+    expect(items.map((i) => i.text)).toEqual(['See.', 'Next one.'])
+    expect(spans[0]!.source).toEqual({ para: paras[0], start: 0, end: 12, cuts: [{ start: 4, end: 11 }] })
+  })
+
+  it('drops a sentence with no letter or digit left to speak', () => {
+    const paras = groupIntoParagraphs(1, [item('x.org. Kept.', 72, 700)])
+    const { items, spans } = buildPdfItems(paras, { cuts: () => [{ start: 0, end: 5 }] })
+    expect(items.map((i) => i.text)).toEqual(['Kept.'])
+    expect(items[0]!.id).toBe(0)
+    expect(spans).toHaveLength(1)
   })
 })

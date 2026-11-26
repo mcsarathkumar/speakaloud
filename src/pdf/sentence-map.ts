@@ -3,7 +3,7 @@
 // and modified clicks from jumping, and where "Play" starts. No DOM, no chrome.*.
 import type { ItemPart } from './text-offsets'
 
-/** One sentence's page, the text-layer items it covers and the exact raw part of each (buildPdfItems' `spans`). */
+/** One sentence's page, the text-layer items it covers and the exact raw part of each (buildPdfItems' `spans`, pdf-items.ts). */
 export interface SentenceSpan {
   page: number
   itemIndexes: number[]
