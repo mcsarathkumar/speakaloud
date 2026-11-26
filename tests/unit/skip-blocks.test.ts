@@ -38,6 +38,12 @@ describe('isPageNumber', () => {
     for (const s of ['Page 3 of 9', '- 3 -', 'iv', '12', 'page 4', 'PAGE 12 / 40', '3/9', '– 7 –', 'XII']) expect(isPageNumber(s), s).toBe(true)
     for (const s of ['2009 sales', '12345', 'Page three', 'Chapter 3', '3 of', '- 3', '']) expect(isPageNumber(s), s).toBe(false)
   })
+
+  it('Roman numerals must be valid and in one case: words made of numeral letters are not page numbers', () => {
+    for (const s of ['i', 'I', 'ii', 'iv', 'ix', 'xiv', 'XIX', 'xl', 'mcm', 'MCMXC', 'Page xii', 'mix']) expect(isPageNumber(s), s).toBe(true)
+    for (const s of ['Mix', 'Did', 'CIVIL', 'civil', 'Vivid', 'vivid', 'MILD', 'mild', 'Dim', 'dim', 'iiii', 'vx', 'Xi', 'mmmdccclxxxviii'])
+      expect(isPageNumber(s), s).toBe(false)
+  })
 })
 
 describe('classifyBlocks: headers and footers', () => {
@@ -121,6 +127,82 @@ describe('classifyBlocks: headers and footers', () => {
   it('a paragraph without a box is never a header, footer or footnote', () => {
     const p: PdfParagraph = { page: 1, text: '7', itemIndexes: [] }
     expect(classifyBlocks([{ page: 1, height: H, paras: [p] }]).kinds).toEqual([[null]])
+  })
+})
+
+describe('classifyBlocks: larger than body text is not furniture by repetition', () => {
+  const heading = (text: string, h: number) => para(text, { bottom: 760 - h, h, x0: 72, x1: 300 }) // top 760: in the band
+
+  it('"Question 1".."Question 10" at 14 pt as the first line of 10 pages is read', () => {
+    const pages = doc(10, (n) => ({ head: [heading(`Question ${n}`, 14)] }))
+    expect(firstKinds(pages)).toEqual(Array(10).fill(null))
+  })
+
+  it('"Chapter 1".."Chapter 5" at 18 pt as the first line of 5 pages is read', () => {
+    const pages = doc(5, (n) => ({ head: [heading(`Chapter ${n}`, 18)] }))
+    expect(firstKinds(pages)).toEqual(Array(5).fill(null))
+  })
+
+  it('a running header at body size or up to 1.15x the body height is still a header', () => {
+    for (const h of [9, 12, 13.5]) {
+      const pages = doc(4, () => ({ head: [heading('Study notes', h)] }))
+      expect(firstKinds(pages), `${h} pt`).toEqual(Array(4).fill('header'))
+    }
+    // 14 > 1.15 x 12 = 13.8
+    expect(firstKinds(doc(4, () => ({ head: [heading('Study notes', 14)] })))).toEqual(Array(4).fill(null))
+  })
+
+  it('exactly 1.15x the body height is not "clearly larger" (body 20 pt: 23 is a header, 23.5 is read)', () => {
+    const big = (n: number, h: number) => page(n, [para('Study notes', { bottom: 750, h }), para(BODY, { bottom: 600, h: 20 }), para(BODY, { bottom: 500, h: 20 })])
+    expect(firstKinds([1, 2, 3].map((n) => big(n, 23)))).toEqual(['header', 'header', 'header'])
+    expect(firstKinds([1, 2, 3].map((n) => big(n, 23.5)))).toEqual([null, null, null])
+  })
+
+  it('a large lone page number in the band is still furniture (the page-number rule ignores size)', () => {
+    const pages = doc(3, (n) => ({ head: [heading(`${n}`, 24)], tail: [para(`${n + 10}`, { bottom: 20, h: 24, x0: 300, x1: 330 })] }))
+    expect(firstKinds(pages)).toEqual(Array(3).fill('header'))
+    expect(lastKinds(pages)).toEqual(Array(3).fill('footer'))
+  })
+})
+
+describe('classifyBlocks: page box origin (y0)', () => {
+  // The page box is [0 30 612 822]: height 792, y0 30. Every y below is in PDF user space (30 above the visible bottom).
+  const shifted = (n: number, paras: PdfParagraph[]): PdfPageText => ({ ...page(n, paras), y0: 30 })
+  const at = (text: string, bottom: number, h = 12) => para(text, { bottom, h })
+
+  it('a line 70 pt below the visible top on 4 pages is not a header; a real header at the visible top is', () => {
+    const pages = [1, 2, 3, 4].map((n) =>
+      shifted(n, [at('Running title', 790, 9), at('Section notes', 740), at(BODY, 600), at(BODY, 400), at(`${n}`, 70, 10)]),
+    )
+    for (const k of kindsOf(pages)) expect(k).toEqual(['header', null, null, null, 'footer'])
+  })
+
+  it('recurrence compares heights from each page\'s own y0', () => {
+    // The same visible position on 4 pages whose boxes start 0, 30, 60, 90 pt up: user-space y differs by 30 pt each.
+    const pages = [0, 30, 60, 90].map((y0, i) => ({ ...page(i + 1, [para('Running title', { bottom: 750 + y0, h: 9 }), ...body().map((p) => ({ ...p, box: { ...p.box!, top: p.box!.top + y0, bottom: p.box!.bottom + y0 } }))]), y0 }))
+    expect(firstKinds(pages)).toEqual(['header', 'header', 'header', 'header'])
+  })
+
+  it('the footnote zone is measured from the visible bottom too', () => {
+    // top 340: 310 above the visible bottom (< 0.4 x 792 = 316.8), but 340 in user space.
+    const pages = [shifted(1, [...body().map((p) => ({ ...p, box: { ...p.box!, top: p.box!.top + 30, bottom: p.box!.bottom + 30 } })), para('3 A note.', { bottom: 332, h: 8 })])]
+    expect(kindsOf(pages)[0]!.at(-1)).toBe('footnote')
+  })
+})
+
+describe('classifyBlocks: performance', () => {
+  it('1,000 pages with many recurring band lines classify quickly (no quadratic step)', () => {
+    const pages = Array.from({ length: 1000 }, (_, i) =>
+      page(i + 1, [
+        ...[0, 1, 2, 3, 4].map((k) => para(`Section ${i} notes`, { bottom: 730 + k * 10, h: 9 })), // one key, 5,000 candidates
+        para(BODY, { bottom: 600, top: 626 }),
+        para(`Footer text ${i}`, { bottom: 30, h: 9 }),
+      ]),
+    )
+    const t0 = performance.now()
+    const { kinds } = classifyBlocks(pages)
+    expect(performance.now() - t0).toBeLessThan(400) // quadratic grouping took 1-1.6 s here
+    expect(kinds[500]).toEqual(['header', 'header', 'header', 'header', 'header', null, 'footer'])
   })
 })
 
@@ -216,6 +298,8 @@ describe('tables and formulas (experimental)', () => {
     expect(looksLikeTable('1 2 3')).toBe(false) // fewer than 4 tokens
     expect(looksLikeTable('1 2 3 a b')).toBe(true) // 3 of 5 = 60%
     expect(looksLikeTable('1 2 a b')).toBe(false) // 2 of 4 = 50%
+    expect(looksLikeTable('Acknowledgments . . . . . . . . . . 7')).toBe(false) // dot leaders are not numbers
+    expect(looksLikeTable('... ... , , 1')).toBe(false)
     expect(looksLikeTable('1 2 3 4 5 6 7 the cat sat down')).toBe(false) // 7 of 11 numeric but a 4-word run
     expect(looksLikeTable('1 2 3 4 5 6 7 the cat sat 8')).toBe(true) // only a 3-word run
   })
