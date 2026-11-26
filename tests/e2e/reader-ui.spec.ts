@@ -293,4 +293,125 @@ test.describe('reader UI', () => {
     }
     expect(problems).toEqual([])
   })
+
+  test('Space toggles play and does not scroll; Alt+D/Alt+S change the saved speed and the audio; Alt+E moves on', async () => {
+    h = await launchWithExtension({ audioMs: 8000 })
+    const { page, problems } = await openViewer('long.pdf')
+    await mainButton(page).click() // with the mouse
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
+    await expect.poll(async () => (await audio()).currentTime, { timeout: 5000 }).toBeGreaterThan(0.3)
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur()) // focus on the page, not on the pill button
+    expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true)
+    // Space pauses, and the page does not take it as a scroll (it would move by about a screen).
+    await page.waitForTimeout(800) // any follow-scroll to the first sentence is over
+    const y0 = await page.evaluate(() => scrollY)
+    await page.keyboard.press('Space')
+    await expect.poll(() => status(page)).toBe('paused')
+    await page.waitForTimeout(400)
+    expect(await page.evaluate(() => scrollY)).toBe(y0)
+    await expect(scrollButton(page)).toHaveCount(0) // Space is not the user scrolling the reading away
+    await page.keyboard.press('Space')
+    await expect.poll(() => status(page)).toBe('playing')
+    expect(await page.evaluate(() => scrollY)).toBe(y0)
+    await expect.poll(async () => (await audio()).paused).toBe(false)
+
+    // Alt+D: +0.05 on the audio and in the saved settings, without restarting the sentence.
+    const before = await audio()
+    const calls = h.mock.calls.length
+    const currentInput = h.mock.calls[0]!.input
+    await page.keyboard.press('Alt+KeyD')
+    await expect.poll(async () => (await audio()).playbackRate).toBeCloseTo(before.playbackRate + 0.05, 5)
+    await expect.poll(async () => (await settings()).speed).toBeCloseTo(before.playbackRate + 0.05, 5)
+    const after = await audio()
+    expect(after.state.index).toBe(before.state.index)
+    expect(after.currentTime).toBeGreaterThanOrEqual(before.currentTime)
+    expect(h.mock.calls.slice(calls).map((c) => c.input)).not.toContain(currentInput)
+    await page.keyboard.press('Alt+KeyS')
+    await expect.poll(async () => (await audio()).playbackRate).toBeCloseTo(before.playbackRate, 5)
+    await expect.poll(async () => (await settings()).speed).toBeCloseTo(before.playbackRate, 5)
+
+    // Alt+E moves to the next sentence.
+    const index = (await audio()).state.index
+    await page.keyboard.press('Alt+KeyE')
+    await expect.poll(async () => (await audio()).state.index, { timeout: 5000 }).toBe(index + 1)
+    await page.keyboard.press('Alt+KeyW')
+    await expect.poll(async () => (await audio()).state.index, { timeout: 5000 }).toBe(index)
+    expect(problems).toEqual([])
+  })
+
+  test('Space is ignored in the voice search and on a focused button; Alt+A is left to the extension command', async () => {
+    h = await launchWithExtension({ audioMs: 8000 })
+    const { page, problems } = await openViewer('long.pdf')
+    await mainButton(page).click()
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
+    await page.locator('.rd-pill button[aria-label^="Voice:"]').click()
+    const search = page.getByRole('searchbox', { name: 'Search voices' })
+    await expect(search).toBeFocused()
+    await page.keyboard.press('Space')
+    await expect(search).toHaveValue(' ') // typed, not toggled
+    expect(await status(page)).toBe('playing')
+    await page.keyboard.press('Escape')
+    // A focused button keeps Space: Next activates (Space on the focused main button would pause: native behaviour only).
+    const next = page.locator('.rd-pill').getByRole('button', { name: 'Next sentence', exact: true })
+    await next.focus()
+    const index = (await audio()).state.index
+    await page.keyboard.press('Space')
+    await expect.poll(async () => (await audio()).state.index, { timeout: 5000 }).toBe(index + 1)
+    expect(await status(page)).toBe('playing') // one press: the button moved on, nothing paused
+    // Alt+A in the page does nothing: the manifest command owns it (Playwright cannot press extension commands).
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
+    await page.keyboard.press('Alt+KeyA')
+    await page.waitForTimeout(300)
+    expect(await status(page)).toBe('playing')
+    expect(problems).toEqual([])
+  })
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`the shortcuts dialog opens, traps focus, closes and returns focus (${colorScheme})`, async () => {
+      h = await launchWithExtension({ audioMs: 8000 })
+      const { page, problems } = await openViewer('text.pdf', { colorScheme })
+      const opener = page.getByRole('button', { name: 'Shortcuts', exact: true })
+      await opener.click()
+      const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+      await expect(dialog).toBeVisible()
+      await expect(dialog).toHaveAttribute('aria-modal', 'true')
+      const rows = await dialog.locator('.rd-shortcuts__row').evaluateAll((els) => els.map((e) => e.textContent))
+      expect(rows).toHaveLength(5)
+      expect(rows[0]).toMatch(/^Play or pauseSpace or (⌥A|Alt\+A)$/)
+      expect(rows[1]).toMatch(/^Slower by 0\.05×(⌥S|Alt\+S)$/)
+      await expect(dialog).toContainText('chrome://extensions/shortcuts')
+      // Above the player pill and the header: the element at the pill's centre is the backdrop.
+      const pill = (await page.locator('.rd-pill').boundingBox())!
+      expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.className, [pill.x + pill.width / 2, pill.y + pill.height / 2])).toBe('os-dialog-backdrop')
+      await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused()
+      // It is centred in the viewport (a transformed ancestor would move a fixed backdrop), and it traps Tab.
+      const box = (await dialog.boundingBox())!
+      const vp = page.viewportSize()!
+      expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThanOrEqual(2)
+      expect(Math.abs(box.y + box.height / 2 - vp.height / 2)).toBeLessThanOrEqual(2)
+      await page.keyboard.press('Tab')
+      await expect(dialog.getByRole('button', { name: 'Close' })).toBeFocused() // the only control: it wraps to itself
+      // Alt+D changes nothing while it is open; Space on the focused Close button only presses it (no play).
+      await page.keyboard.press('Alt+KeyD')
+      await page.waitForTimeout(300)
+      expect((await settings()).speed ?? 1).toBe(1)
+      await page.screenshot({ path: `/private/tmp/claude-502/scratch-p1t2/shortcuts-${colorScheme}.png` })
+      await page.keyboard.press('Space')
+      await expect(dialog).toHaveCount(0)
+      expect(await status(page)).toBe('idle')
+      await expect(opener).toBeFocused()
+      await opener.click()
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(opener).toBeFocused()
+      await opener.click()
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(opener).toBeFocused()
+      await opener.click()
+      await page.mouse.click(5, 5) // the backdrop
+      await expect(dialog).toHaveCount(0)
+      expect(problems).toEqual([])
+    })
+  }
 })

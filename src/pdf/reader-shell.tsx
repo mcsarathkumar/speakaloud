@@ -18,13 +18,16 @@ import { Icon } from '../ui-kit/icons'
 import { Segmented } from '../ui-kit/components'
 import { applyTheme, type ThemeSetting } from '../ui-kit/theme'
 import { createAutoSpeed } from '../reader/auto-speed'
-import { countWords, wordsRemaining } from '../reader/math'
+import { countWords, stepSpeed, wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
 import { ScrollToListening } from '../reader/ScrollToListening'
 import { FollowScroll, RESUMES_FOLLOWING } from './follow-scroll'
 import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
+import { ShortcutsButton, ShortcutsHost } from './ShortcutsButton'
+import type { ReaderKeyAction } from './reader-keys'
+import { useReaderKeys } from './use-reader-keys'
 import { useScrollToListening } from './use-scroll-to-listening'
 import { useViewerEvents } from './use-viewer-events'
 
@@ -76,6 +79,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const settingsRef = useRef<Settings>(s)
   settingsRef.current = s
   const [closed, setClosed] = useState(false)
+  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const hostRef = useRef<HTMLDivElement>(null)
   /** Where focus goes after the pill collapses or comes back (only after a user action or while focus was there). */
   const moveFocus = useRef(false)
@@ -115,6 +119,26 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   })
   const stateRef = useRef(state)
   stateRef.current = state
+  /** The speed the next Alt+S / Alt+D steps from: set by the handler itself, so two presses before a render add up. */
+  const speedRef = useRef(s.speed)
+  speedRef.current = s.speed
+
+  useReaderKeys((a: ReaderKeyAction) => {
+    const st = stateRef.current
+    if (a === 'toggle') {
+      if (st.status === 'playing' || st.status === 'loading') send({ type: 'cmd/pause' })
+      else if (st.status === 'paused' || (st.status === 'error' && st.total > 0)) {
+        follow.resume()
+        send({ type: 'cmd/resume' })
+      } else startHere()
+    } else if (a === 'slower' || a === 'faster') {
+      speedRef.current = stepSpeed(speedRef.current, a === 'faster' ? 1 : -1)
+      update({ speed: speedRef.current }) // saved settings only: the worker pushes it to the audio
+    } else if (isLoaded(st)) {
+      follow.resume()
+      send({ type: a === 'next' ? 'cmd/next' : 'cmd/prev' })
+    }
+  })
 
   const theme = s.theme
   useEffect(() => applyTheme(document.documentElement, theme), [theme]) // the cleanup runs before the next apply
@@ -162,9 +186,11 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       <header class="rd-header">
         <h1 class="rd-header__title" title={p.title}>{p.title}</h1>
         <div class="rd-header__actions">
+          <ShortcutsButton onOpen={() => setShortcutsOpen(true)} />
           <Segmented label="Theme" value={theme} options={THEMES} onChange={(t) => update({ theme: t })} />
         </div>
       </header>
+      <ShortcutsHost open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <div class="rd-cards">
         {p.notice && <NoticeCard notice={p.notice} />}
         {health && !health.ok && (

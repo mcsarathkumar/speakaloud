@@ -9,6 +9,8 @@
 //   - Paused, the shell shows "Scroll to listening". That button, a click-to-jump, Play, Resume, Previous/Next
 //     (RESUMES_FOLLOWING), or the user scrolling back to the reading (it comes into view) resumes following.
 
+import { claimsKey, isKeyOwner } from './reader-keys'
+
 /** Playback commands from the reader's own controls that also resume following (the user moved the reading). */
 export const RESUMES_FOLLOWING: ReadonlySet<string> = new Set(['cmd/resume', 'cmd/prev', 'cmd/next', 'cmd/prev-paragraph', 'cmd/next-paragraph'])
 
@@ -16,8 +18,6 @@ export const RESUMES_FOLLOWING: ReadonlySet<string> = new Set(['cmd/resume', 'cm
 export const PROGRAMMATIC_MS = 1000
 
 const SCROLL_KEYS = new Set([' ', 'Spacebar', 'PageUp', 'PageDown', 'Home', 'End', 'ArrowUp', 'ArrowDown'])
-/** Keys typed in these scroll nothing (or scroll something else): they are not the user scrolling the pages. */
-const KEY_OWNERS = 'input, textarea, select, button, [contenteditable=""], [contenteditable="true"], [role="slider"], [role="dialog"], [role="radiogroup"]'
 
 export class FollowScroll {
   private manual = false
@@ -51,7 +51,9 @@ export class FollowScroll {
     const user = (): void => this.setManual(true)
     const onKey = (e: KeyboardEvent): void => {
       if (!SCROLL_KEYS.has(e.key)) return
-      if (e.target instanceof Element && e.target.closest(KEY_OWNERS)) return
+      // Keys typed in a control that owns them scroll nothing of ours, and a claimed Space (the play/pause shortcut) or
+      // one already prevented (the shortcut hook ran first) does not scroll at all: none of them is the user scrolling.
+      if (isKeyOwner(e.target) || claimsKey(e) || e.defaultPrevented) return
       user()
     }
     const onScroll = (): void => {

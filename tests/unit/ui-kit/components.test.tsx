@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { contrast, parseHex } from '../../support/contrast'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  Avatar, Chip, IconButton, Popover, Segmented, Slider, Toggle, VerticalSlider, avatarHue, placePopover, snapToStep,
+  Avatar, Chip, Dialog, IconButton, Popover, Segmented, Slider, Toggle, VerticalSlider, avatarHue, placePopover, snapToStep,
 } from '../../../src/ui-kit/components'
 
 let root: HTMLElement
@@ -350,5 +350,78 @@ describe('components: focus, placement, keyboard and contrast edge cases', () =>
         expect(rule, sel).not.toContain('var(--os-border)')
       }
     })
+  })
+})
+
+describe('Dialog', () => {
+  afterEach(() => { act(() => render(null, root)) }) // the dialog's document listeners go with it
+  const pointerdown = (el: Element) => act(() => { el.dispatchEvent(new Event('pointerdown', { bubbles: true, cancelable: true })) })
+  const ui = (open: boolean, onClose = vi.fn()) => (
+    <div>
+      <button id="opener">Open</button>
+      <Dialog open={open} onClose={onClose} title="Things" footer={<span id="foot">foot</span>}>
+        <button id="first">One</button>
+        <button id="last">Two</button>
+      </Dialog>
+    </div>
+  )
+  it('renders nothing when closed', () => {
+    mount(ui(false))
+    expect(root.querySelector('[role="dialog"]')).toBeNull()
+  })
+  it('is a modal dialog named by its title, with a footer and a Close button', () => {
+    mount(ui(true))
+    const d = root.querySelector('[role="dialog"]')!
+    expect(d.getAttribute('aria-modal')).toBe('true')
+    const label = document.getElementById(d.getAttribute('aria-labelledby')!)!
+    expect(label.textContent).toBe('Things')
+    expect(root.querySelector('#foot')).toBeTruthy()
+    expect(root.querySelector('button[aria-label="Close"]')).toBeTruthy()
+    expect(d.parentElement!.classList.contains('os-dialog-backdrop')).toBe(true)
+  })
+  it('moves focus into the dialog on open', () => {
+    mount(ui(false))
+    ;(document.getElementById('opener') as HTMLElement).focus()
+    mount(ui(true))
+    expect(root.querySelector('[role="dialog"]')!.contains(document.activeElement)).toBe(true)
+  })
+  it('Escape and a pointerdown on the backdrop close; a pointerdown inside does not', () => {
+    const onClose = vi.fn()
+    mount(ui(true, onClose))
+    pointerdown(root.querySelector('#first')!)
+    pointerdown(root.querySelector('[role="dialog"]')!)
+    expect(onClose).not.toHaveBeenCalled()
+    pointerdown(root.querySelector('.os-dialog-backdrop')!)
+    expect(onClose).toHaveBeenCalledTimes(1)
+    key(document.activeElement!, 'Escape')
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+  it('Tab from the last focusable wraps to the first; Shift+Tab from the first wraps to the last', () => {
+    mount(ui(true))
+    const buttons = [...root.querySelectorAll<HTMLElement>('[role="dialog"] button')]
+    const [first, last] = [buttons[0]!, buttons[buttons.length - 1]!]
+    last.focus()
+    const tab = (shiftKey: boolean) => { const e = new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }); act(() => { document.activeElement!.dispatchEvent(e) }); return e.defaultPrevented }
+    expect(tab(false)).toBe(true)
+    expect(document.activeElement).toBe(first)
+    expect(tab(true)).toBe(true)
+    expect(document.activeElement).toBe(last)
+  })
+  it('does not trap Tab between inner focusables', () => {
+    mount(ui(true))
+    const first = root.querySelector<HTMLElement>('[role="dialog"] button')!
+    first.focus()
+    const e = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+    act(() => { first.dispatchEvent(e) })
+    expect(e.defaultPrevented).toBe(false)
+  })
+  it('returns focus to the opener on close', () => {
+    mount(ui(false))
+    const opener = document.getElementById('opener') as HTMLElement
+    opener.focus()
+    mount(ui(true))
+    expect(document.activeElement).not.toBe(opener)
+    mount(ui(false))
+    expect(document.activeElement).toBe(opener)
   })
 })

@@ -6,3 +6,4 @@ export { Popover, placePopover, type PopoverProps, type Placement, type RectLike
 export { Slider, snapToStep, type SliderProps } from './Slider'
 export { VerticalSlider, type VerticalSliderProps } from './VerticalSlider'
 export { Avatar, avatarHue, type AvatarProps } from './Avatar'
+export { Dialog, type DialogProps } from './Dialog'

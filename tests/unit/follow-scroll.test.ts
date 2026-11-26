@@ -129,3 +129,32 @@ describe('RESUMES_FOLLOWING', () => {
     for (const t of ['cmd/stop', 'cmd/pause', 'cmd/jump', 'cmd/read', 'cmd/configure']) expect(RESUMES_FOLLOWING.has(t)).toBe(false)
   })
 })
+
+describe('FollowScroll with the reader shortcuts', () => {
+  const press = (init: KeyboardEventInit & { key: string }, target: Element = document.body) =>
+    target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init }))
+
+  it('a handled Space does not count as a user scroll', () => {
+    press({ key: ' ', code: 'Space' })
+    expect(f.userScrolled).toBe(false)
+  })
+  it('a Space that was already prevented is not a scroll either (the shortcut hook ran first)', () => {
+    window.addEventListener('keydown', (e) => e.preventDefault(), { capture: true, once: true })
+    press({ key: ' ', code: 'Space' })
+    expect(f.userScrolled).toBe(false)
+  })
+  it('Shift+Space still counts', () => {
+    press({ key: ' ', code: 'Space', shiftKey: true })
+    expect(f.userScrolled).toBe(true)
+  })
+  it('PageDown still counts', () => {
+    press({ key: 'PageDown', code: 'PageDown' })
+    expect(f.userScrolled).toBe(true)
+  })
+  it('keys typed in a link or a listbox are not the user scrolling the pages', () => {
+    document.body.insertAdjacentHTML('beforeend', '<a href="#x" id="lnk">l</a><div role="listbox" id="lb"><i id="opt"></i></div>')
+    press({ key: 'ArrowDown' }, document.getElementById('lnk')!)
+    press({ key: 'ArrowDown' }, document.getElementById('opt')!)
+    expect(f.userScrolled).toBe(false)
+  })
+})

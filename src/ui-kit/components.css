@@ -47,3 +47,12 @@
 .os-vslider__tick { width: 6px; height: 1px; background: var(--os-border); }
 
 .os-avatar { display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 600; font-family: var(--os-font); color: var(--os-text); border: 1px solid var(--os-border); background: color-mix(in srgb, hsl(var(--os-avatar-hue) 70% 55%) 35%, var(--os-surface-raised)); user-select: none; flex: none; }
+
+/* .os-dialog-backdrop is position: fixed and flex-centres the panel with no transform, rendered inline: no ancestor may
+   have transform, filter, will-change, contain, perspective or backdrop-filter (see the .os-popover note above). */
+.os-dialog-backdrop { position: fixed; inset: 0; z-index: 2147483001; display: flex; align-items: center; justify-content: center; padding: var(--os-space-4); box-sizing: border-box; background: color-mix(in srgb, var(--os-bg) 72%, transparent); font-family: var(--os-font); }
+.os-dialog { box-sizing: border-box; width: min(460px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: var(--os-space-3); background: var(--os-overlay); color: var(--os-text); border: 1px solid var(--os-border); border-radius: var(--os-radius-lg); box-shadow: var(--os-shadow-2); padding: var(--os-space-4); }
+.os-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3); }
+.os-dialog__title { margin: 0; font-size: 16px; font-weight: 600; }
+.os-dialog__foot { color: var(--os-text-muted); font-size: 0.85em; }
+.os-dialog button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; }
