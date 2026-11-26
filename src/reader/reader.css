@@ -18,7 +18,7 @@
 
 /* Player pill: 40px controls and a 48px main button, 10px apart; the speed is a plain value. */
 .rd-pill { position: relative; display: inline-flex; align-items: center; gap: 10px; padding: var(--os-space-2) var(--os-space-4); background: var(--os-overlay); color: var(--os-text); border: 1px solid var(--os-border); border-radius: 999px; box-shadow: var(--os-shadow-2); font-family: var(--os-font); }
-.rd-pill .os-iconbtn { width: 40px; height: 40px; }
+.rd-pill .os-iconbtn { width: 40px; height: 40px; flex: none; } /* never squeezed out of round */
 .rd-pill .rd-pill__main .os-iconbtn { width: 48px; height: 48px; }
 .rd-pill__voice, .rd-pill__speed { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 0 var(--os-space-1); font: inherit; color: var(--os-text); background: transparent; border: 1px solid transparent; border-radius: 999px; cursor: pointer; }
 .rd-pill__voice:hover, .rd-pill__speed:hover { background: var(--os-hover); }

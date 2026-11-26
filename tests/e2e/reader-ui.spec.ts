@@ -261,4 +261,36 @@ test.describe('reader UI', () => {
     await expect.poll(async () => (await audio()).playbackRate).toBe(AUTO_SPEED_CAP)
     expect(problems).toEqual([])
   })
+
+  test('the pill keeps round controls and fits the window at every width (320-480 px), popovers inside', async () => {
+    h = await launchWithExtension()
+    const { page, problems } = await openViewer('text.pdf')
+    // Around the compact breakpoint (viewer.css, 440 px) and the full pill's own width (~386 px + 16 px margins).
+    for (const width of [320, 340, 380, 401, 405, 420, 440, 441, 480]) {
+      await page.setViewportSize({ width, height: 700 })
+      const pill = (await page.locator('.rd-pill').boundingBox())!
+      expect(pill.x, `${width}px: pill left`).toBeGreaterThanOrEqual(0)
+      expect(pill.x + pill.width, `${width}px: pill right`).toBeLessThanOrEqual(width)
+      const buttons = await page.locator('.rd-pill .os-iconbtn').evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect()
+        return { name: e.getAttribute('aria-label'), w: r.width, h: r.height, clipped: e.scrollWidth > e.clientWidth + 1 }
+      }))
+      expect(buttons.length).toBeGreaterThanOrEqual(5)
+      for (const b of buttons) {
+        expect(Math.abs(b.w - b.h), `${width}px: ${b.name} is a circle (${b.w}x${b.h})`).toBeLessThanOrEqual(0.05)
+        expect([32, 40, 44, 48], `${width}px: ${b.name} at its designed size (${b.w})`).toContain(Math.round(b.w * 10) / 10)
+        expect(b.clipped).toBe(false)
+      }
+      for (const name of ['Speed', 'Voice']) {
+        await page.locator(`.rd-pill button[aria-label^="${name}:"]`).click()
+        const pop = (await page.locator('.os-popover').boundingBox())!
+        expect(pop.x, `${width}px: ${name} popover left`).toBeGreaterThanOrEqual(0)
+        expect(pop.x + pop.width, `${width}px: ${name} popover right`).toBeLessThanOrEqual(width)
+        expect(pop.y).toBeGreaterThanOrEqual(0)
+        await page.keyboard.press('Escape')
+        await expect(page.locator('.os-popover')).toHaveCount(0)
+      }
+    }
+    expect(problems).toEqual([])
+  })
 })

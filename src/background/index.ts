@@ -46,7 +46,13 @@ function configureCommand(s: Settings): ConfigureCommand {
   return { type: 'cmd/configure', baseUrl: s.baseUrl, voice: s.voice, speed: s.speed, muted: s.muted }
 }
 
-/** The last cmd/configure sent (JSON), so a change to settings the document does not use sends nothing. */
+/**
+ * The last ATTEMPTED cmd/configure (JSON; set before the send, whether or not it arrived), so a change to settings the
+ * offscreen document does not use sends nothing. Correctness relies on two things: every new offscreen document is
+ * configured in `ensureOffscreen` (a fresh document never depends on this cache), and nothing sends cmd/set-speed,
+ * cmd/set-voice or other cmd/set-* commands (the UI changes those settings through saved settings only), so the
+ * document's settings never drift from what this remembers.
+ */
 let lastConfigure: string | null = null
 
 function sendConfigure(s: Settings): Promise<void> {

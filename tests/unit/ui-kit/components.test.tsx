@@ -230,7 +230,7 @@ describe('components.css', () => {
   })
 })
 
-describe('fix round 1', () => {
+describe('components: focus, placement, keyboard and contrast edge cases', () => {
   const anchorEl = () => { const a = document.createElement('button'); document.body.appendChild(a); return a }
 
   it('Popover: focus lands inside and the dialog is not visibility:hidden; null anchor renders nothing', () => {

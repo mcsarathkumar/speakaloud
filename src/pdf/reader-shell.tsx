@@ -122,7 +122,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const active = state.status === 'loading' || state.status === 'playing'
   useEffect(() => {
     if (!active) return // a read started (Play elsewhere, Alt+A): show the player again
-    if (closed && hostRef.current?.contains(document.activeElement)) moveFocus.current = true // "Show player" had focus
+    if (closed && hostRef.current?.contains(document.activeElement)) moveFocus.current = true // "Listen (show player)" had focus
     setClosed(false)
   }, [active])
   const collapse = (v: boolean): void => {
@@ -177,7 +177,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       <div class="rd-pill-host" ref={hostRef}>
         <ScrollToListening visible={listening.visible && !closed} direction={listening.direction} onClick={listening.scrollToListening} />
         {closed ? (
-          <button type="button" class="rd-listen" aria-label="Show player" onClick={() => collapse(false)}>
+          <button type="button" class="rd-listen" aria-label="Listen (show player)" onClick={() => collapse(false)}>
             <Icon name="play" size={18} />
             <span aria-hidden="true">Listen</span>
           </button>

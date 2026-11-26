@@ -188,24 +188,27 @@ describe('ReaderShell: header, theme and pill', () => {
     expect(onSentence).toHaveBeenCalledWith(1, expect.objectContaining({ highlight: true }), true) // true: follow (the user has not scrolled away)
   })
 
-  it('Close stops reading and collapses into a "Show player" button that restores the pill', async () => {
+  it('Close stops reading and collapses into a "Listen (show player)" button that restores the pill', async () => {
     await mount()
     deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
     act(() => button('Close player')!.click())
     expect(cmds()).toEqual([{ type: 'cmd/stop' }])
     expect(root.querySelector('.rd-pill')).toBeNull()
-    const show = button('Show player')!
+    const show = button('Listen (show player)')!
     expect(show.tagName).toBe('BUTTON')
+    // WCAG 2.5.3 (label in name): the accessible name contains the visible label.
+    expect(show.getAttribute('aria-label')!.toLowerCase()).toContain(show.textContent!.trim().toLowerCase())
+    expect(show.textContent!.trim()).toBe('Listen')
     act(() => show.click())
     expect(root.querySelector('.rd-pill')).toBeTruthy()
   })
 
-  it('moves focus to "Show player" on Close and back to the main button on restore', async () => {
+  it('moves focus to "Listen (show player)" on Close and back to the main button on restore', async () => {
     await mount()
     act(() => button('Close player')!.click())
     await settle()
-    expect(document.activeElement).toBe(button('Show player'))
-    act(() => button('Show player')!.click())
+    expect(document.activeElement).toBe(button('Listen (show player)'))
+    act(() => button('Listen (show player)')!.click())
     await settle()
     expect(document.activeElement).toBe(button('Play'))
   })
@@ -238,11 +241,11 @@ describe('ReaderShell: header, theme and pill', () => {
     act(() => button('Close player')!.click())
     expect(root.querySelector('.rd-pill')).toBeNull()
     await settle()
-    expect(document.activeElement).toBe(button('Show player'))
+    expect(document.activeElement).toBe(button('Listen (show player)'))
     deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
     expect(root.querySelector('.rd-pill')).toBeTruthy()
     await settle()
-    expect(document.activeElement).toBe(button('Pause')) // focus was on "Show player": it follows to the pill
+    expect(document.activeElement).toBe(button('Pause')) // focus was on "Listen (show player)": it follows to the pill
   })
 })
 
@@ -573,11 +576,28 @@ describe('viewer.css', () => {
     expect(rule(/\.os-bands--hover \.os-band\s*{/)).toContain('var(--os-page-hover)')
     expect(rule(/\.os-bands--reading \.os-band\s*{/)).toContain('var(--os-page-band)')
   })
-  it('gives the pill host no transform, filter, will-change or contain (popovers are position: fixed inside it)', () => {
-    const start = css.search(/\.rd-pill-host\s*{/)
-    expect(start).toBeGreaterThanOrEqual(0)
-    const rules = [...css.matchAll(/(\.rd-pill-host[^{]*|\.rd-pill[^{]*|#shell[^{]*|\.rd-shell[^{]*){([^}]*)}/g)].map((m) => m[2])
-    for (const r of rules) expect(r).not.toMatch(/(^|[;\s])(transform|filter|will-change|contain|backdrop-filter|perspective)\s*:/)
+  it('gives the popovers\' ancestors no transform, filter, will-change, contain, perspective or backdrop-filter', () => {
+    // The pill's popovers are position: fixed in viewport coordinates, rendered inside .rd-pill inside .rd-pill-host
+    // inside .rd-shell (#shell, body, html). Any of these properties on an ancestor makes it their containing block.
+    const files = ['src/pdf/viewer.css', 'src/reader/reader.css', 'src/ui-kit/components.css']
+      .map((f) => readFileSync(path.resolve(import.meta.dirname, '../..', f), 'utf8'))
+    const ANCESTORS = new Set(['.rd-pill', '.rd-pill-host', '.rd-shell', '#shell', 'body', 'html', ':root'])
+    const BAD = /(^|[;{\s])(transform|filter|will-change|contain|perspective|backdrop-filter|-webkit-backdrop-filter)\s*:/
+    /** Rules whose subject (the last compound of a selector, without pseudo-classes) is a popover ancestor. */
+    const offending = (css: string): string[] =>
+      [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+){([^{}]*)}/g)]
+        .filter(([, sel, body]) => BAD.test(body!) && sel!.split(',').some((one) => {
+          const subject = one.trim().split(/[\s>+~]+/).at(-1)!.replace(/(::?[\w-]+(\([^)]*\))?|\[[^\]]*\])+$/g, '')
+          return subject.split(/(?=[.#])/).some((part) => ANCESTORS.has(part)) || ANCESTORS.has(subject)
+        }))
+        .map(([, sel]) => sel!.trim())
+    // The check itself: it flags an ancestor (also with a pseudo-class or in a list) and passes descendants.
+    expect(offending('.rd-pill:hover { filter: blur(2px) }')).toHaveLength(1)
+    expect(offending('.a, .rd-pill-host { will-change: transform; }')).toHaveLength(1)
+    expect(offending('@media (max-width: 400px) { .rd-shell { contain: paint } }')).toHaveLength(1)
+    expect(offending('.rd-pill .os-iconbtn--accent:hover { filter: brightness(1.1) }')).toEqual([])
+    expect(offending('.rd-scroll-to[data-direction="up"] svg { transform: rotate(180deg) }')).toEqual([])
+    for (const css of files) expect(offending(css)).toEqual([])
   })
   it('lets the window scroll a wide page horizontally (no overflow clipping on #pages)', () => {
     const rule = css.slice(css.search(/#pages\s*{/), css.indexOf('}', css.search(/#pages\s*{/)))

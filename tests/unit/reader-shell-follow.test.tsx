@@ -248,6 +248,24 @@ describe('Scroll to listening', () => {
     })
   }
 
+  for (const [name, cmd] of [['Pause', 'cmd/pause'], ['Close player', 'cmd/stop']] as const) {
+    it(`the pill's ${name} does not resume following (${cmd})`, async () => {
+      const { targets, follow, onSentence } = await mount()
+      const page1 = renderPage(targets, 1)
+      setState(state('playing'))
+      sentence(1)
+      wheel()
+      FakeIO.set(page1[1]!, false)
+      expect(follow.userScrolled).toBe(true)
+      act(() => root.querySelector<HTMLButtonElement>(`.rd-pill button[aria-label="${name}"]`)!.click())
+      expect(cmds()).toEqual([{ type: cmd }])
+      expect(follow.userScrolled).toBe(true)
+      expect(follow.paused).toBe(true)
+      sentence(2)
+      expect(onSentence).toHaveBeenLastCalledWith(2, expect.anything(), false)
+    })
+  }
+
   it('Mute does not resume following', async () => {
     const { targets, follow } = await mount()
     const page1 = renderPage(targets, 1)
