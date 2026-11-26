@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { groupIntoParagraphs, markerKind, type PdfParagraph, type PdfTextItem } from '../../src/pdf/pdf-text'
 import { buildPdfItems } from '../../src/pdf/pdf-items'
+import { textCuts, type TextSkip } from '../../src/pdf/skip-text'
 
 /** A text item at (x, y) (PDF user space: y grows upwards), font size `h`, ~0.5 em per character. */
 const item = (str: string, x: number, y: number, h = 12, width = str.length * h * 0.5): PdfTextItem => ({
@@ -509,6 +510,21 @@ describe('buildPdfItems with list markers', () => {
     const para: PdfParagraph = { page: 1, text: 'One.', itemIndexes: [3], ranges: [] }
     const { spans } = buildPdfItems([para])
     expect(spans).toEqual([{ page: 1, itemIndexes: [3], source: { para, start: 0, end: 4, cuts: [] } }])
+  })
+
+  const URLS_ONLY: TextSkip = { urls: true, citations: false, parentheses: false, brackets: false, braces: false }
+
+  it('Auto-Skip cuts: a URL is not spoken but its item stays in the band', () => {
+    const paras = groupIntoParagraphs(1, [item('Read ', 72, 700), item('https://a.org.', 102, 700), item(' Then go.', 186, 700)])
+    const { items, spans } = buildPdfItems(paras, { cuts: (p) => textCuts(p.text, URLS_ONLY) })
+    expect(items.map((i) => i.text)).toEqual(['Read.', 'Then go.'])
+    expect(spans[0]!.itemIndexes).toEqual([0, 1])
+    expect(spans[0]!.parts).toEqual([{ itemIndex: 0, from: 0, to: 4 }, { itemIndex: 1, from: 0, to: 14 }])
+  })
+
+  it('Auto-Skip cuts: a sentence that is only a URL gives no item', () => {
+    const paras = groupIntoParagraphs(1, [item('https://a.org.', 72, 700)])
+    expect(buildPdfItems(paras, { cuts: (p) => textCuts(p.text, URLS_ONLY) })).toEqual({ items: [], spans: [] })
   })
 
   it('drops a sentence with no letter or digit left to speak', () => {
