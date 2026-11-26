@@ -88,7 +88,7 @@ describe('groupIntoParagraphs', () => {
       { str: '  ', transform: [12, 0, 0, 12, 200, 700], width: 6, height: 12 },
     ]
     const paras = groupIntoParagraphs(3, items)
-    expect(paras).toEqual([{ page: 3, text: 'Only real text.', itemIndexes: [1], ranges: [{ itemIndex: 1, start: 0, end: 15 }] }])
+    expect(paras).toEqual([{ page: 3, text: 'Only real text.', itemIndexes: [1], ranges: [{ itemIndex: 1, start: 0, end: 15, raw: 'Only real text.' }] }])
   })
 
   it('handles a single-line page and an empty page', () => {
@@ -99,8 +99,8 @@ describe('groupIntoParagraphs', () => {
   it('records each item character range in the paragraph text', () => {
     const [p] = groupIntoParagraphs(1, [item('This is an exam-', 72, 700), item('ple of it.', 72, 686)])
     expect(p!.ranges).toEqual([
-      { itemIndex: 0, start: 0, end: 15 }, // "This is an exam" (hyphen dropped)
-      { itemIndex: 1, start: 15, end: 25 },
+      { itemIndex: 0, start: 0, end: 15, raw: 'This is an exam-' }, // "This is an exam" (hyphen dropped)
+      { itemIndex: 1, start: 15, end: 25, raw: 'ple of it.' },
     ])
   })
 })
@@ -195,13 +195,14 @@ describe('buildPdfItems', () => {
     expect(spans.length).toBe(items.length)
   })
 
-  it('maps a sentence spanning two items to both item indexes, and others to only their items', () => {
+  it('maps a sentence spanning two items to both item indexes, and others to only their items (with exact parts)', () => {
     const { spans } = buildPdfItems([...page1, ...page2])
     expect(spans).toEqual([
-      { page: 1, itemIndexes: [0, 1] },
-      { page: 1, itemIndexes: [2] },
-      { page: 1, itemIndexes: [2, 3] },
-      { page: 2, itemIndexes: [0] },
+      { page: 1, itemIndexes: [0, 1], parts: [{ itemIndex: 0, from: 0, to: 31 }, { itemIndex: 1, from: 0, to: 32 }] },
+      // "The second paragraph has two sentences. It": sentence 1 ends at the full stop, sentence 2 starts at "It".
+      { page: 1, itemIndexes: [2], parts: [{ itemIndex: 2, from: 0, to: 39 }] },
+      { page: 1, itemIndexes: [2, 3], parts: [{ itemIndex: 2, from: 40, to: 42 }, { itemIndex: 3, from: 0, to: 18 }] },
+      { page: 2, itemIndexes: [0], parts: [{ itemIndex: 0, from: 0, to: 32 }] },
     ])
   })
 

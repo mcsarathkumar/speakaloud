@@ -1,7 +1,10 @@
 // Sentence bands: the hover tint and the reading band drawn as ONE padded box per text line, in a layer per page
 // between the canvas and the text layer (viewer.css blends it with the canvas, so the printed text stays crisp).
-// A background on each text-layer span instead leaves gaps between runs and between lines. The text-layer spans keep
-// their os-hover / os-reading classes (hit-testing and tests use them); only the drawing lives here.
+// A band covers exactly the sentence's characters: each part of a text-layer span is measured with a DOM Range over
+// the span's text node (text-offsets.ts gives the offsets), so a band starts at the sentence's first word and ends
+// after its last character, mid-line, even when two sentences share a line. The text-layer spans keep their os-hover /
+// os-reading classes (tests and the follow-scroll target use them); only the drawing lives here.
+import type { SentenceSpan } from './sentence-map'
 
 export interface Box { left: number; top: number; right: number; bottom: number }
 export type BandKind = 'hover' | 'reading'
@@ -11,6 +14,41 @@ export const BAND_PAD_X = 4
 export const BAND_PAD_Y = 3
 
 const KINDS: BandKind[] = ['hover', 'reading'] // drawing order: the reading band is above the hover tint
+
+/** A text-layer span, or the characters [from, to) of its text node. */
+export interface BandPart { el: HTMLElement; from?: number; to?: number }
+
+/** Sentence `span`'s band parts over its page's text-layer spans `divs` (span i = item i); missing spans are skipped. */
+export function bandParts(span: SentenceSpan, divs: readonly HTMLElement[]): BandPart[] {
+  const parts = span.parts ?? span.itemIndexes.map((itemIndex) => ({ itemIndex, from: undefined, to: undefined }))
+  const out: BandPart[] = []
+  for (const p of parts) {
+    const el = divs[p.itemIndex]
+    if (el) out.push(p.from === undefined ? { el } : { el, from: p.from, to: p.to })
+  }
+  return out
+}
+
+const boxOf = (r: { left: number; top: number; right: number; bottom: number }): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+
+/**
+ * The client boxes of a part: a Range over [from, to) of the span's text node, or the whole span when there are no
+ * offsets, the span has no text node, the offsets do not fit it, or the Range has no rects (no layout).
+ */
+export function partRects(part: BandPart): Box[] {
+  const whole = (): Box[] => [boxOf(part.el.getBoundingClientRect())]
+  const { from, to } = part
+  if (from === undefined || to === undefined) return whole()
+  const node = part.el.firstChild
+  if (!node || node.nodeType !== Node.TEXT_NODE) return whole()
+  const len = (node as Text).length
+  if (!(from >= 0 && to <= len && from < to)) return whole()
+  const range = part.el.ownerDocument.createRange()
+  range.setStart(node, from)
+  range.setEnd(node, to)
+  const rects = typeof range.getClientRects === 'function' ? [...range.getClientRects()].map(boxOf).filter((b) => b.right > b.left && b.bottom > b.top) : []
+  return rects.length ? rects : whole()
+}
 
 /**
  * One box per text line: boxes whose vertical extents overlap by at least half the smaller height are on the same
@@ -45,31 +83,32 @@ export function lineBoxes(boxes: Box[], padX = BAND_PAD_X, padY = BAND_PAD_Y): B
   return out
 }
 
-/** What each pages container shows: the spans per kind. */
-const state = new WeakMap<ParentNode, Record<BandKind, HTMLElement[]>>()
+interface Shown { parts: BandPart[]; sentence: number | undefined }
+/** What each pages container shows, per kind. */
+const state = new WeakMap<ParentNode, Record<BandKind, Shown>>()
 
 /**
- * Shows `spans` as the `kind` band in the pages container `root` (an empty list clears it). Spans being read get no
- * hover box, so the reading band always wins; both kinds are redrawn on every change (a sentence is a few spans).
+ * Shows `parts` as the `kind` band of sentence `sentence` in the pages container `root` (an empty list clears it).
+ * While the hovered sentence is the one being read there is no hover box: the reading band wins. Both kinds are
+ * redrawn on every change (a sentence is a few parts).
  */
-export function setBand(root: ParentNode, kind: BandKind, spans: HTMLElement[]): void {
-  const s = state.get(root) ?? { hover: [], reading: [] }
-  s[kind] = spans
+export function setBand(root: ParentNode, kind: BandKind, parts: BandPart[], sentence?: number): void {
+  const s = state.get(root) ?? { hover: { parts: [], sentence: undefined }, reading: { parts: [], sentence: undefined } }
+  s[kind] = { parts, sentence }
   state.set(root, s)
-  const reading = new Set(s.reading)
-  draw(root, 'reading', s.reading)
-  draw(root, 'hover', s.hover.filter((el) => !reading.has(el)))
+  const sameSentence = s.hover.sentence !== undefined && s.hover.sentence === s.reading.sentence && s.reading.parts.length > 0
+  draw(root, 'reading', s.reading.parts)
+  draw(root, 'hover', sameSentence ? [] : s.hover.parts)
 }
 
-function draw(root: ParentNode, kind: BandKind, spans: HTMLElement[]): void {
+function draw(root: ParentNode, kind: BandKind, parts: BandPart[]): void {
   for (const layer of root.querySelectorAll(`.os-bands--${kind}`)) layer.replaceChildren()
   const byPage = new Map<HTMLElement, Box[]>()
-  for (const el of spans) {
-    const pageEl = el.closest<HTMLElement>('.os-page')
+  for (const part of parts) {
+    const pageEl = part.el.closest<HTMLElement>('.os-page')
     if (!pageEl) continue
-    const r = el.getBoundingClientRect()
     const list = byPage.get(pageEl) ?? []
-    list.push({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
+    list.push(...partRects(part))
     byPage.set(pageEl, list)
   }
   for (const [pageEl, boxes] of byPage) {

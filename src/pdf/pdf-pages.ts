@@ -6,7 +6,7 @@ import type { Settings } from '../shared/settings'
 import type { FollowScroll } from './follow-scroll'
 import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
 import type { SentenceSpan } from './sentence-map'
-import { setBand } from './sentence-bands'
+import { bandParts, setBand } from './sentence-bands'
 import type { SentenceTargets } from './sentence-pointer'
 
 /** CSS pixels per PDF point. */
@@ -158,10 +158,11 @@ export class PdfPages {
   }
 
   /**
-   * Highlights a sentence's spans (rendering its page first) and, when `follow` (follow-scroll is not paused by the
-   * user), scrolls it into view if it is off-centre.
+   * Highlights sentence `index` (its `span`; rendering its page first): the band over exactly its characters, the
+   * os-reading class on its spans. When `follow` (follow-scroll is not paused by the user), scrolls it into view if it
+   * is off-centre.
    */
-  async highlight(span: SentenceSpan | undefined, s: Settings, follow: boolean): Promise<void> {
+  async highlight(index: number, span: SentenceSpan | undefined, s: Settings, follow: boolean): Promise<void> {
     this.clear()
     if (!span || !s.highlight) return
     const seq = this.seq
@@ -170,7 +171,7 @@ export class PdfPages {
     if (seq !== this.seq) return // a newer sentence (or a stop) came first
     this.lit = span.itemIndexes.map((i) => divs[i]).filter((el): el is HTMLElement => !!el)
     for (const el of this.lit) el.classList.add(READING)
-    setBand(this.container, 'reading', this.lit)
+    setBand(this.container, 'reading', bandParts(span, divs), index)
     const first = this.lit[0]
     if (!first || !s.followScroll || !follow || this.follow.paused) return // paused while the page was rendering
     const r = first.getBoundingClientRect()

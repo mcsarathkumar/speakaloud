@@ -1,10 +1,11 @@
 // Sentence hover tint and click-to-jump over the PDF text layer. SentenceTargets maps text-layer spans to the
-// sentence they belong to (a WeakMap filled as each page's text layer is built, plus the pure reverse index of
-// sentence-map.ts); attachSentencePointer adds ONE delegated pointermove/pointerleave/click listener set to the pages
-// container (plus a window scroll listener that re-hit-tests the hover under a still pointer). Pages whose text layer
-// is not built yet simply have no mapped spans.
-import { setBand } from './sentence-bands'
-import { buildSentenceIndex, isPlainClick, sentenceAt, type SentenceSpan } from './sentence-map'
+// sentences they hold (a WeakMap filled as each page's text layer is built, plus the pure reverse index of
+// sentence-map.ts); the sentence under the pointer is the one holding the CHARACTER under it (a caret position from
+// the point), so on a line shared by two sentences each half hovers and jumps to its own sentence. attachSentencePointer
+// adds ONE delegated pointermove/pointerleave/click listener set to the pages container (plus a window scroll listener
+// that re-hit-tests the hover under a still pointer). Pages whose text layer is not built yet have no mapped spans.
+import { bandParts, setBand, type BandPart } from './sentence-bands'
+import { buildSentenceIndex, isPlainClick, sentenceAt, type ItemHit, type SentenceSpan } from './sentence-map'
 
 export const HOVER_CLASS = 'os-hover'
 /**
@@ -19,7 +20,7 @@ export class SentenceTargets {
   private items = new WeakMap<HTMLElement, { page: number; item: number }>()
   private pages = new Map<number, HTMLElement[]>()
   private spans: SentenceSpan[] = []
-  private index = new Map<string, number>()
+  private index = new Map<string, ItemHit[]>()
   private subs = new Set<() => void>()
 
   /** The sentences' pages and items (known once the whole PDF's text is extracted). */
@@ -46,11 +47,14 @@ export class SentenceTargets {
     for (const cb of [...this.subs]) cb()
   }
 
-  /** The sentence read by the text-layer span `target`, if it is one. */
-  sentenceOf(target: EventTarget | null): number | undefined {
+  /**
+   * The sentence read by the text-layer span `target`, if it is one: the one holding raw character `offset` of the
+   * span's text (a caret position), or the span's earliest sentence without an offset.
+   */
+  sentenceOf(target: EventTarget | null, offset?: number): number | undefined {
     if (!(target instanceof HTMLElement)) return undefined
     const at = this.items.get(target)
-    return at ? sentenceAt(this.index, at.page, at.item) : undefined
+    return at ? sentenceAt(this.index, at.page, at.item, offset) : undefined
   }
 
   /** The page sentence `index` is on (undefined for an unknown sentence). */
@@ -65,6 +69,39 @@ export class SentenceTargets {
     if (!span || !divs) return []
     return span.itemIndexes.map((i) => divs[i]).filter((el): el is HTMLElement => !!el)
   }
+
+  /** The exact parts of sentence `index` to draw (none while its page has no text layer). */
+  partsOf(index: number): BandPart[] {
+    const span = this.spans[index]
+    const divs = span && this.pages.get(span.page)
+    return span && divs ? bandParts(span, divs) : []
+  }
+}
+
+interface CaretDoc {
+  caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
+  caretRangeFromPoint?: (x: number, y: number) => Range | null
+}
+
+/**
+ * The raw character offset under (x, y) in the text node of span `el`, from the caret position at that point
+ * (caretPositionFromPoint, else caretRangeFromPoint); undefined when neither API exists or the caret is not in `el`.
+ */
+export function caretOffsetIn(doc: Document, el: Element, x: number, y: number): number | undefined {
+  const d = doc as unknown as CaretDoc
+  let node: Node | null = null
+  let offset = 0
+  if (typeof d.caretPositionFromPoint === 'function') {
+    const pos = d.caretPositionFromPoint.call(doc, x, y)
+    if (pos) ({ offsetNode: node, offset } = pos)
+  } else if (typeof d.caretRangeFromPoint === 'function') {
+    const range = d.caretRangeFromPoint.call(doc, x, y)
+    if (range) {
+      node = range.startContainer
+      offset = range.startOffset
+    }
+  }
+  return node && node.nodeType === Node.TEXT_NODE && node.parentNode === el ? offset : undefined
 }
 
 export interface PointerOptions {
@@ -83,8 +120,14 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
   let lastTarget: EventTarget | null = null
   /** The pointer's last position over the container; null once it left. */
   let point: { x: number; y: number } | null = null
+  /** The page scrolled under the pointer since the last frame: find the element under it again. */
+  let rehit = false
   let frame: number | null = null
   let pending: ReturnType<typeof setTimeout> | null = null
+
+  /** The sentence at the character under (x, y) of span `target` (its earliest sentence without a caret). */
+  const resolve = (target: EventTarget | null, x: number, y: number): number | undefined =>
+    targets.sentenceOf(target, target instanceof Element ? caretOffsetIn(win.document, target, x, y) : undefined)
 
   const setHover = (index: number | undefined): void => {
     if (index === hovered) return // unchanged: no DOM work
@@ -92,13 +135,21 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
     hovered = index
     lit = index === undefined ? [] : targets.elementsOf(index)
     for (const el of lit) el.classList.add(HOVER_CLASS)
-    setBand(container, 'hover', lit)
+    setBand(container, 'hover', index === undefined ? [] : targets.partsOf(index), index)
   }
+  /** One hit test per animation frame, at the pointer's position when the frame runs (never a stale one). */
   const schedule = (): void => {
-    if (frame !== null) return // one hit test per animation frame
+    if (frame !== null) return
     frame = win.requestAnimationFrame(() => {
       frame = null
-      setHover(targets.sentenceOf(lastTarget))
+      const at = point
+      if (at === null) return
+      if (rehit) {
+        rehit = false
+        const el = win.document.elementFromPoint(at.x, at.y)
+        lastTarget = el && container.contains(el) ? el : null
+      }
+      setHover(resolve(lastTarget, at.x, at.y))
     })
   }
   const onMove = (e: MouseEvent): void => {
@@ -109,20 +160,15 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
   /** The page moved under a still pointer: hit-test again where it is, so the tint never stays on a stale sentence. */
   const onScroll = (): void => {
     if (point === null) return
-    const at = point
-    if (frame !== null) return
-    frame = win.requestAnimationFrame(() => {
-      frame = null
-      const el = win.document.elementFromPoint(at.x, at.y)
-      lastTarget = el && container.contains(el) ? el : null
-      setHover(targets.sentenceOf(lastTarget))
-    })
+    rehit = true
+    schedule()
   }
   const onLeave = (): void => {
     if (frame !== null) win.cancelAnimationFrame(frame)
     frame = null
     lastTarget = null
     point = null
+    rehit = false
     setHover(undefined)
   }
   const cancel = (): void => {
@@ -137,7 +183,7 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
     cancel()
     if (!isPlainClick(e, win.getSelection())) return
     if (e.target instanceof Element && e.target.closest('a')) return
-    const index = targets.sentenceOf(e.target)
+    const index = resolve(e.target, e.clientX, e.clientY) // the same sentence the hover shows
     if (index === undefined) return
     if (delay <= 0) {
       o.onSentenceClick(index)

@@ -11,6 +11,9 @@
 //   long.pdf       4 pages of one long paragraph each: 10 sentences of 35 words per page, 1,400 words in all (auto
 //                  speed crosses 650 at sentence 18 and 1,300 at sentence 37, 0-based). Sentence k (0-based) starts with the
 //                  word "Sentence" and its number spelled as digits, e.g. "Sentence 7 ...".
+//   shared-line.pdf 1 page, one paragraph of 4 lines where sentences share lines: line 1 holds two whole sentences
+//                  ("Alpha ... sentence. Bravo ... one."), line 3 ends one sentence and starts the next ("on the next.
+//                  Delta follows."), and line 4 has a raised small "th" (a superscript: "the 26th of May").
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -59,6 +62,22 @@ function textPdf() {
     page(7),
     stream(page1),
     stream(page2),
+  ])
+}
+
+function sharedLinePdf() {
+  const content = [
+    'BT /F1 12 Tf 72 720 Td (Alpha is the first sentence. Bravo is the second one.) Tj ET',
+    'BT /F1 12 Tf 72 706 Td (Charlie starts on this line and it ends) Tj ET',
+    'BT /F1 12 Tf 72 692 Td (on the next. Delta follows here.) Tj ET',
+    'BT /F1 12 Tf 72 678 Td (Echo came on the 26) Tj /F1 7 Tf 4 Ts (th) Tj /F1 12 Tf 0 Ts ( of May.) Tj ET',
+  ].join('\n')
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
+    FONT,
+    page(5),
+    stream(content),
   ])
 }
 
@@ -170,5 +189,6 @@ writeFileSync(path.join(OUT, 'locked.pdf'), lockedPdf())
 writeFileSync(path.join(OUT, 'many-pages.pdf'), manyPagesPdf(20))
 writeFileSync(path.join(OUT, '100%.pdf'), textPdf())
 writeFileSync(path.join(OUT, 'long.pdf'), longPdf())
+writeFileSync(path.join(OUT, 'shared-line.pdf'), sharedLinePdf())
 writeFileSync(path.join(OUT, 'not-a-pdf.pdf'), 'This is a plain text file with a .pdf name, not a PDF.\n')
-console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf, long.pdf and not-a-pdf.pdf to', OUT)
+console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf, long.pdf, shared-line.pdf and not-a-pdf.pdf to', OUT)

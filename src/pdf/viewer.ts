@@ -62,7 +62,7 @@ async function main(): Promise<void> {
       const top = document.querySelector('.rd-header')?.getBoundingClientRect().bottom ?? 0
       return firstSentenceOnPage(spans, pages.firstVisiblePage(top))
     },
-    onSentence: (index, s, follows) => void pages?.highlight(spans[index], s, follows),
+    onSentence: (index, s, follows) => void pages?.highlight(index, spans[index], s, follows),
     onIdle: () => pages?.clear(),
     pages: pagesEl,
     targets,

@@ -36,6 +36,29 @@ describe('buildSentenceIndex / sentenceAt', () => {
     expect(sentenceAt(buildSentenceIndex([]), 1, 0)).toBeUndefined()
   })
 
+  it('with a character offset, picks the sentence whose part of the item holds it (two sentences on one line)', () => {
+    // Item 2 is "The end. Next one" (raw): sentence 1 is [0, 8), sentence 2 is [9, 17).
+    const withParts = buildSentenceIndex([
+      { page: 1, itemIndexes: [0], parts: [{ itemIndex: 0, from: 0, to: 5 }] },
+      { page: 1, itemIndexes: [2], parts: [{ itemIndex: 2, from: 0, to: 8 }] },
+      { page: 1, itemIndexes: [2, 3], parts: [{ itemIndex: 2, from: 9, to: 17 }, { itemIndex: 3, from: 0, to: 4 }] },
+    ])
+    expect(sentenceAt(withParts, 1, 2, 0)).toBe(1)
+    expect(sentenceAt(withParts, 1, 2, 7)).toBe(1)
+    expect(sentenceAt(withParts, 1, 2, 8)).toBe(1) // the caret just after the full stop (right half of ".")
+    expect(sentenceAt(withParts, 1, 2, 9)).toBe(2) // the caret before "N" (right half of the space)
+    expect(sentenceAt(withParts, 1, 2, 16)).toBe(2)
+    expect(sentenceAt(withParts, 1, 2, 40)).toBe(2) // past the text: the nearest part
+    expect(sentenceAt(withParts, 1, 2)).toBe(1) // no caret: the earliest sentence
+    expect(sentenceAt(withParts, 1, 3, 2)).toBe(2)
+    expect(sentenceAt(withParts, 1, 0, 3)).toBe(0)
+  })
+
+  it('a whole-item entry (no parts) holds every offset', () => {
+    const mixed = buildSentenceIndex([{ page: 1, itemIndexes: [0] }, { page: 1, itemIndexes: [0], parts: [{ itemIndex: 0, from: 4, to: 9 }] }])
+    expect(sentenceAt(mixed, 1, 0, 6)).toBe(0)
+  })
+
   it('builds the index of 5,000 sentences well under 100 ms', () => {
     const big = Array.from({ length: 5000 }, (_, i) => ({
       page: 1 + Math.floor(i / 50),

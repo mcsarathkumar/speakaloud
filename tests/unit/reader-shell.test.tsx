@@ -54,9 +54,16 @@ beforeEach(() => {
   root = document.getElementById('root')!
   getSelection()?.removeAllRanges()
 })
+/** Tests stub these on `document`; afterEach puts the originals back (jsdom has elementFromPoint, no caret API). */
+type CaretStubs = { elementFromPoint: Document['elementFromPoint']; caretPositionFromPoint?: unknown; caretRangeFromPoint?: unknown }
+const doc = document as unknown as CaretStubs
+const originalElementFromPoint = document.elementFromPoint
 afterEach(() => {
   act(() => render(null, root))
   vi.unstubAllGlobals()
+  doc.elementFromPoint = originalElementFromPoint
+  delete doc.caretPositionFromPoint
+  delete doc.caretRangeFromPoint
 })
 
 const settle = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)) })
@@ -412,7 +419,7 @@ describe('ReaderShell: hover tint and click-to-jump', () => {
     await frame()
     expect(hovered(pagesEl)).toEqual(['One two', 'three. Four'])
     const at = vi.fn((_x: number, _y: number): Element | null => span(2, 0))
-    document.elementFromPoint = at
+    doc.elementFromPoint = at
     act(() => { window.dispatchEvent(new Event('scroll')) })
     await frame()
     expect(at).toHaveBeenCalledWith(30, 40)
@@ -428,6 +435,20 @@ describe('ReaderShell: hover tint and click-to-jump', () => {
     expect(at).not.toHaveBeenCalled()
   })
 
+  it('reads the pointer position when the scroll frame runs, not when the scroll happened', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    span(1, 0).dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 40 }))
+    await frame()
+    const at = vi.fn((_x: number, _y: number): Element | null => span(2, 0))
+    doc.elementFromPoint = at
+    act(() => { window.dispatchEvent(new Event('scroll')) })
+    span(2, 0).dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 70, clientY: 80 })) // same frame
+    await frame()
+    expect(at.mock.calls).toEqual([[70, 80]])
+    expect(hovered(pagesEl)).toEqual(['Six.'])
+  })
+
   it('does not re-hit-test on scroll after the pointer left the pages', async () => {
     const { pagesEl, targets, span } = buildPages()
     await mount({ pages: pagesEl, targets })
@@ -435,7 +456,7 @@ describe('ReaderShell: hover tint and click-to-jump', () => {
     await frame()
     act(() => { pagesEl.dispatchEvent(new MouseEvent('pointerleave')) })
     const at = vi.fn((): Element | null => span(2, 0))
-    document.elementFromPoint = at
+    doc.elementFromPoint = at
     act(() => { window.dispatchEvent(new Event('scroll')) })
     await frame()
     expect(at).not.toHaveBeenCalled()
@@ -476,6 +497,53 @@ describe('ReaderShell: hover tint and click-to-jump', () => {
     click(page)
     expect(targets.elementsOf(2)).toEqual([])
     expect(cmds()).toEqual([])
+  })
+})
+
+describe('ReaderShell: the sentence at the character under the pointer', () => {
+  // Page 1 item 1 is "three. Four": sentence 0 ends with "three." ([0, 6)), sentence 1 starts with "Four" ([7, 11)).
+  const exact = [
+    { page: 1, itemIndexes: [0, 1], parts: [{ itemIndex: 0, from: 0, to: 7 }, { itemIndex: 1, from: 0, to: 6 }] },
+    { page: 1, itemIndexes: [1, 2], parts: [{ itemIndex: 1, from: 7, to: 11 }, { itemIndex: 2, from: 0, to: 5 }] },
+    { page: 2, itemIndexes: [0], parts: [{ itemIndex: 0, from: 0, to: 4 }] },
+  ]
+  /** The caret lands at character 2 left of x = 50 and at character 9 right of it, in the text node of `el()`. */
+  const caretIn = (el: () => HTMLElement) => (x: number) => ({ node: el().firstChild!, offset: x < 50 ? 2 : 9 })
+  const moveAt = (el: Element, x: number) => el.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: x, clientY: 10 }))
+
+  for (const api of ['caretPositionFromPoint', 'caretRangeFromPoint'] as const) {
+    it(`hovers and jumps to the sentence under the pointer on a line shared by two sentences (${api})`, async () => {
+      const { pagesEl, targets, span } = buildPages()
+      targets.setSpans(exact)
+      const caret = caretIn(() => span(1, 1))
+      if (api === 'caretPositionFromPoint') doc.caretPositionFromPoint = (x: number) => { const c = caret(x); return { offsetNode: c.node, offset: c.offset } }
+      else doc.caretRangeFromPoint = (x: number) => { const c = caret(x); const r = document.createRange(); r.setStart(c.node, c.offset); return r }
+      await mount({ pages: pagesEl, targets })
+      moveAt(span(1, 1), 20) // over "three."
+      await frame()
+      expect(hovered(pagesEl)).toEqual(['One two', 'three. Four'])
+      moveAt(span(1, 1), 80) // over "Four"
+      await frame()
+      expect(hovered(pagesEl)).toEqual(['three. Four', 'five.'])
+      act(() => { span(1, 1).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: 80, clientY: 10 })) })
+      expect(cmds()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 1 }])
+      deliver({ type: 'evt/state', state: playing(1), sourceTabId: 12 })
+      act(() => { span(1, 1).dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0, detail: 1, clientX: 20, clientY: 10 })) })
+      expect(cmds().at(-1)).toEqual({ type: 'cmd/jump', index: 0 })
+    })
+  }
+
+  it('falls back to the span\'s earliest sentence when the caret is in another node or there is no caret API', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    targets.setSpans(exact)
+    await mount({ pages: pagesEl, targets })
+    moveAt(span(1, 1), 80) // no caret API in jsdom
+    await frame()
+    expect(hovered(pagesEl)).toEqual(['One two', 'three. Four'])
+    doc.caretPositionFromPoint = () => ({ offsetNode: span(1, 2).firstChild!, offset: 1 }) // a neighbour's text
+    moveAt(span(1, 1), 81)
+    await frame()
+    expect(hovered(pagesEl)).toEqual(['One two', 'three. Four'])
   })
 })
 

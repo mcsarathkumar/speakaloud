@@ -25,14 +25,15 @@
 //   lowercase compound broken at its hyphen ("well-" + "known") loses its hyphen.
 import { segmentText } from '../text/segment'
 import type { SentenceItem } from '../shared/types'
+import { sentenceParts, type ItemPart } from './text-offsets'
 
 export interface PdfTextItem { str: string; transform: number[]; width: number; height: number; hasEOL?: boolean }
-/** Where one text-layer item's text sits in its paragraph's text (`end` exclusive). */
-export interface PdfItemRange { itemIndex: number; start: number; end: number }
+/** Where one text-layer item's text sits in its paragraph's text (`end` exclusive); `raw` is the item's own `str`. */
+export interface PdfItemRange { itemIndex: number; start: number; end: number; raw?: string }
 /** itemIndexes index into that page's items. `ranges` (same items, reading order) maps the text back to them. */
 export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[] }
 
-interface Piece { index: number; str: string; lead: boolean; trail: boolean; x0: number; x1: number; y: number; h: number }
+interface Piece { index: number; raw: string; str: string; lead: boolean; trail: boolean; x0: number; x1: number; y: number; h: number }
 interface Fragment { pieces: Piece[]; x0: number; x1: number; y: number; h: number }
 interface Gutter { start: number; end: number }
 
@@ -61,7 +62,7 @@ function toPiece(item: PdfTextItem, index: number): Piece | null {
   const t = item.transform ?? []
   const x0 = t[4] ?? 0
   const h = item.height > 0 ? item.height : Math.hypot(t[2] ?? 0, t[3] ?? 0) || 10
-  return { index, str, lead: /^\s/.test(item.str), trail: /\s$/.test(item.str), x0, x1: x0 + Math.max(0, item.width || 0), y: t[5] ?? 0, h }
+  return { index, raw: item.str, str, lead: /^\s/.test(item.str), trail: /\s$/.test(item.str), x0, x1: x0 + Math.max(0, item.width || 0), y: t[5] ?? 0, h }
 }
 
 /** The height carrying most of the characters, and the baseline of the longest piece of that height. */
@@ -279,7 +280,7 @@ function assemble(page: number, paraLines: Line[]): PdfParagraph {
       }
       const start = text.length
       text += p.str
-      ranges.push({ itemIndex: p.index, start, end: text.length })
+      ranges.push({ itemIndex: p.index, start, end: text.length, raw: p.raw })
     })
   }
   return { page, text, itemIndexes: ranges.map((r) => r.itemIndex), ranges }
@@ -314,22 +315,26 @@ export function groupIntoParagraphs(page: number, items: PdfTextItem[]): PdfPara
   return out
 }
 
+/** One sentence's page, the text-layer items it covers and, with ranges, the exact part of each (text-offsets.ts). */
+export interface PdfSentenceSpan { page: number; itemIndexes: number[]; parts?: ItemPart[] }
+
 /**
  * Paragraphs (all pages, in order) -> the sentences to read and, for sentence i, the page and text-layer items it
- * covers (the items whose character range overlaps the sentence). `items[i].id === i`; `paragraph` counts the
- * non-empty paragraphs. Without `ranges` a sentence maps to all of its paragraph's items.
+ * covers (the items whose character range overlaps the sentence) with the raw character range of each. `items[i].id
+ * === i`; `paragraph` counts the non-empty paragraphs. Without `ranges` a sentence maps to all of its paragraph's
+ * items, whole.
  */
-export function buildPdfItems(paras: PdfParagraph[]): { items: SentenceItem[]; spans: { page: number; itemIndexes: number[] }[] } {
+export function buildPdfItems(paras: PdfParagraph[]): { items: SentenceItem[]; spans: PdfSentenceSpan[] } {
   const items: SentenceItem[] = []
-  const spans: { page: number; itemIndexes: number[] }[] = []
+  const spans: PdfSentenceSpan[] = []
   let paragraph = 0
   for (const p of paras) {
     const segs = segmentText(p.text)
     if (segs.length === 0) continue
     for (const s of segs) {
-      const hit = p.ranges?.filter((r) => r.start < s.end && r.end > s.start).map((r) => r.itemIndex) ?? []
+      const parts = p.ranges ? sentenceParts(p.ranges, s.start, s.end) : []
       items.push({ id: items.length, text: s.text, paragraph })
-      spans.push({ page: p.page, itemIndexes: hit.length ? hit : [...p.itemIndexes] })
+      spans.push(parts.length ? { page: p.page, itemIndexes: parts.map((x) => x.itemIndex), parts } : { page: p.page, itemIndexes: [...p.itemIndexes] })
     }
     paragraph++
   }
