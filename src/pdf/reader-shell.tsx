@@ -26,7 +26,9 @@ import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
 import { ShortcutsButton, ShortcutsHost } from './ShortcutsButton'
+import { SkipButton, SkipHost } from './SkipButton'
 import type { ReaderKeyAction } from './reader-keys'
+import { useReadRebuild } from './use-read-rebuild'
 import { useReaderKeys } from './use-reader-keys'
 import { useScrollToListening } from './use-scroll-to-listening'
 import { useViewerEvents } from './use-viewer-events'
@@ -46,6 +48,8 @@ export interface ReaderShellProps {
   tabId: number | null
   /** Sentences of the PDF; null while loading or when there is nothing to read. */
   items: SentenceItem[] | null
+  /** Set by the viewer with rebuilt items (Auto-Skip): a sentence index in the previous items -> its index in these. */
+  mapIndex?(oldIndex: number): number
   /** Loading progress or a load problem, shown as a card. */
   notice: Notice | null
   /** A state the viewer itself decided (the no-text error), shown as if the controller had sent it. */
@@ -80,6 +84,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   settingsRef.current = s
   const [closed, setClosed] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
+  const [skipOpen, setSkipOpen] = useState(false)
   const hostRef = useRef<HTMLDivElement>(null)
   /** Where focus goes after the pill collapses or comes back (only after a user action or while focus was there). */
   const moveFocus = useRef(false)
@@ -119,6 +124,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   })
   const stateRef = useRef(state)
   stateRef.current = state
+  useReadRebuild({ items: p.items, tabId: p.tabId, state, index, mapIndex: p.mapIndex, send })
   /** The speed the next Alt+S / Alt+D steps from: set by the handler itself, so two presses before a render add up. */
   const speedRef = useRef(s.speed)
   speedRef.current = s.speed
@@ -187,11 +193,13 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       <header class="rd-header">
         <h1 class="rd-header__title" title={p.title}>{p.title}</h1>
         <div class="rd-header__actions">
+          <SkipButton onOpen={() => setSkipOpen(true)} />
           <ShortcutsButton onOpen={() => setShortcutsOpen(true)} />
           <Segmented label="Theme" value={theme} options={THEMES} onChange={(t) => update({ theme: t })} />
         </div>
       </header>
       <ShortcutsHost open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      <SkipHost open={skipOpen} onClose={() => setSkipOpen(false)} skip={s.skip} onChange={(skip) => update({ skip })} />
       <div class="rd-cards">
         {p.notice && <NoticeCard notice={p.notice} />}
         {health && !health.ok && (

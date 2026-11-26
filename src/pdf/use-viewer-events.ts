@@ -22,7 +22,8 @@ export interface ViewerEventHandlers {
 /**
  * This tab's playback state and the sentence being read (`index` follows evt/sentence: state.index can move on
  * while paused after the end). A new read (evt/doc, then a `loading` state at its start index) moves `index` to
- * where that read starts at once, before its first evt/sentence. `localState` (the no-text error) replaces the state.
+ * where that read starts at once, before its first evt/sentence; a new read loaded paused (evt/doc, then a `paused`
+ * state) moves `index` there and reports it as the sentence. `localState` (the no-text error) replaces the state.
  */
 export function useViewerEvents(tabId: number | null, localState: PlaybackState | null, handlers: ViewerEventHandlers): { state: PlaybackState; index: number } {
   const [state, setState] = useState<PlaybackState>(INITIAL_STATE)
@@ -39,6 +40,7 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
   useEffect(() => {
     if (tabId === null) return
     let live = false // an evt/state arrived: it is newer than the snapshot reply
+    let fresh = false // an evt/doc arrived and no state since: a paused state now is a read loaded paused (Auto-Skip)
     const sentence = (i: number) => {
       setIndex(i)
       cb.current.onSentence(i)
@@ -54,13 +56,18 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
       if (!type.startsWith('evt/') || !evt) return undefined
       if (evt.type === 'evt/state' && evt.state && evt.sourceTabId === tabId) {
         live = true
+        const loadedPaused = fresh && evt.state.status === 'paused'
+        fresh = false
         setState(evt.state)
         if (evt.state.status === 'loading' && Number.isInteger(evt.state.index)) setIndex(evt.state.index)
+        // A read loaded paused (cmd/read { paused }) has no evt/sentence: its sentence is the paused index.
+        if (loadedPaused && Number.isInteger(evt.state.index)) sentence(evt.state.index)
         if (evt.state.status === 'idle' || evt.state.status === 'error') cb.current.onIdle()
       } else if (evt.type === 'evt/sentence' && evt.sourceTabId === tabId && Number.isInteger(evt.index)) {
         sentence(evt.index)
       } else if (evt.type === 'evt/doc' && evt.sourceTabId === tabId) {
-        setIndex(0) // a new read of this tab (its loading state follows with the start index)
+        setIndex(0) // a new read of this tab (its loading or paused state follows with the start index)
+        fresh = true
         cb.current.onNewRead?.()
       }
       return undefined

@@ -1,0 +1,195 @@
+// Auto-Skip rebuilds mid-read (use-read-rebuild.ts): when the viewer hands the shell new items (and mapIndex), a read
+// in progress restarts at the mapped sentence, paused stays paused, idle sends nothing.
+import { render } from 'preact'
+import { act } from 'preact/test-utils'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installChromeFake } from '../support/chrome-fake'
+import type { PlaybackState, SentenceItem } from '../../src/shared/types'
+
+const { ReaderShell } = await import('../../src/pdf/reader-shell')
+type ShellProps = Parameters<typeof ReaderShell>[0]
+
+const fake = installChromeFake()
+type Msg = { type: string; [k: string]: unknown }
+let sent: Msg[]
+let listeners: ((m: unknown, s: unknown, r: () => void) => unknown)[]
+let root: HTMLElement
+
+const mk = (texts: string[]): SentenceItem[] => texts.map((text, id) => ({ id, text, paragraph: id }))
+const OLD = mk(['A.', 'B.', 'C.', 'D.'])
+const NEW = mk(['Head.', 'A.', 'B.', 'C.', 'D.', 'E.', 'F.'])
+const TAB = 12
+
+beforeEach(() => {
+  fake.reset()
+  sent = []
+  listeners = []
+  const c = globalThis.chrome as unknown as Record<string, unknown>
+  c.runtime = {
+    id: 'ext',
+    onMessage: { addListener: (l: (typeof listeners)[number]) => listeners.push(l), removeListener: () => {} },
+    sendMessage: vi.fn(async (m: Msg) => {
+      sent.push(m)
+      return m.type === 'cmd/get-snapshot' ? { state: { status: 'idle', index: 0, total: 0, voice: 'default', speed: 1 }, items: [], sourceTabId: null } : undefined
+    }),
+  }
+  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
+  document.body.innerHTML = '<div id="root"></div>'
+  root = document.getElementById('root')!
+})
+afterEach(() => {
+  act(() => render(null, root))
+  vi.unstubAllGlobals()
+})
+
+const settle = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)) })
+const base = (p: Partial<ShellProps> = {}): ShellProps => ({
+  title: 'a.pdf', tabId: TAB, items: OLD, notice: null, localState: null,
+  startIndexForPlay: () => 0, onSentence: () => {}, onIdle: () => {}, ...p,
+})
+async function mount(p: Partial<ShellProps> = {}) {
+  act(() => render(<ReaderShell {...base(p)} />, root))
+  await settle()
+}
+const rerender = (p: Partial<ShellProps>) => act(() => render(<ReaderShell {...base(p)} />, root))
+const evt = (m: object) => act(() => { for (const l of listeners) l(m, { id: 'ext' }, () => {}) })
+const state = (status: PlaybackState['status'], index: number, total = OLD.length): PlaybackState => ({ status, index, total, voice: 'default', speed: 1 })
+const reads = () => sent.filter((m) => m.type === 'cmd/read')
+
+describe('ReaderShell: rebuilt items mid-read', () => {
+  for (const status of ['playing', 'loading'] as const) {
+    it(`while ${status}: exactly one cmd/read at mapIndex(index), not paused`, async () => {
+      await mount()
+      evt({ type: 'evt/state', state: state(status, 2), sourceTabId: TAB })
+      evt({ type: 'evt/sentence', index: 2, sourceTabId: TAB })
+      const mapIndex = vi.fn(() => 5)
+      rerender({ items: NEW, mapIndex })
+      await settle()
+      expect(mapIndex).toHaveBeenCalledWith(2)
+      expect(reads()).toEqual([{ type: 'cmd/read', items: NEW, sourceTabId: TAB, startIndex: 5 }])
+    })
+  }
+
+  it('while paused: the same with paused: true', async () => {
+    await mount()
+    evt({ type: 'evt/sentence', index: 1, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', 1), sourceTabId: TAB })
+    rerender({ items: NEW, mapIndex: () => 5 })
+    await settle()
+    expect(reads()).toEqual([{ type: 'cmd/read', items: NEW, sourceTabId: TAB, startIndex: 5, paused: true }])
+  })
+
+  it('maps from the sentence being read (evt/sentence), not from a state index that moved on', async () => {
+    await mount()
+    evt({ type: 'evt/state', state: state('playing', 1), sourceTabId: TAB })
+    evt({ type: 'evt/sentence', index: 1, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', 3), sourceTabId: TAB }) // e.g. paused with the index moved on
+    const mapIndex = vi.fn((i: number) => i)
+    rerender({ items: NEW, mapIndex })
+    await settle()
+    expect(mapIndex).toHaveBeenCalledWith(1)
+    expect(reads()[0]).toMatchObject({ startIndex: 1, paused: true })
+  })
+
+  it('after an error with a document: paused: true; an error with nothing loaded sends nothing', async () => {
+    await mount()
+    evt({ type: 'evt/state', state: { ...state('error', 3), error: { kind: 'synthesis-failed', message: 'x' } }, sourceTabId: TAB })
+    rerender({ items: NEW, mapIndex: () => 4 })
+    await settle()
+    expect(reads()).toEqual([{ type: 'cmd/read', items: NEW, sourceTabId: TAB, startIndex: 4, paused: true }])
+    sent.length = 0
+    evt({ type: 'evt/state', state: { ...state('error', 0, 0), error: { kind: 'synthesis-failed', message: 'x' } }, sourceTabId: TAB })
+    rerender({ items: OLD, mapIndex: () => 1 })
+    await settle()
+    expect(reads()).toEqual([])
+  })
+
+  it('while idle: nothing is sent', async () => {
+    await mount()
+    rerender({ items: NEW, mapIndex: () => 5 })
+    await settle()
+    expect(reads()).toEqual([])
+  })
+
+  it('the first items (null to an array) send nothing, even while another read of this tab plays', async () => {
+    await mount({ items: null })
+    evt({ type: 'evt/state', state: state('playing', 2), sourceTabId: TAB })
+    rerender({ items: NEW, mapIndex: () => 5 })
+    await settle()
+    expect(reads()).toEqual([])
+  })
+
+  it('a re-render with the same items array sends nothing', async () => {
+    await mount()
+    evt({ type: 'evt/state', state: state('playing', 2), sourceTabId: TAB })
+    rerender({ items: OLD, title: 'b.pdf' })
+    await settle()
+    expect(reads()).toEqual([])
+  })
+
+  it('without mapIndex the index is kept (clamped to the new items)', async () => {
+    await mount()
+    evt({ type: 'evt/state', state: state('playing', 3), sourceTabId: TAB })
+    evt({ type: 'evt/sentence', index: 3, sourceTabId: TAB })
+    rerender({ items: mk(['A.', 'B.']) })
+    await settle()
+    expect(reads()).toEqual([{ type: 'cmd/read', items: mk(['A.', 'B.']), sourceTabId: TAB, startIndex: 1 }])
+  })
+
+  it('new items with nothing left to read stop a read in progress', async () => {
+    await mount()
+    evt({ type: 'evt/state', state: state('playing', 2), sourceTabId: TAB })
+    rerender({ items: [], mapIndex: () => 0 })
+    await settle()
+    expect(reads()).toEqual([])
+    expect(sent.filter((m) => m.type === 'cmd/stop')).toHaveLength(1)
+  })
+
+  it('a paused rebuild highlights the paused sentence again and a second rebuild maps from it', async () => {
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    evt({ type: 'evt/sentence', index: 1, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', 1), sourceTabId: TAB })
+    rerender({ items: NEW, mapIndex: () => 2, onSentence })
+    await settle()
+    onSentence.mockClear()
+    // what the offscreen answers to cmd/read { paused: true, startIndex: 2 }
+    evt({ type: 'evt/doc', items: NEW, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', 2, NEW.length), sourceTabId: TAB })
+    expect(onSentence.mock.calls.map((c) => c[0])).toEqual([2])
+    expect(root.querySelector('.rd-shell')!.getAttribute('data-position')).toBe(`3 / ${NEW.length}`)
+    const mapIndex = vi.fn((i: number) => i - 1)
+    sent.length = 0
+    rerender({ items: OLD, mapIndex, onSentence })
+    await settle()
+    expect(mapIndex).toHaveBeenCalledWith(2)
+    expect(reads()).toEqual([{ type: 'cmd/read', items: OLD, sourceTabId: TAB, startIndex: 1, paused: true }])
+  })
+
+  it('a later paused state (a plain pause) does not re-highlight', async () => {
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    evt({ type: 'evt/doc', items: OLD, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('loading', 0), sourceTabId: TAB })
+    evt({ type: 'evt/sentence', index: 0, sourceTabId: TAB })
+    onSentence.mockClear()
+    evt({ type: 'evt/state', state: state('paused', 0), sourceTabId: TAB })
+    expect(onSentence).not.toHaveBeenCalled()
+  })
+
+  it('the Auto-Skip dialog saves through the settings only: no cmd/* is sent, and it opens outside the header', async () => {
+    await mount()
+    const opener = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Auto-Skip')!
+    act(() => opener.click())
+    const dialog = root.querySelector('[role="dialog"]')!
+    expect(dialog.closest('.rd-header')).toBeNull()
+    const urls = [...dialog.querySelectorAll<HTMLButtonElement>('[role="switch"]')].find((b) => b.textContent!.startsWith('URLs'))!
+    act(() => urls.click())
+    await settle()
+    const stored = (await chrome.storage.sync.get('settings')).settings as { skip: Record<string, boolean> }
+    expect(stored.skip.urls).toBe(false)
+    expect(stored.skip.headers).toBe(true)
+    expect(sent.filter((m) => m.type !== 'cmd/get-snapshot')).toEqual([])
+    expect(urls.getAttribute('aria-checked')).toBe('false')
+  })
+})

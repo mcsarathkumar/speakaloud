@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
 import {
   DEFAULT_SETTINGS,
+  DEFAULT_SKIP,
   clampSpeed,
   isLocalBaseUrl,
   loadSettings,
@@ -106,7 +107,7 @@ describe('theme, mute and auto-speed settings', () => {
   it('an old stored object without the new keys loads with their defaults', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false })
+    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, skip: DEFAULT_SKIP })
   })
 
   it('round-trips through saveSettings and loadSettings', async () => {
@@ -122,6 +123,47 @@ describe('theme, mute and auto-speed settings', () => {
     onSettingsChanged(cb)
     await saveSettings({ muted: true, theme: 'light' })
     expect(cb.mock.calls[0][0]).toEqual({ ...DEFAULT_SETTINGS, muted: true, theme: 'light' })
+  })
+})
+
+describe('Auto-Skip settings (skip)', () => {
+  it('the default skip is DEFAULT_SKIP: headers, footers, footnotes and URLs on, the rest off', () => {
+    expect(DEFAULT_SETTINGS.skip).toEqual(DEFAULT_SKIP)
+    expect(DEFAULT_SKIP).toEqual({
+      headers: true, footers: true, footnotes: true, tables: false, formulas: false,
+      urls: true, citations: false, parentheses: false, brackets: false, braces: false,
+    })
+  })
+
+  it('an old stored object without skip loads DEFAULT_SKIP', async () => {
+    const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false, theme: 'dark', muted: true, autoSpeed: true }
+    await chrome.storage.sync.set({ settings: old })
+    expect(await loadSettings()).toEqual({ ...old, skip: DEFAULT_SKIP })
+  })
+
+  it('a partial or wrong-typed skip falls back key by key', async () => {
+    await chrome.storage.sync.set({ settings: { skip: { urls: 'yes', tables: true } } })
+    expect((await loadSettings()).skip).toEqual({ ...DEFAULT_SKIP, tables: true })
+    expect(sanitise({ skip: { headers: false, braces: 1, extra: true } }).skip).toEqual({ ...DEFAULT_SKIP, headers: false })
+  })
+
+  it.each([null, 'all', 3, ['headers'], undefined])('skip %j loads DEFAULT_SKIP', (skip) => {
+    expect(sanitise({ skip }).skip).toEqual(DEFAULT_SKIP)
+  })
+
+  it('a sanitised skip is a fresh object, never DEFAULT_SKIP itself', () => {
+    const s = sanitise({})
+    expect(s.skip).not.toBe(DEFAULT_SKIP)
+    s.skip.headers = false
+    expect(DEFAULT_SKIP.headers).toBe(true)
+  })
+
+  it('round-trips through saveSettings', async () => {
+    const skip = { ...DEFAULT_SKIP, headers: false, citations: true, braces: true }
+    await saveSettings({ skip })
+    expect((await loadSettings()).skip).toEqual(skip)
+    await saveSettings({ theme: 'light' })
+    expect((await loadSettings()).skip).toEqual(skip)
   })
 })
 

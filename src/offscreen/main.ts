@@ -42,7 +42,12 @@ function load(next: SentenceItem[], tab: number | null): void {
 
 function handle(cmd: PlaybackCommand, reply: (r: Snapshot) => void): void {
   switch (cmd.type) {
-    case 'cmd/read': load(cmd.items, cmd.sourceTabId); controller.read(items, cmd.startIndex ?? 0); break
+    case 'cmd/read':
+      load(cmd.items, cmd.sourceTabId)
+      // paused (the viewer rebuilt its items mid-read while paused): load at startIndex and stay paused.
+      if (cmd.paused === true) controller.restore(items, cmd.startIndex ?? 0)
+      else controller.read(items, cmd.startIndex ?? 0)
+      break
     case 'cmd/restore': load(cmd.items, cmd.sourceTabId); controller.restore(items, cmd.index); break
     case 'cmd/configure':
       if (cmd.baseUrl !== baseUrl) { baseUrl = cmd.baseUrl; client = new OllamaClient(baseUrl) }

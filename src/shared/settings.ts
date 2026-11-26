@@ -1,4 +1,34 @@
+import type { TextSkip } from '../pdf/skip-text'
 import type { ThemeSetting } from '../ui-kit/theme'
+
+/**
+ * Auto-Skip (the PDF viewer only): the block kinds (skip-blocks.ts) and text cuts (skip-text.ts) left out of what is
+ * read. Not part of the offscreen document's settings: changing it sends no cmd/configure.
+ */
+export interface SkipSettings extends TextSkip { headers: boolean; footers: boolean; footnotes: boolean; tables: boolean; formulas: boolean }
+
+export const DEFAULT_SKIP: SkipSettings = Object.freeze({
+  headers: true,
+  footers: true,
+  footnotes: true,
+  tables: false,
+  formulas: false,
+  urls: true,
+  citations: false,
+  parentheses: false,
+  brackets: false,
+  braces: false,
+})
+
+const SKIP_KEYS = Object.keys(DEFAULT_SKIP) as (keyof SkipSettings)[]
+
+/** A fresh SkipSettings: not an object -> the defaults; each key a boolean, else its default. */
+function sanitiseSkip(raw: unknown): SkipSettings {
+  const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
+  const out = { ...DEFAULT_SKIP }
+  for (const k of SKIP_KEYS) if (typeof r[k] === 'boolean') out[k] = r[k]
+  return out
+}
 
 export interface Settings {
   baseUrl: string
@@ -11,6 +41,8 @@ export interface Settings {
   muted: boolean
   /** Stored only for now; the reader's auto-speed logic uses it. */
   autoSpeed: boolean
+  /** Auto-Skip categories of the PDF viewer. */
+  skip: SkipSettings
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -22,6 +54,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   muted: false,
   autoSpeed: false,
+  skip: DEFAULT_SKIP,
 }
 
 const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
@@ -49,6 +82,7 @@ export function sanitise(raw: unknown): Settings {
     theme: THEMES.includes(r.theme as ThemeSetting) ? (r.theme as ThemeSetting) : d.theme,
     muted: typeof r.muted === 'boolean' ? r.muted : d.muted,
     autoSpeed: typeof r.autoSpeed === 'boolean' ? r.autoSpeed : d.autoSpeed,
+    skip: sanitiseSkip(r.skip),
   }
 }
 

@@ -2,24 +2,28 @@
 // text with PDF.js into sentences (pdf-text.ts), renders pages with canvas + text layer lazily (pages near the
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
 // the sentence being read. The reader shell (reader-shell.tsx) hosts the header, cards and the player pill; hovering
-// a sentence tints it and clicking it jumps there (sentence-pointer.ts). PDF.js and its worker are bundled with the
-// extension: no remote code.
+// a sentence tints it and clicking it jumps there (sentence-pointer.ts). Auto-Skip (build-reading.ts) leaves the
+// skipped block kinds and text cuts out of what is read; switching a category rebuilds the items mid-read. Limit: when
+// the skip settings leave nothing to read at load time, the no-text notice shows and a later switch does not rebuild.
+// PDF.js and its worker are bundled with the extension: no remote code.
 import '../ui-kit/tokens.css'
 import '../ui-kit/components.css'
 import '../reader/reader.css'
 import './viewer.css'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { DEFAULT_SETTINGS, loadSettings, type Settings } from '../shared/settings'
+import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings, type SkipSettings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from './pdf-errors'
 import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
-import { groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from './pdf-text'
-import { buildPdfItems } from './pdf-items'
+import { groupIntoParagraphs, type PdfTextItem } from './pdf-text'
+import { buildReading, mapSentenceIndex, pageText, paragraphOrder } from './build-reading'
+import type { PdfSentenceSpan } from './pdf-items'
+import { classifyBlocks, type PdfPageText } from './skip-blocks'
 import { renderShell, type ReaderShellProps } from './reader-shell'
 import { FollowScroll } from './follow-scroll'
 import { PdfPages } from './pdf-pages'
-import { firstSentenceOnPage, type SentenceSpan } from './sentence-map'
+import { firstSentenceOnPage } from './sentence-map'
 import { SentenceTargets } from './sentence-pointer'
 
 GlobalWorkerOptions.workerSrc = workerSrc
@@ -48,7 +52,7 @@ const pagesEl = document.getElementById('pages')!
 
 async function main(): Promise<void> {
   let pages: PdfPages | null = null
-  let spans: SentenceSpan[] = []
+  let spans: PdfSentenceSpan[] = []
   const targets = new SentenceTargets()
   const follow = new FollowScroll()
   const props: ReaderShellProps = {
@@ -97,21 +101,27 @@ async function main(): Promise<void> {
   }
 
   pages = new PdfPages(pagesEl, doc, targets, follow)
-  const paras: PdfParagraph[] = []
+  const pageTexts: PdfPageText[] = []
   const count = Math.min(doc.numPages, MAX_PAGES)
   try {
     for (let n = 1; n <= count; n++) {
       const page = await doc.getPage(n)
       const text = await page.getTextContent()
       pages.add(page, text)
-      // Marked content is excluded (the default), so item i is text-layer span i.
-      paras.push(...groupIntoParagraphs(n, text.items as PdfTextItem[]))
+      // Marked content is excluded (the default), so item i is text-layer span i. Boxes are in user space: the
+      // classification measures its bands from the page box's bottom edge, view[1].
+      pageTexts.push(pageText(n, page.view, groupIntoParagraphs(n, text.items as PdfTextItem[])))
     }
   } catch (err) {
     show({ notice: { kind: 'other', message: describeLoadError(err, src, chrome.runtime.id).message } })
     return
   }
-  const built = buildPdfItems(paras)
+  // Auto-Skip: the classification does not depend on the settings, so it is worked out once per document; a switched
+  // category only rebuilds the items from it.
+  const blocks = classifyBlocks(pageTexts)
+  const order = paragraphOrder(pageTexts)
+  let skip: SkipSettings = (await loadSettings()).skip
+  const built = buildReading(pageTexts, blocks, skip)
   spans = built.spans
   targets.setSpans(spans)
 
@@ -125,6 +135,19 @@ async function main(): Promise<void> {
   }
   const more = doc.numPages > MAX_PAGES ? ` Only the first ${MAX_PAGES} of ${doc.numPages} pages are read.` : ''
   show({ items: built.items, notice: more ? { kind: 'partial', message: more.trim() } : null })
+
+  // A skip category switched (here or in another tab): rebuild, and let the shell continue a read in progress at the
+  // same sentence (use-read-rebuild.ts). The band is cleared; the restarted read draws it again.
+  onSettingsChanged((s) => {
+    if (JSON.stringify(s.skip) === JSON.stringify(skip)) return
+    skip = s.skip
+    const old = spans
+    const next = buildReading(pageTexts, blocks, skip)
+    spans = next.spans
+    targets.setSpans(spans)
+    pages?.clear()
+    show({ items: next.items, mapIndex: (i) => mapSentenceIndex(old, next.spans, i, order) })
+  })
 }
 
 /** Set once main() can render the shell; a start-up failure before that renders it directly. */

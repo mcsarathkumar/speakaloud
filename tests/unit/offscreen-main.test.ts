@@ -54,3 +54,38 @@ describe('offscreen cmd/configure', () => {
     send({ ...configure, speed: before.speed, muted: false })
   })
 })
+
+describe('offscreen cmd/read', () => {
+  const items = ['One.', 'Two.', 'Three.', 'Four.'].map((text, id) => ({ id, text, paragraph: id }))
+  const sentMessages = () => (chrome.runtime.sendMessage as unknown as { mock: { calls: [{ type: string }][] } }).mock.calls.map((c) => c[0])
+
+  it('with paused: true loads the items paused at startIndex, synthesizes nothing and still emits evt/doc', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))
+    vi.mocked(chrome.runtime.sendMessage).mockClear()
+    send({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 2, paused: true })
+    expect(audioState().state).toMatchObject({ status: 'paused', index: 2, total: 4 })
+    expect(fetchSpy).not.toHaveBeenCalled()
+    const msgs = sentMessages()
+    expect(msgs[0]).toEqual({ type: 'evt/doc', items, sourceTabId: 7 })
+    expect(msgs.filter((m) => m.type === 'evt/state').at(-1)).toMatchObject({ state: { status: 'paused', index: 2 }, sourceTabId: 7 })
+    send({ type: 'cmd/stop' })
+    fetchSpy.mockRestore()
+  })
+
+  it('without paused it plays from startIndex as before', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))
+    send({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 1 })
+    expect(audioState().state).toMatchObject({ status: 'loading', index: 1, total: 4 })
+    expect(fetchSpy).toHaveBeenCalled()
+    send({ type: 'cmd/stop' })
+    fetchSpy.mockRestore()
+  })
+
+  it('paused: false plays too', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))
+    send({ type: 'cmd/read', items, sourceTabId: 7, paused: false })
+    expect(audioState().state).toMatchObject({ status: 'loading', index: 0 })
+    send({ type: 'cmd/stop' })
+    fetchSpy.mockRestore()
+  })
+})

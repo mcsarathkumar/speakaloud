@@ -54,5 +54,6 @@
 .os-dialog { box-sizing: border-box; width: min(460px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: var(--os-space-3); background: var(--os-overlay); color: var(--os-text); border: 1px solid var(--os-border); border-radius: var(--os-radius-lg); box-shadow: var(--os-shadow-2); padding: var(--os-space-4); }
 .os-dialog__head { display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3); }
 .os-dialog__title { margin: 0; font-size: 16px; font-weight: 600; }
+.os-dialog__body { min-height: 0; overflow: auto; } /* a long body scrolls; the title and footer stay */
 .os-dialog__foot { color: var(--os-text-muted); font-size: 0.85em; }
 .os-dialog button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; }

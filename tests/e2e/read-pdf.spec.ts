@@ -500,3 +500,173 @@ test.describe('reader shell: the pill\'s popovers', () => {
     expect(errors).toEqual([])
   })
 })
+
+test.describe('Auto-Skip', () => {
+  // list.pdf: a running header "Chapter 3 Options and Futures" + "Study notes" and a page number on each of 3 pages.
+  const HEADER = 'Chapter 3 Options and Futures'
+  type Snap = { items: { text: string }[]; index: number }
+  const snap = () => h.sw.evaluate(async () => (await chrome.storage.session.get('snapshot')).snapshot as Snap | undefined)
+  const storedSkip = (p: Page) => p.evaluate(async () => ((await chrome.storage.sync.get('settings')).settings as { skip?: Record<string, boolean> } | undefined)?.skip)
+  const setSkip = (p: Page, patch: Record<string, boolean>) =>
+    p.evaluate(async (patch) => {
+      const s = ((await chrome.storage.sync.get('settings')).settings ?? {}) as { skip?: object }
+      await chrome.storage.sync.set({ settings: { ...s, skip: { ...(s.skip ?? {}), ...patch } } })
+    }, patch)
+
+  test('Auto-Skip: list.pdf reads no page numbers or headers by default', async () => {
+    h = await launchWithExtension({ audioMs: 150 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls.length, { timeout: 5000 }).toBeGreaterThan(0)
+    await expect.poll(() => status(page), { timeout: 30_000 }).toBe('idle')
+    const inputs = h.mock.calls.map((c) => c.input)
+    expect(inputs.length).toBeGreaterThan(8)
+    expect(inputs).toContain('Spot markets settle now')
+    for (const t of inputs) {
+      expect(['1', '2', '3']).not.toContain(t)
+      expect(t).not.toContain(HEADER)
+      expect(t).not.toContain('Study notes')
+    }
+    expect(errors).toEqual([])
+  })
+
+  test('toggling headers mid-read keeps the position: paused stays paused at the same sentence', async () => {
+    h = await launchWithExtension({ audioMs: 1500 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    await mainButton(page).click()
+    await expect.poll(async () => (await snap())?.index ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+    await expect.poll(() => status(page)).toBe('playing')
+    await mainButton(page).click() // pause
+    await expect.poll(() => status(page)).toBe('paused')
+    const before = (await snap())!
+    const text = before.items[before.index]!.text
+    expect(before.items.some((i) => i.text.includes(HEADER))).toBe(false)
+
+    await setSkip(page, { headers: false })
+    // Rebuilt with the three headers back; the read is reloaded paused at the same sentence (its new index).
+    await expect.poll(async () => (await snap())?.items.length, { timeout: 5000 }).toBe(before.items.length + 3)
+    const after = (await snap())!
+    expect(after.items[after.index]!.text).toBe(text)
+    expect(after.index).toBe(before.index + 1) // page 1's header now comes first
+    expect(after.items[0]!.text).toContain(HEADER)
+    expect(await status(page)).toBe('paused')
+    await expect(page.locator('.rd-shell')).toHaveAttribute('data-position', `${after.index + 1} / ${after.items.length}`)
+    await page.waitForTimeout(500)
+    expect(await status(page)).toBe('paused') // still not playing
+    // The band shows the paused sentence again.
+    await expect.poll(async () => (await readingText(page)).join(' ').length, { timeout: 5000 }).toBeGreaterThan(0)
+
+    const calls = h.mock.calls.length
+    await mainButton(page).click() // resume
+    await expect.poll(() => h.mock.calls[calls]?.input, { timeout: 5000 }).toBe(text)
+    await expect.poll(() => status(page)).toBe('playing')
+    expect(errors).toEqual([])
+  })
+
+  test('toggling footers while playing continues at the same sentence and reads the page numbers after it', async () => {
+    h = await launchWithExtension({ audioMs: 600 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    await mainButton(page).click()
+    await expect.poll(async () => (await snap())?.index ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(1)
+    await setSkip(page, { footers: false })
+    await expect.poll(async () => (await snap())?.items.some((i) => i.text === '1'), { timeout: 5000 }).toBe(true)
+    expect(['loading', 'playing']).toContain(await status(page))
+    await expect.poll(() => status(page), { timeout: 30_000 }).toBe('idle')
+    await page.waitForTimeout(300)
+    const inputs = h.mock.calls.map((c) => c.input)
+    expect(inputs.filter((t) => t === '1' || t === '2' || t === '3').length).toBeGreaterThanOrEqual(1)
+    // The read went on from where it was: the first sentence is synthesized only at the start.
+    expect(inputs.filter((t) => t === inputs[0]).length).toBe(1)
+    expect(errors).toEqual([])
+  })
+
+  test('hovering or clicking a skipped header does nothing and never throws', async () => {
+    h = await launchWithExtension({ audioMs: 1500 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    const head = page.locator('.os-page[data-page="1"] .textLayer span', { hasText: 'Chapter 3' }).first()
+    await expect(head).toBeAttached({ timeout: 5000 })
+    const box = (await head.boundingBox())!
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+    await page.waitForTimeout(200)
+    expect(await page.locator('.textLayer span.os-hover').count()).toBe(0)
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.waitForTimeout(800) // past the click delay
+    expect(await status(page)).toBe('idle')
+    expect(h.mock.calls).toHaveLength(0)
+    expect(errors).toEqual([])
+  })
+
+  test('in a short window the Auto-Skip dialog fits and its body scrolls under a fixed title', async () => {
+    h = await launchWithExtension({ audioMs: 1500 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    await page.setViewportSize({ width: 900, height: 420 })
+    await page.getByRole('button', { name: 'Auto-Skip', exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: 'Auto-Skip Content' })
+    const box = (await dialog.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(420)
+    const body = dialog.locator('.os-dialog__body')
+    expect(await body.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true)
+    await body.evaluate((el) => { el.scrollTop = el.scrollHeight })
+    await expect(dialog.getByRole('heading', { name: 'Auto-Skip Content' })).toBeInViewport()
+    await expect(dialog.getByRole('switch').filter({ hasText: 'Braces' })).toBeInViewport()
+    await page.screenshot({ path: test.info().outputPath('skip-dialog-short.png') })
+    expect(errors).toEqual([])
+  })
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`the Auto-Skip dialog: defaults, switches saved and kept across a reload, focus returns (${colorScheme})`, async () => {
+      h = await launchWithExtension({ audioMs: 1500 })
+      const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+      await page.emulateMedia({ colorScheme })
+      const opener = page.getByRole('button', { name: 'Auto-Skip', exact: true })
+      await opener.click()
+      const dialog = page.getByRole('dialog', { name: 'Auto-Skip Content' })
+      await expect(dialog).toBeVisible()
+      await expect(dialog).toHaveAttribute('aria-modal', 'true')
+      const sw = dialog.getByRole('switch')
+      await expect(sw).toHaveCount(10)
+      const checked = () => sw.evaluateAll((els) => els.map((e) => [e.querySelector('.os-toggle__label')!.textContent, e.getAttribute('aria-checked')]))
+      expect(await checked()).toEqual([
+        ['Headers', 'true'], ['Footers', 'true'], ['Footnotes', 'true'], ['Tables', 'false'], ['Formulas', 'false'],
+        ['Citations', 'false'], ['URLs', 'true'], ['Parentheses', 'false'], ['Brackets', 'false'], ['Braces', 'false'],
+      ])
+      await expect(dialog).toContainText('Classic mode: layout and text rules, worked out on this computer.')
+      // Above the pill and the sticky header (rendered outside it), centred in the viewport.
+      const pill = (await page.locator('.rd-pill').boundingBox())!
+      const header = (await page.locator('.rd-header').boundingBox())!
+      const topAt = ([x, y]: number[]) => page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest('.os-dialog-backdrop'), [x, y])
+      expect(await topAt([pill.x + pill.width / 2, pill.y + pill.height / 2])).toBe(true)
+      expect(await topAt([header.x + 4, header.y + header.height / 2])).toBe(true)
+      expect(await page.evaluate(() => !!document.querySelector('.rd-header .os-dialog-backdrop'))).toBe(false)
+      const box = (await dialog.boundingBox())!
+      const vp = page.viewportSize()!
+      expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThanOrEqual(2)
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(vp.height)
+      await page.screenshot({ path: test.info().outputPath(`skip-dialog-${colorScheme}.png`) })
+
+      // Space on a focused switch flips it and does not start reading.
+      await sw.filter({ hasText: 'Headers' }).focus()
+      await page.keyboard.press('Space')
+      await expect(sw.filter({ hasText: 'Headers' })).toHaveAttribute('aria-checked', 'false')
+      await sw.filter({ hasText: 'Citations' }).click()
+      await expect.poll(() => storedSkip(page)).toMatchObject({ headers: false, citations: true, urls: true })
+      expect(await status(page)).toBe('idle')
+      expect(h.mock.calls).toHaveLength(0)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(opener).toBeFocused()
+
+      await page.reload()
+      await page.locator('.rd-pill').waitFor()
+      await opener.click()
+      await expect(sw.filter({ hasText: 'Headers' })).toHaveAttribute('aria-checked', 'false')
+      await expect(sw.filter({ hasText: 'Citations' })).toHaveAttribute('aria-checked', 'true')
+      await dialog.getByRole('button', { name: 'Close' }).click()
+      await expect(dialog).toHaveCount(0)
+      await expect(opener).toBeFocused()
+      expect(errors).toEqual([])
+    })
+  }
+})
