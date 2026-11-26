@@ -14,9 +14,10 @@
 //   gutter (a title or a full-width figure caption) is "spanning". Fragments are read top to bottom in bands:
 //   consecutive spanning fragments form one stream; the non-spanning fragments between them are read column by
 //   column (left column, then right). A fragment that is a single list marker ("1." or a bullet set apart by a wide
-//   hanging indent) is not counted as narrow, so a column of markers is not a column of text. Limits: tables, side
-//   notes, ragged layouts and pages whose columns have different vertical offsets can come out in a different order;
-//   rotated text is treated as horizontal.
+//   hanging indent) is not counted as narrow, so a column of markers is not a column of text; when such markers sit
+//   inside a gutter (the right column's hanging markers), the gutter ends at the leftmost of them, so they read with
+//   the column on their right (pdf-columns.ts). Limits: tables, side notes, ragged layouts and pages whose columns
+//   have different vertical offsets can come out in a different order; rotated text is treated as horizontal.
 // - Paragraphs: within a stream, a new paragraph starts when the gap between two lines' baselines exceeds 1.5x the
 //   page's (lower) median line gap (with fewer than two gaps: 1.5x of 1.2x the median text height), or when the text
 //   height most of the line is set in changes by more than 30% (a heading; one larger word does not count). A column
@@ -29,44 +30,33 @@
 //   tested, so "prices rose 2. The" inside a run never matches. The paragraph records the marker (`marker`), so items
 //   can include it in the band and speak ordinals but not bullets. Limits: a marker in the same text run as its text
 //   ("3. The price ..." as one run) is not detected; a list continuing into the next column or page is read as
-//   separate paragraphs, as any paragraph is; a line that happens to start with a separate "2." followed by a gap of
-//   0.4 em or more (justified text, one run per word) starts a paragraph.
+//   separate paragraphs, as any paragraph is; a prose line right after the last item at the same line pitch (no
+//   paragraph gap) joins that item. False positives, when the line's first piece is a separate run followed by a gap
+//   of 0.4 em or more (justified text, one run per word): "2." at a line start; an initial ("J." + "K. Rowling");
+//   a word made only of Roman-numeral letters ("vivid.", "civil.", "mix.", "MD."); a line-initial dash or hyphen.
+//   Each starts a paragraph (an ordinal is still spoken; a dash is cut as a bullet). Code: list-marker.ts.
 // - Dehyphenation: a line ending in letter + "-" followed by a line starting with a lowercase letter is joined without
 //   the hyphen ("exam-" + "ple" -> "example"); otherwise the hyphen stays ("Jean-" + "Pierre", "COVID-" + "19"). A genuine
 //   lowercase compound broken at its hyphen ("well-" + "known") loses its hyphen.
 
+import { FRAGMENT_GAP, gutters, streams, type Fragment, type Piece } from './pdf-columns'
+import { lineMarker, type ListMarker } from './list-marker'
+
+export { markerKind, type ListMarker } from './list-marker'
+
 export interface PdfTextItem { str: string; transform: number[]; width: number; height: number; hasEOL?: boolean }
 /** Where one text-layer item's text sits in its paragraph's text (`end` exclusive); `raw` is the item's own `str`. */
 export interface PdfItemRange { itemIndex: number; start: number; end: number; raw?: string }
-/** A list marker at the start of a paragraph: `end` is the offset just after it in the paragraph's text. */
-export interface ListMarker { end: number; kind: 'ordinal' | 'bullet' }
 /** itemIndexes index into that page's items. `ranges` (same items, reading order) maps the text back to them. */
 export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[]; marker?: ListMarker }
 
-interface Piece { index: number; raw: string; str: string; lead: boolean; trail: boolean; x0: number; x1: number; y: number; h: number }
-interface Fragment { pieces: Piece[]; x0: number; x1: number; y: number; h: number }
-interface Gutter { start: number; end: number }
 
 const ROW_TOLERANCE = 0.5 // of the smaller height
-const FRAGMENT_GAP = 1 // median heights
-const NARROW = 0.6 // of the text width
 const PARAGRAPH_GAP = 1.5 // x the reference line gap
 const HEADING_RATIO = 1.3
 const SMALL = 0.75 // of the median height: superscripts, subscripts, footnote markers
 const SUPER_RISE = 0.7 // of the row height
 const SUB_DROP = 0.35
-const MAX_GUTTER_CHECKS = 3
-const MARKER_GAP = 0.4 // median heights between a list marker and its text
-
-const ORDINAL = /^\(?(?:\d{1,3}|[a-zA-Z]|[ivxlcdm]{1,6}|[IVXLCDM]{1,6})[.)]$/
-/** Bullet glyphs, a lone "o"/"O", and the Symbol/Wingdings private-use bullets (U+F0B7, U+F0A7, U+F0D8, U+F076). */
-const BULLETS = new Set(['•', '◦', '▪', '▫', '●', '○', '·', '∙', '‣', '⁃', '■', '□', '–', '—', '*', '-', 'o', 'O', '\uf0b7', '\uf0a7', '\uf0d8', '\uf076'])
-
-/** The kind of list marker `str` (a whole, trimmed text piece) is, or null. A letter is an ordinal only with "." or ")". */
-export function markerKind(str: string): ListMarker['kind'] | null {
-  if (BULLETS.has(str)) return 'bullet'
-  return ORDINAL.test(str) ? 'ordinal' : null
-}
 
 function median(xs: number[], lower = false): number {
   if (xs.length === 0) return 0
@@ -175,91 +165,6 @@ function fragments(rowList: Piece[][], medH: number): Fragment[] {
   return out
 }
 
-/** Vertical extent of a fragment's text (from a little below its baseline to its cap height). */
-const extent = (f: Fragment): [number, number] => [f.y - 0.25 * f.h, f.y + 0.75 * f.h]
-
-/**
- * True when the fragments on the two sides of a candidate gutter really stand side by side: at least half of the
- * smaller side (and at least 2) overlap vertically with text on the other side. A centered heading or page number
- * above or below short left-aligned lines is not a column. O(n log n).
- */
-function sideBySide(left: Fragment[], right: Fragment[]): boolean {
-  const merged: [number, number][] = []
-  for (const [lo, hi] of right.map(extent).sort((a, b) => a[0] - b[0])) {
-    const last = merged.at(-1)
-    if (last && lo <= last[1]) last[1] = Math.max(last[1], hi)
-    else merged.push([lo, hi])
-  }
-  let overlapping = 0
-  for (const f of left) {
-    const [lo, hi] = extent(f)
-    let a = 0
-    let b = merged.length // first interval starting above hi
-    while (a < b) {
-      const mid = (a + b) >> 1
-      if (merged[mid]![0] <= hi) a = mid + 1
-      else b = mid
-    }
-    if (a > 0 && merged[a - 1]![1] >= lo) overlapping++
-  }
-  return overlapping >= Math.max(2, Math.ceil(0.5 * Math.min(left.length, right.length)))
-}
-
-function gutters(frags: Fragment[], medH: number): Gutter[] {
-  if (frags.length < 4) return []
-  let left = Infinity
-  let right = -Infinity
-  for (const f of frags) {
-    left = Math.min(left, f.x0)
-    right = Math.max(right, f.x1)
-  }
-  const lone = (f: Fragment) => f.pieces.length === 1 && markerKind(f.pieces[0]!.str) !== null
-  const narrow = frags.filter((f) => f.x1 - f.x0 < NARROW * (right - left) && !lone(f)).sort((a, b) => a.x0 - b.x0)
-  // Sorted by x0, every fragment before index i ends at or before the running end: before = i, after = n - i.
-  const candidates: { g: Gutter; i: number }[] = []
-  let end = -Infinity
-  narrow.forEach((f, i) => {
-    if (end !== -Infinity && f.x0 - end >= FRAGMENT_GAP * medH && i >= 2 && narrow.length - i >= 2) {
-      candidates.push({ g: { start: end, end: f.x0 }, i })
-    }
-    end = Math.max(end, f.x1)
-  })
-  return candidates
-    .sort((a, b) => b.g.end - b.g.start - (a.g.end - a.g.start))
-    .slice(0, MAX_GUTTER_CHECKS) // the widest gaps only: keeps this O(n log n) on table-like pages
-    .filter((c) => sideBySide(narrow.slice(0, c.i), narrow.slice(c.i)))
-    .map((c) => c.g)
-    .sort((a, b) => a.start - b.start)
-}
-
-/** Reading-order streams: a paragraph never continues from one stream into the next. */
-function streams(frags: Fragment[], gs: Gutter[]): Fragment[][] {
-  const spans = (f: Fragment) => gs.some((g) => f.x0 < g.start && f.x1 > g.end)
-  const column = (f: Fragment) => gs.filter((g) => (f.x0 + f.x1) / 2 > g.end).length
-  const out: Fragment[][] = []
-  let band: Fragment[] = []
-  let spanning: Fragment[] = []
-  const flushBand = () => {
-    for (let c = 0; c <= gs.length; c++) {
-      const col = band.filter((f) => column(f) === c)
-      if (col.length) out.push(col)
-    }
-    band = []
-  }
-  for (const f of [...frags].sort((a, b) => b.y - a.y || a.x0 - b.x0)) {
-    if (spans(f)) {
-      flushBand()
-      spanning.push(f)
-    } else {
-      if (spanning.length) out.push(spanning)
-      spanning = []
-      band.push(f)
-    }
-  }
-  if (spanning.length) out.push(spanning)
-  flushBand()
-  return out
-}
 
 interface Line { pieces: Piece[]; y: number; h: number }
 
@@ -278,14 +183,6 @@ function lines(stream: Fragment[]): Line[] {
   // The heading test compares the height most of a line is set in, not its largest word.
   for (const line of out) line.h = dominant(line.pieces).h
   return out
-}
-
-/** The list marker a line starts with: a separate marker piece followed by a gap of at least 0.4 median heights. */
-function lineMarker(line: Line, medH: number): ListMarker | null {
-  const [first, next] = line.pieces
-  if (!first || !next || next.x0 - first.x1 < MARKER_GAP * medH) return null
-  const kind = markerKind(first.str)
-  return kind ? { end: first.str.length, kind } : null
 }
 
 function assemble(page: number, paraLines: Line[], marker: ListMarker | null): PdfParagraph {
@@ -337,7 +234,7 @@ export function groupIntoParagraphs(page: number, items: PdfTextItem[]): PdfPara
     for (const line of ls) {
       const prev = cur.at(-1)
       const ratio = prev ? Math.max(prev.h, line.h) / Math.min(prev.h, line.h) : 1
-      const lm = lineMarker(line, medH)
+      const lm = lineMarker(line.pieces, medH)
       if (prev && (prev.y - line.y > PARAGRAPH_GAP * reference || ratio > HEADING_RATIO || lm)) {
         out.push(assemble(page, cur, marker))
         cur = []

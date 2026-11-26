@@ -345,6 +345,48 @@ describe('list markers', () => {
     ])
   })
 
+  it('two columns with a wide hanging indent (1.5 em): each column reads its items with their own markers', () => {
+    // A word-processor default list in two columns: marker at x 50 / 320, text at x 78 / 348 (gap 18 = 1.5 em), so
+    // each marker is a fragment of its own, and the right column's markers sit inside the gap between the columns.
+    const items: PdfTextItem[] = []
+    for (let n = 1; n <= 4; n++) {
+      const y = 716 - 14 * n
+      items.push(item(`${n}.`, 50, y, 12, 10), item(`Left item ${n} text here.`, 78, y))
+      items.push(item(`${n}.`, 320, y, 12, 10), item(`Right item ${n} text here.`, 348, y))
+    }
+    const paras = groupIntoParagraphs(1, items)
+    expect(paras.map((p) => p.text)).toEqual([
+      ...[1, 2, 3, 4].map((n) => `${n}. Left item ${n} text here.`),
+      ...[1, 2, 3, 4].map((n) => `${n}. Right item ${n} text here.`),
+    ])
+    expect(paras.every((p) => p.marker?.kind === 'ordinal')).toBe(true)
+    const texts = buildPdfItems(paras).items.map((i) => i.text)
+    expect(texts.some((t) => /^\d\.$/.test(t))).toBe(false)
+  })
+
+  it('known false positive: a line starting with a separate initial ("J.") at a gap of 0.4 em or more', () => {
+    // Documents current behaviour (pdf-text.ts header, limits): "J." is an ordinal marker, so the line starts a paragraph.
+    const paras = groupIntoParagraphs(1, [
+      item('The best-selling author of the series is', 72, 700),
+      item('J.', 72, 686, 12, 8),
+      item('K. Rowling, who wrote it in cafes.', 85, 686), // 5 units = 0.42 em
+    ])
+    expect(paras.map((p) => p.text)).toEqual(['The best-selling author of the series is', 'J. K. Rowling, who wrote it in cafes.'])
+    expect(paras[1]!.marker).toEqual({ end: 2, kind: 'ordinal' })
+    expect(markerKind('vivid.')).toBe('ordinal') // a word made of Roman-numeral letters (also "civil.", "mix.", "MD.")
+  })
+
+  it('known limit: a prose line right after the last item at the same line pitch joins that item', () => {
+    const paras = groupIntoParagraphs(1, [
+      item('1.', 90, 702, 12, 10),
+      item('First item.', 108, 702),
+      item('2.', 90, 688, 12, 10),
+      item('Second item.', 108, 688),
+      item('Prose that follows the list.', 72, 674),
+    ])
+    expect(paras.map((p) => p.text)).toEqual(['1. First item.', '2. Second item. Prose that follows the list.'])
+  })
+
   it('markerKind', () => {
     expect(markerKind('iv.')).toBe('ordinal')
     expect(markerKind('(a)')).toBe('ordinal')
@@ -406,6 +448,17 @@ describe('buildPdfItems with list markers', () => {
     const { items, spans } = buildPdfItems(paras, { cuts: () => [{ start: 4, end: 11 }] })
     expect(items.map((i) => i.text)).toEqual(['See.', 'Next one.'])
     expect(spans[0]!.source).toEqual({ para: paras[0], start: 0, end: 12, cuts: [{ start: 4, end: 11 }] })
+  })
+
+  it('keeps a sentence that is only digits ("42."): a digit is speakable', () => {
+    const { items } = buildPdfItems(groupIntoParagraphs(1, [item('The answer is below. 42. That is all.', 72, 700)]))
+    expect(items.map((i) => i.text)).toEqual(['The answer is below.', '42.', 'That is all.'])
+  })
+
+  it('a span with no overlapping range still carries its source', () => {
+    const para: PdfParagraph = { page: 1, text: 'One.', itemIndexes: [3], ranges: [] }
+    const { spans } = buildPdfItems([para])
+    expect(spans).toEqual([{ page: 1, itemIndexes: [3], source: { para, start: 0, end: 4, cuts: [] } }])
   })
 
   it('drops a sentence with no letter or digit left to speak', () => {
