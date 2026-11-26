@@ -159,28 +159,40 @@ The PDF viewer is a themed reader. This is phase A of the reader UI; what is lis
 - **Theme:** the header has a **Theme** control with System, Light and Dark. System follows the browser. The choice
   is stored in your settings. Pages stay white in every theme.
 - **Floating player:** a pill at the bottom of the window with, left to right: mute, voice, previous sentence,
-  play/pause (it becomes **Retry** after an error), next sentence, the speed chip, and close. Closing stops the read
-  and hides the pill; the **Show player** button brings it back.
+  play/pause (it becomes **Retry** after an error), next sentence, the speed (a plain number such as `1.2`), and
+  close. While a read is loaded, a thin accent line along the pill's top edge shows the reading progress (sentence n
+  of total). Closing stops the read and collapses the pill into a round **Listen** button (accessible name "Listen
+  (show player)") that brings it back. Below 440 px of window width the pill switches to smaller controls.
 - **Voice:** opens a list of your Ollama voices with a search box.
-- **Speed:** the speed chip opens the speed panel: a minus/plus stepper (0.05 steps), the presets 0.8×, 1×, 1.2×,
-  1.5×, 2× and 2.5×, a vertical slider from 0.5× to 3×, and an estimate of the time left. **Speed up
-  automatically** raises the speed by 0.05× every 650 words read, up to 2.5×. It is off by default.
+- **Speed:** the number in the pill opens the speed panel: a minus/plus stepper (0.05 steps), preset chips 0.8×, 1×,
+  1.2×, 1.5×, 2× and 2.5×, a vertical slider from 0.5× to 3× filled up to the current value, an estimate of the time
+  left, and a close button. **Speed up automatically** raises the speed by 0.05× every 650 words read, up to 2.5×.
+  It is off by default.
 - **Hover and click:** hovering any sentence tints it grey. Click it to jump there. A single click without selected
   text is acted on after a short 300 ms delay, so that a double-click (select a word) and a drag-select still select
   text and do not jump.
 - **Reading band:** the sentence being read is marked with a lilac band.
-- **Scroll to listening:** while a read is active and the sentence is out of view, a **Scroll to listening** button
-  appears; click it to return to the reading. With follow-scroll on (options page), the viewer keeps the sentence in
-  view. When you scroll away yourself, following pauses until you press the button, use the player's next/previous
-  controls, or scroll back to the reading.
+- **Sentence-exact bands:** the hover tint and the reading band are one padded box per line that covers exactly the
+  sentence: they start at its first word and end after its last character, mid-line, also when two sentences share a
+  line. On such a line, the half under the pointer decides which sentence is tinted and where a click jumps. When the
+  hovered sentence is the one being read, only the reading band shows.
+- **Scroll to listening:** while a read is active (or paused) and the sentence is out of view after you scrolled
+  away, a small tab with a chevron appears just above the pill (accessible name **Scroll to listening**; the chevron
+  points up when the sentence is above, down when it is below). Click it to return to the reading. With follow-scroll
+  on (options page), the viewer keeps the sentence in view. When you scroll away yourself, following pauses until you
+  press the tab, use the player's resume/next/previous controls, click a sentence, or scroll back to the reading.
 - **Where Play starts:** Play begins at the first sentence of the first page in view, not always at page 1.
 
 Limits of phase A:
 
 - No search inside the document, no zoom, thumbnails or go-to-page.
 - No voice filters or favourites. The voice list is a plain searchable list; a richer voice browser is planned.
-- The reader is designed for Chrome 124 and later. The vertical speed slider renders vertically from Chrome 124. On
-  Chrome 116 to 123 it renders horizontally but still works.
+- The reader is designed for Chrome 124 and later. The vertical speed slider relies on `writing-mode` for range
+  inputs (Chrome 124+). On Chrome 116 to 123 it is expected to fall back to a short horizontal slider (about 40 px
+  wide), which is hard to drag; use the stepper or the preset chips there. This fallback was not checked in a real
+  Chrome 116-123.
+- The bands are measured when they are drawn. Phase A has no zoom; a later zoom must redraw them after any layout
+  change.
 - Word counts and the time estimate assume about 150 words per minute at 1×. They undercount languages written
   without spaces (Chinese, Japanese).
 - Speed is applied in the browser (see Limitations below).
