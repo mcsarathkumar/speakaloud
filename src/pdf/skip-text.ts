@@ -8,28 +8,37 @@
 //   address (whole: "john@x.com", not "john@"); a bare domain `label(.label)*.TLD` with TLD (lowercase only, so "ASP.NET"
 //   is kept) in com org net edu gov io in uk de fr info dev app, an optional 2-letter country suffix ("abc.com.au") and
 //   an optional `/path`. The bare domain must start a token (not after a letter, ".", "/", "@"). The TLDs that are also
-//   words (in de fr app dev info) count only with a path or at least three labels ("sebi.gov.in", "x.in/docs"), so a
-//   missing space ("approved.in addition", "company.de facto") is read. Trailing . , ; : ! ? ' " ’ ” … > are not part
-//   of a URL, nor a ) ] } the URL did not open ("(see https://x.org/a)"; "…/Foo_(bar)" keeps its ")").
-//   Limits: a bare "example.in" (two labels, word TLD, no path) is read; a lowercase product name on a listed TLD
-//   ("VB.net") is cut; a URL broken across lines by PDF text extraction loses only its first line; a URL glued to the
-//   next word by a missing space ("https://a.org/x,then") is cut with that word.
+//   words (in de fr app dev info net) count only with a path or at least three labels ("sebi.gov.in", "x.in/docs"),
+//   so a missing space ("approved.in addition", "company.de facto", "year.net profit") is read. Trailing
+//   . , ; : ! ? ' " ’ ” … > are not part of a URL, nor a ) ] } the URL did not open ("(see https://x.org/a)";
+//   "…/Foo_(bar)" keeps its ")"); the trim keeps running counts, so it is linear.
+//   Limits: a bare "example.in" or "example.net" (two labels, word TLD, no path) is read; a lowercase product name on
+//   another listed TLD ("Foo.io") is cut; a URL broken across lines by PDF text extraction loses only its first line;
+//   a URL glued to the next word by a missing space ("https://a.org/x,then") is cut with that word.
 // - Citations: a () group with no () inside whose ";"-separated entries are each `[see|see also|e.g.,|cf.|i.e.,]
 //   AUTHORS(, | )YEARS[(,|:) [p.|pp.] N[-N]]`. AUTHORS: capitalised names ("Smith", "O’Neil", "RBI", particles "van
 //   der"), joined by spaces, commas, "&" or "and", optionally "et al."; YEARS: 1500-2099 with an optional letter, "n.d.",
 //   "in press" or "forthcoming", comma-separated. A name that is a month, a law or a dating word (May, Act, Census, FY,
 //   Since, ...) rejects the entry, and so does a single-name entry without a comma or locator ("(Vision 2030)", hence
 //   "(Smith 1995)" too). Numeric brackets "[3]", "[3, 5–7]", "[12a]" (1-3 digits; "[2019]" is not one), unless right
-//   after a one-letter word ("x[3]": an index); a Wikipedia page locator right after it ("[6]: 274") goes with it.
+//   after a one-letter word ("x[3]": an index), starting at 0 ("[0, 1]": an interval) or not ascending ("[5, 3]",
+//   "[7–3]"); a Wikipedia page locator right after it ("[6]: 274") goes with it.
 //   Limits: a narrative "Smith (2019)" and "(Smith 1995)" are read; a place or event "(Mumbai, 2019)", "(Profit and
-//   Loss, 2019)" is cut; "[3]: 4" in prose loses ": 4"; superscript citations are footnote references (below).
+//   Loss, 2019)" is cut; "[3]: 4" in prose loses ": 4"; an ascending interval "[1, 100]" and an index glued to a longer
+//   word "arr[3]" are cut; superscript citations are footnote references (below).
 // - Groups: () [] {} each on its own switch. One left-to-right scan with a stack per kind pairs each close with the
 //   last open of its kind; a close with no open is ignored and an open never closed pairs with nothing ("(a b" stays;
-//   "(a (b) c" loses "(b)"). A pair longer than MAX_GROUP characters (delimiters included) is not cut; the cut is every
+//   "(a (b) c" loses "(b)"). So that a stray "(" cannot reach a later closer and swallow real sentences: an opener or
+//   closer right after ":" or ";" (an emoticon ":(" ":)") is neither; the ")" of a bare list marker (1-2 digits, one
+//   letter or a roman numeral i-ix after a space, when the text before that space is not a group edge "( ) [ ]") is
+//   not a closer ("then 1) first", "Choose a) red", but "(a (b) c)" closes); and a pair whose inside has a sentence
+//   break (a word of 2+ letters, no dot in it, then . ! or ?, a space and a capital: "so. Then", not "e.g. Smith" or
+//   "U.S. Fed") is not cut. A pair longer than MAX_GROUP characters (delimiters included) is not cut; the cut is every
 //   remaining pair not inside another one, so the outermost group goes and nesting is allowed ("(a (b) c) d" -> "d";
 //   inside a too-long group, the short groups are cut). Other kinds inside are ignored. A () group glued to a letter,
 //   digit, ")" or "]" with no space inside ("f(x)", "word(s)", "3(a)(ii)") is kept; "sale( which ...)" (space inside)
-//   and "g(x, y)" are cut.
+//   and "g(x, y)" are cut. Limits: a group ending in a lone number or letter after a word ("(see Fig. 3)", "(see a)")
+//   or holding a whole sentence is read.
 // - Footnote references: a raised range (`sup`, pdf-text.ts) whose trimmed text is a mark of a footnote on the same page
 //   (skip-blocks.ts), or a list of them ("3,4", "1–3") all marks. An exponent ("mc²") with no footnote 2 is read.
 import type { PdfParagraph } from './pdf-text'
@@ -56,20 +65,20 @@ const SCHEME_URL = /\b(?:https?|ftp):\/\/\S+/gi
 const WWW_URL = /\bwww\.[\w-]+\.\S+/gi
 const EMAIL = /(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}(?![\w-])/g
 const BARE = /(?<![\p{L}\p{N}_./@-])((?:[\w-]+\.)+)(com|org|net|edu|gov|io|in|uk|de|fr|info|dev|app)(\.[a-z]{2})?(?![\w-])(\/\S*)?/gu
-const WORD_TLD = new Set(['in', 'de', 'fr', 'app', 'dev', 'info'])
+const WORD_TLD = new Set(['in', 'de', 'fr', 'app', 'dev', 'info', 'net'])
 const TRAILING = new Set(['.', ',', ';', ':', '!', '?', "'", '"', '’', '”', '…', '>'])
 const PAIR: Record<string, string> = { ')': '(', ']': '[', '}': '{' }
 
-const count = (s: string, ch: string) => s.split(ch).length - 1
-
-/** [start, end) of a URL match without its trailing punctuation and unopened closers. */
+/** [start, end) of a URL match without its trailing punctuation and unopened closers (linear: running counts). */
 function trimUrl(text: string, start: number, end: number): Cut {
+  const n: Record<string, number> = { '(': 0, ')': 0, '[': 0, ']': 0, '{': 0, '}': 0 }
+  for (let i = start; i < end; i++) if (text[i]! in n) n[text[i]!]!++
   while (end > start) {
     const ch = text[end - 1]!
     const open = PAIR[ch]
-    const body = text.slice(start, end)
-    if (TRAILING.has(ch) || (open !== undefined && count(body, ch) > count(body, open))) end--
-    else break
+    if (!TRAILING.has(ch) && (open === undefined || n[ch]! <= n[open]!)) break
+    if (open !== undefined) n[ch]!--
+    end--
   }
   return { start, end }
 }
@@ -125,6 +134,8 @@ function citationCuts(text: string): Cut[] {
   }
   for (const m of text.matchAll(NUMERIC)) {
     if (ONE_LETTER_BEFORE.test(text.slice(Math.max(0, m.index - 2), m.index))) continue
+    const nums = (m[0].slice(0, m[0].indexOf(']')).match(/\d+/g) ?? []).map(Number)
+    if (nums[0] === 0 || nums.some((x, k) => k > 0 && x < nums[k - 1]!)) continue // an interval "[0, 1]", or not a list
     cuts.push({ start: m.index, end: m.index + m[0].length })
   }
   return cuts
@@ -134,6 +145,29 @@ function citationCuts(text: string): Cut[] {
 const GLUE = /[\p{L}\p{N})\]]/u // a () group right after one of these is a call or a sub-clause: f(x), 3(a)(ii)
 const SPACE = /\s/
 
+const MARKER = /(?:\d{1,2}|\p{L}|i{1,3}|iv|vi{0,3}|ix|I{1,3}|IV|VI{0,3}|IX)$/u
+const EMOTICON = new Set([':', ';'])
+const GROUP_EDGE = new Set(['(', ')', '[', ']'])
+/** ". " / "! " / "? " + a capital, after a word of 2+ letters with no dot inside ("e.g. Smith", "U.S. Fed" are not). */
+const SENTENCE_BREAK = /(?:^|[^\p{L}.])\p{L}{2,}[.!?]\s+\p{Lu}/u
+
+/**
+ * Not a group's end: the ")" of a bare list marker ("then 1) first", "Choose a) red", "iv)": a 1-2 digit number, one
+ * letter or a roman numeral up to ix, after a space whose previous character is not a group edge, so "(a (b) c)"
+ * still closes), or any closer right after ":" or ";" (an emoticon).
+ */
+function notCloser(text: string, i: number): boolean {
+  if (i > 0 && EMOTICON.has(text[i - 1]!)) return true
+  if (text[i] !== ')') return false
+  const m = MARKER.exec(text.slice(Math.max(0, i - 4), i))
+  if (!m) return false
+  const j = i - m[0].length
+  if (j > 0 && !SPACE.test(text[j - 1]!)) return false
+  let k = j - 1
+  while (k >= 0 && SPACE.test(text[k]!)) k--
+  return k < 0 || !GROUP_EDGE.has(text[k]!)
+}
+
 function groupCuts(text: string, opens: string): Cut[] {
   const stacks = new Map<string, number[]>([...opens].map((o) => [o, []]))
   const pairs: Cut[] = []
@@ -141,15 +175,17 @@ function groupCuts(text: string, opens: string): Cut[] {
     const ch = text[i]!
     const own = stacks.get(ch)
     if (own) {
-      own.push(i)
+      if (!(i > 0 && EMOTICON.has(text[i - 1]!))) own.push(i) // ":(" opens nothing
       continue
     }
     const open = PAIR[ch]
     const stack = open === undefined ? undefined : stacks.get(open)
-    const start = stack?.pop()
+    if (!stack || notCloser(text, i)) continue
+    const start = stack.pop()
     if (start === undefined || i + 1 - start > MAX_GROUP) continue
-    const glued = open === '(' && start > 0 && GLUE.test(text[start - 1]!) && !SPACE.test(text.slice(start + 1, i))
-    if (!glued) pairs.push({ start, end: i + 1 })
+    const inner = text.slice(start + 1, i)
+    const glued = open === '(' && start > 0 && GLUE.test(text[start - 1]!) && !SPACE.test(inner)
+    if (!glued && !SENTENCE_BREAK.test(inner)) pairs.push({ start, end: i + 1 })
   }
   return mergeCuts(pairs) // a pair inside another one is absorbed: the outermost group is cut
 }

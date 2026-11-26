@@ -149,6 +149,75 @@ describe('textCuts: (), [] and {} groups', () => {
   })
 })
 
+describe('textCuts: fix round 1 (runaway pairing, linear URL trim, word TLDs, numeric brackets, bounds)', () => {
+  it('a stray ( never pairs with a list closer or across an emoticon', () => {
+    for (const t of [
+      'Start (open never closed. Next sentence here. More text a) item b) item.',
+      'The rate (as noted earlier was high. Choose a) red or b) blue.',
+      'a :( sad face and then 1) first',
+      'Note (see the steps iv) and x) here',
+      'Smile :) then (a b',
+      'Start (well :) ok',
+      'a :( sad face, then it ended) here',
+    ]) {
+      expect(textCuts(t, PARENS)).toEqual([])
+    }
+  })
+
+  it('a list closer and an emoticon do not stop a real group from being cut', () => {
+    expect(say('a) one (two) three', PARENS)).toBe('a) one three')
+    expect(say('1) first (aside) then x:( ok', PARENS)).toBe('1) first then x:( ok')
+    expect(say('Rates (see below) rose; (a) holds, (2019) too.', PARENS)).toBe('Rates rose; holds, too.')
+    expect(say('(a (b) c) d', PARENS)).toBe('d')
+    expect(say('choose (a) or (b)', PARENS)).toBe('choose or')
+  })
+
+  it('a group with a sentence break inside (". " + capital) is not cut; an abbreviation or a digit is not a break', () => {
+    expect(say('He (said so. Then left) home.', PARENS)).toBe('He (said so. Then left) home.')
+    expect(say('He (was there! Then) home.', PARENS)).toBe('He (was there! Then) home.')
+    expect(say('x (e.g. Smith) y', PARENS)).toBe('x y')
+    expect(say('x (see Fig. 3 above) y', PARENS)).toBe('x y')
+    // Limit: a group ending in a lone number or letter after a word looks like a list marker and is read.
+    expect(say('x (see Fig. 3) and (see a) y', PARENS)).toBe('x (see Fig. 3) and (see a) y')
+    expect(say('x (the U.S. Fed) y', PARENS)).toBe('x y')
+    expect(say('x (by J. Smith) y', PARENS)).toBe('x y')
+    expect(say('x (Co.Ltd. Board) y', PARENS)).toBe('x y')
+    expect(say('x (it ended. then more) y', PARENS)).toBe('x y')
+    expect(say('x [said so. Then left] y', BRACKETS)).toBe('x [said so. Then left] y')
+  })
+
+  it('trims a URL in linear time', () => {
+    const t0 = performance.now()
+    const a = 'http://a' + ')'.repeat(20000)
+    expect(textCuts(a, URLS)).toEqual([{ start: 0, end: 8 }])
+    const b = 'http://a' + ').'.repeat(5000)
+    expect(textCuts(b, URLS)).toEqual([{ start: 0, end: 8 }])
+    expect(performance.now() - t0).toBeLessThan(100)
+    expect(say('Read (https://a.org/x_(y)). Done', URLS)).toBe('Read (). Done')
+  })
+
+  it('net is a word TLD: a two-label bare .net needs a path', () => {
+    expect(say('The year.net profit and model.net result.', URLS)).toBe('The year.net profit and model.net result.')
+    expect(say('See example.net now.', URLS)).toBe('See example.net now.')
+    expect(say('See example.net/x and mail.example.net now.', URLS)).toBe('See and now.')
+  })
+
+  it('numeric brackets: an interval starting at 0 or a descending list is kept; limits pinned', () => {
+    for (const t of ['on [0, 1] here', 'on [0] here', 'pick [5, 3] here', 'pick [7\u20133] here']) expect(say(t, CITES)).toBe(t)
+    expect(say('as shown [1, 12] and [3, 3].', CITES)).toBe('as shown and.')
+    // Limits: an ascending interval and an index glued to a longer word are taken for citations.
+    expect(say('range [1, 100] ok', CITES)).toBe('range ok')
+    expect(say('the arr[3] value', CITES)).toBe('the arr value')
+  })
+
+  it('years start at 1500', () => {
+    expect(say('x (Smith, 1499) y', CITES)).toBe('x (Smith, 1499) y')
+    expect(say('x (Smith, 1500) y', CITES)).toBe('x y')
+    expect(say('x (Smith, 2099) y', CITES)).toBe('x y')
+    expect(say('x (Smith, 2100) y', CITES)).toBe('x (Smith, 2100) y')
+  })
+})
+
 describe('mergeCuts', () => {
   it('sorts and merges overlapping and touching cuts, dropping empty ones', () => {
     expect(mergeCuts([{ start: 0, end: 3 }, { start: 2, end: 5 }, { start: 7, end: 8 }])).toEqual([{ start: 0, end: 5 }, { start: 7, end: 8 }])
@@ -188,6 +257,14 @@ describe('footnoteRefCuts', () => {
     const two = para('effect3,4 holds', [{ itemIndex: 0, start: 0, end: 6 }, { itemIndex: 1, start: 6, end: 9, sup: true }])
     expect(footnoteRefCuts(two, new Set(['3', '4']))).toEqual([{ start: 6, end: 9 }])
     expect(footnoteRefCuts(two, new Set(['3']))).toEqual([])
+  })
+
+  it('a raised range of marks ("1\u20133", "1-3") is cut when both ends are marks', () => {
+    const range = para('effect1\u20133 holds', [{ itemIndex: 0, start: 0, end: 6 }, { itemIndex: 1, start: 6, end: 9, sup: true }])
+    expect(footnoteRefCuts(range, new Set(['1', '3']))).toEqual([{ start: 6, end: 9 }])
+    expect(footnoteRefCuts(range, new Set(['1']))).toEqual([])
+    const hyphen = para('effect1-3 holds', [{ itemIndex: 0, start: 0, end: 6 }, { itemIndex: 1, start: 6, end: 9, sup: true }])
+    expect(footnoteRefCuts(hyphen, new Set(['1', '3']))).toEqual([{ start: 6, end: 9 }])
   })
 
   it('a paragraph without ranges gives no cuts', () => {
