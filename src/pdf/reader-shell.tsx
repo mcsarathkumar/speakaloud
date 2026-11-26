@@ -123,14 +123,14 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const speedRef = useRef(s.speed)
   speedRef.current = s.speed
 
-  useReaderKeys((a: ReaderKeyAction) => {
+  useReaderKeys((a: ReaderKeyAction): boolean => {
     const st = stateRef.current
     if (a === 'toggle') {
       if (st.status === 'playing' || st.status === 'loading') send({ type: 'cmd/pause' })
       else if (st.status === 'paused' || (st.status === 'error' && st.total > 0)) {
         follow.resume()
         send({ type: 'cmd/resume' })
-      } else startHere()
+      } else return startHere() // false (nothing to read): Space keeps scrolling the page
     } else if (a === 'slower' || a === 'faster') {
       speedRef.current = stepSpeed(speedRef.current, a === 'faster' ? 1 : -1)
       update({ speed: speedRef.current }) // saved settings only: the worker pushes it to the audio
@@ -138,6 +138,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       follow.resume()
       send({ type: a === 'next' ? 'cmd/next' : 'cmd/prev' })
     }
+    return true
   })
 
   const theme = s.theme

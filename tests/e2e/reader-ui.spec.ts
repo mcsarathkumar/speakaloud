@@ -395,7 +395,6 @@ test.describe('reader UI', () => {
       await page.keyboard.press('Alt+KeyD')
       await page.waitForTimeout(300)
       expect((await settings()).speed ?? 1).toBe(1)
-      await page.screenshot({ path: `/private/tmp/claude-502/scratch-p1t2/shortcuts-${colorScheme}.png` })
       await page.keyboard.press('Space')
       await expect(dialog).toHaveCount(0)
       expect(await status(page)).toBe('idle')

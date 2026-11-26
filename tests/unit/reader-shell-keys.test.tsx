@@ -44,9 +44,9 @@ const setState = (status: PlaybackState['status'], total = items.length) =>
   deliver({ type: 'evt/state', state: { status, index: 0, total, voice: 'default', speed: 1 }, sourceTabId: 12 })
 const stored = async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as Record<string, unknown>
 
-async function mount(start = 1) {
+async function mount(start = 1, its: SentenceItem[] = items) {
   act(() => render(
-    <ReaderShell title="a.pdf" tabId={12} items={items} notice={null} localState={null}
+    <ReaderShell title="a.pdf" tabId={12} items={its} notice={null} localState={null}
       startIndexForPlay={() => start} onSentence={() => {}} onIdle={() => {}} follow={new FollowScroll(window)} />, root))
   await settle()
 }
@@ -163,6 +163,33 @@ describe('ReaderShell keyboard shortcuts', () => {
     act(() => { window.dispatchEvent(new WheelEvent('wheel', { deltaY: 500 })) })
     press(alt('KeyE'))
     expect(follow.userScrolled).toBe(false)
+  })
+  it('Space with nothing to read is not claimed, so the page scrolls as usual', async () => {
+    await mount(0, [])
+    expect(press(SPACE)).toBe(false)
+    expect(cmds()).toEqual([])
+  })
+  it('Space with items is claimed', async () => {
+    await mount()
+    expect(press(SPACE)).toBe(true)
+  })
+  it('clamps at 0.5: two Alt+S then Alt+D without a render give 0.55', async () => {
+    await chrome.storage.sync.set({ settings: { speed: 0.5 } })
+    await mount()
+    act(() => {
+      for (const k of [alt('KeyS', 'ß'), alt('KeyS', 'ß'), alt('KeyD', '∂')]) document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...k }))
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)) })
+    expect((await stored()).speed).toBe(0.55)
+  })
+  it('clamps at 3: two Alt+D then Alt+S without a render give 2.95', async () => {
+    await chrome.storage.sync.set({ settings: { speed: 3 } })
+    await mount()
+    act(() => {
+      for (const k of [alt('KeyD', '∂'), alt('KeyD', '∂'), alt('KeyS', 'ß')]) document.body.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...k }))
+    })
+    await act(async () => { await new Promise((r) => setTimeout(r, 1200)) })
+    expect((await stored()).speed).toBe(2.95)
   })
   it('Alt+A is not handled in the page (the manifest command owns it)', async () => {
     await mount()
