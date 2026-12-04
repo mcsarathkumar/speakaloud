@@ -710,6 +710,40 @@ describe('ReaderShell: Auto-Play', () => {
     expect(reads()).toEqual([]) // decided once: stopping later does not start it
   })
 
+  for (const status of ['playing', 'paused', 'loading'] as const) {
+    it(`never replaces another tab's read: the snapshot shows it ${status}`, async () => {
+      await saved({ autoPlay: true })
+      snapshotOf(status, 1, 99)
+      await mount()
+      expect(reads()).toEqual([])
+      deliver({ type: 'evt/state', state: { ...playing(), status: 'idle' }, sourceTabId: 99 })
+      rerender({ items: items.slice(0, 2) })
+      await settle()
+      expect(reads()).toEqual([]) // decided "no" for this document
+    })
+  }
+
+  for (const status of ['playing', 'paused'] as const) {
+    it(`never replaces a read started elsewhere while this PDF was loading (${status})`, async () => {
+      await saved({ autoPlay: true })
+      await mount({ items: null })
+      deliver({ type: 'evt/state', state: { ...playing(), status }, sourceTabId: 99 })
+      rerender({})
+      await settle()
+      expect(reads()).toEqual([])
+    })
+  }
+
+  it('a finished or failed-to-start read of another tab does not hold it back', async () => {
+    await saved({ autoPlay: true })
+    snapshotOf('idle', 0, 99)
+    await mount({ items: null })
+    deliver({ type: 'evt/state', state: { status: 'error', index: 0, total: 0, voice: 'default', speed: 1 }, sourceTabId: 99 })
+    rerender({})
+    await settle()
+    expect(reads()).toEqual([READ])
+  })
+
   it('off: nothing, and switching it on later does not start the open document', async () => {
     await mount()
     await act(async () => { await saved({ autoPlay: true }) })

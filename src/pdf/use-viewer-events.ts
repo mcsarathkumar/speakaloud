@@ -4,9 +4,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PlaybackCommand, PlaybackEvent, Snapshot, ViewerReadReply } from '../shared/messages'
 import { DEFAULT_SETTINGS } from '../shared/settings'
-import type { PlaybackState } from '../shared/types'
+import type { PlaybackState, SentenceItem } from '../shared/types'
 
 export const INITIAL_STATE: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
+
+const ACTIVE: ReadonlySet<PlaybackState['status']> = new Set(['loading', 'playing', 'paused'])
 
 export interface ViewerEventHandlers {
   /** Start reading (viewer/read); false when there is nothing to read. */
@@ -16,7 +18,9 @@ export interface ViewerEventHandlers {
   /** Reading of this tab ended (stopped, finished, failed, or another tab took over). */
   onIdle(): void
   /** A new read of this tab began (evt/doc). Not a `loading` state: the controller also emits those mid-read. */
-  onNewRead?(): void
+  onNewRead?(items: SentenceItem[]): void
+  /** An evt/state of this tab arrived. */
+  onState?(): void
   /** False while an evt/sentence would belong to a read being replaced (an Auto-Skip rebuild awaiting its evt/doc). */
   acceptSentence?(): boolean
 }
@@ -27,11 +31,13 @@ export interface ViewerEventHandlers {
  * where that read starts at once, before its first evt/sentence; a new read loaded paused (evt/doc, then a `paused`
  * state) moves `index` there and reports it as the sentence. `localState` (the no-text error) replaces the state.
  * `ready`: the snapshot reply arrived (or failed), so `state` says whether this tab already has a read.
+ * `otherRead`: the snapshot, or an evt/state since, showed another tab loading, playing or paused (it stays true).
  */
-export function useViewerEvents(tabId: number | null, localState: PlaybackState | null, handlers: ViewerEventHandlers): { state: PlaybackState; index: number; ready: boolean } {
+export function useViewerEvents(tabId: number | null, localState: PlaybackState | null, handlers: ViewerEventHandlers): { state: PlaybackState; index: number; ready: boolean; otherRead: boolean } {
   const [state, setState] = useState<PlaybackState>(INITIAL_STATE)
   const [index, setIndex] = useState(0)
   const [ready, setReady] = useState(false)
+  const [otherRead, setOtherRead] = useState(false)
   const cb = useRef(handlers)
   cb.current = handlers
   const localRef = useRef(localState)
@@ -50,6 +56,10 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
       setIndex(i)
       cb.current.onSentence(i)
     }
+    /** Another tab's read that a cmd/read from here would discard. */
+    const noteOther = (source: number | null, s: PlaybackState) => {
+      if (source !== null && source !== tabId && ACTIVE.has(s.status)) setOtherRead(true)
+    }
     const listener = (msg: unknown, sender: chrome.runtime.MessageSender, sendResponse: (r: ViewerReadReply) => void) => {
       const evt = msg as PlaybackEvent | null
       const type: string = typeof evt?.type === 'string' ? evt.type : ''
@@ -59,11 +69,13 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
         return undefined // answered synchronously: never keep the channel open
       }
       if (!type.startsWith('evt/') || !evt) return undefined
+      if (evt.type === 'evt/state' && evt.state) noteOther(evt.sourceTabId, evt.state)
       if (evt.type === 'evt/state' && evt.state && evt.sourceTabId === tabId) {
         live = true
         const loadedPaused = fresh && evt.state.status === 'paused'
         fresh = false
         setState(evt.state)
+        cb.current.onState?.()
         if (evt.state.status === 'loading' && Number.isInteger(evt.state.index)) setIndex(evt.state.index)
         // A read loaded paused (cmd/read { paused }) has no evt/sentence: its sentence is the paused index.
         if (loadedPaused && Number.isInteger(evt.state.index)) sentence(evt.state.index)
@@ -73,13 +85,14 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
       } else if (evt.type === 'evt/doc' && evt.sourceTabId === tabId) {
         setIndex(0) // a new read of this tab (its loading or paused state follows with the start index)
         fresh = true
-        cb.current.onNewRead?.()
+        cb.current.onNewRead?.(evt.items)
       }
       return undefined
     }
     chrome.runtime.onMessage.addListener(listener)
     ;(chrome.runtime.sendMessage({ type: 'cmd/get-snapshot' } satisfies PlaybackCommand) as Promise<Snapshot | undefined>)
       .then((snap) => {
+        if (snap?.state) noteOther(snap.sourceTabId, snap.state)
         if (live || localRef.current || !snap?.state) return
         if (snap.sourceTabId === tabId) {
           setState(snap.state)
@@ -93,5 +106,5 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
     return () => chrome.runtime.onMessage.removeListener(listener)
   }, [tabId])
 
-  return { state, index, ready }
+  return { state, index, ready, otherRead }
 }

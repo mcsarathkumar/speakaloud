@@ -79,17 +79,22 @@ describe('ReaderShell: rebuilt items mid-read', () => {
     expect(reads()).toEqual([{ type: 'cmd/read', items: NEW, sourceTabId: TAB, startIndex: 5, paused: true }])
   })
 
-  it('maps from the sentence being read (evt/sentence), not from a state index that moved on', async () => {
-    await mount()
-    evt({ type: 'evt/state', state: state('playing', 1), sourceTabId: TAB })
-    evt({ type: 'evt/sentence', index: 1, sourceTabId: TAB })
-    evt({ type: 'evt/state', state: state('paused', 3), sourceTabId: TAB }) // e.g. paused with the index moved on
-    const mapIndex = vi.fn((i: number) => i)
-    rerender({ items: NEW, mapIndex })
-    await settle()
-    expect(mapIndex).toHaveBeenCalledWith(1)
-    expect(reads()[0]).toMatchObject({ startIndex: 1, paused: true })
-  })
+  // state.index is where Play goes on from; the last evt/sentence can be one behind it: the next (prefetched)
+  // sentence was selected but paused before its audio started, or the sentence ended just after Pause.
+  for (const status of ['paused', 'playing'] as const) {
+    it(`maps from the resume position (state.index), not the last evt/sentence: ${status}`, async () => {
+      await mount()
+      evt({ type: 'evt/state', state: state('playing', 1), sourceTabId: TAB })
+      evt({ type: 'evt/sentence', index: 1, sourceTabId: TAB })
+      evt({ type: 'evt/state', state: state('playing', 2), sourceTabId: TAB }) // no evt/sentence 2 yet
+      if (status === 'paused') evt({ type: 'evt/state', state: state('paused', 2), sourceTabId: TAB })
+      const mapIndex = vi.fn((i: number) => i)
+      rerender({ items: NEW, mapIndex })
+      await settle()
+      expect(mapIndex).toHaveBeenCalledWith(2)
+      expect(reads()[0]).toMatchObject({ startIndex: 2 })
+    })
+  }
 
   it('after an error with a document: paused: true; an error with nothing loaded sends nothing', async () => {
     await mount()
@@ -249,5 +254,77 @@ describe('ReaderShell: rebuilt items mid-read', () => {
     await act(async () => { await chrome.storage.sync.set({ settings: { highlight: false } }) })
     await settle()
     expect(onSentence).not.toHaveBeenCalled()
+  })
+})
+
+// Until the offscreen answers a rebuild, state.index and evt/sentence are still about the previous items.
+describe('ReaderShell: a second rebuild before the first is answered', () => {
+  const NEWER = mk(['Top.', 'Head.', 'A.', 'B.', 'C.', 'D.', 'E.', 'F.'])
+  const plusOne = (i: number) => i + 1
+  const answer = (items: SentenceItem[], index: number) => {
+    evt({ type: 'evt/doc', items: structuredClone(items), sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', index, items.length), sourceTabId: TAB })
+  }
+  /** Paused at 2 in OLD, then rebuilt to NEW: cmd/read at 3 is on its way. */
+  async function rebuilding(onSentence = vi.fn()) {
+    await mount({ onSentence })
+    evt({ type: 'evt/sentence', index: 2, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', 2), sourceTabId: TAB })
+    rerender({ items: NEW, mapIndex: plusOne, onSentence })
+    await settle()
+    expect(reads().at(-1)).toMatchObject({ startIndex: 3, paused: true })
+    onSentence.mockClear()
+    return onSentence
+  }
+  const again = async (items: SentenceItem[], onSentence: () => void) => {
+    rerender({ items, mapIndex: plusOne, onSentence })
+    await settle()
+  }
+
+  it('maps from the position it asked for, not the old read\'s index', async () => {
+    const onSentence = await rebuilding()
+    await again(NEWER, onSentence)
+    expect(reads().at(-1)).toMatchObject({ items: NEWER, startIndex: 4, paused: true })
+  })
+
+  it('also between the answer\'s evt/doc and its state', async () => {
+    const onSentence = await rebuilding()
+    evt({ type: 'evt/doc', items: structuredClone(NEW), sourceTabId: TAB })
+    await again(NEWER, onSentence)
+    expect(reads().at(-1)).toMatchObject({ startIndex: 4 })
+  })
+
+  it('the first answer does not settle the second: its sentence is ignored and its index not used', async () => {
+    const onSentence = await rebuilding()
+    await again(NEWER, onSentence)
+    answer(NEW, 3)
+    expect(onSentence).not.toHaveBeenCalled() // NEW's index 3, while the spans are NEWER's
+    await again(mk([...NEWER.map((i) => i.text), 'G.']), onSentence)
+    expect(reads().at(-1)).toMatchObject({ startIndex: 5 })
+  })
+
+  it('a recreated offscreen document restores the old items first: that is not the answer', async () => {
+    const onSentence = await rebuilding()
+    answer(OLD, 2) // cmd/restore of the stored snapshot, before our cmd/read reaches the new document
+    expect(onSentence).not.toHaveBeenCalled()
+    await again(NEWER, onSentence)
+    expect(reads().at(-1)).toMatchObject({ startIndex: 4 })
+  })
+
+  it('once answered, the next rebuild maps from the state again', async () => {
+    const onSentence = await rebuilding()
+    answer(NEW, 3)
+    expect(onSentence.mock.calls.map((c) => c[0])).toEqual([3])
+    evt({ type: 'evt/state', state: state('paused', 5, NEW.length), sourceTabId: TAB })
+    await again(NEWER, onSentence)
+    expect(reads().at(-1)).toMatchObject({ startIndex: 6 })
+  })
+
+  it('a read that ended is forgotten', async () => {
+    const onSentence = await rebuilding()
+    evt({ type: 'evt/state', state: state('idle', 0), sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('playing', 1, NEW.length), sourceTabId: TAB })
+    await again(NEWER, onSentence)
+    expect(reads().at(-1)).toMatchObject({ startIndex: 2 })
   })
 })

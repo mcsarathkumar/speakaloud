@@ -574,4 +574,28 @@ test.describe('reader UI', () => {
     expect(h.mock.calls).toHaveLength(calls)
     expect(problems).toEqual([])
   })
+
+  test("Auto-Play never replaces another tab's read, playing or paused", async () => {
+    h = await launchWithExtension({ audioMs: 8000 })
+    const first = await openViewer('long.pdf')
+    await mainButton(first.page).click()
+    await expect.poll(() => status(first.page), { timeout: 5000 }).toBe('playing')
+    await h.setSettings({ autoPlay: true })
+    for (const state of ['playing', 'paused'] as const) {
+      if (state === 'paused') {
+        await mainButton(first.page).click()
+        await expect.poll(() => status(first.page)).toBe('paused')
+      }
+      const position = await first.page.locator('.rd-shell').getAttribute('data-position')
+      const second = await openViewer('list.pdf')
+      await second.page.waitForTimeout(1000) // time for a cmd/read that must not come
+      expect(await status(second.page), state).toBe('idle')
+      expect(await status(first.page), state).toBe(state)
+      expect(await first.page.locator('.rd-shell').getAttribute('data-position')).toBe(position)
+      expect(second.problems).toEqual([])
+      await second.page.close()
+    }
+    expect(h.mock.calls.every((c) => c.input.startsWith('Sentence '))).toBe(true) // only long.pdf was ever read
+    expect(first.problems).toEqual([])
+  })
 })

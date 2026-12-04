@@ -89,8 +89,6 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const auto = useRef(createAutoSpeed())
   useEffect(() => auto.current.reset(), [s.autoSpeed]) // switched off or on: count again from here
 
-  /** An Auto-Skip rebuild sent its cmd/read and awaits the evt/doc: late evt/sentence of the old read are ignored. */
-  const awaitingDoc = useRef(false)
   /** Auto-Play is decided once per document; a read started by hand before that decides it too. */
   const autoPlayDone = useRef(false)
   /** Starts reading this PDF at `startIndex`; false when there is nothing to read yet. */
@@ -113,7 +111,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     if (next !== null) update({ speed: next })
   }
 
-  const { state, index, ready } = useViewerEvents(p.tabId, p.localState, {
+  const { state, index, ready, otherRead } = useViewerEvents(p.tabId, p.localState, {
     read: startHere,
     onSentence: (i) => {
       const st = settingsRef.current
@@ -121,21 +119,24 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       p.onSentence(i, st, follow.next())
     },
     onIdle: () => {
-      awaitingDoc.current = false
+      rebuild.reset()
       p.onIdle()
     },
-    onNewRead: () => {
-      awaitingDoc.current = false
+    onNewRead: (items) => {
+      rebuild.onDoc(items)
       auto.current.reset()
     },
-    acceptSentence: () => !awaitingDoc.current,
+    onState: () => rebuild.onState(),
+    // Late evt/sentence of a read an Auto-Skip rebuild is replacing are ignored (use-read-rebuild.ts).
+    acceptSentence: () => !rebuild.awaiting(),
   })
   const stateRef = useRef(state)
   stateRef.current = state
-  useReadRebuild({ items: p.items, tabId: p.tabId, state, index, mapIndex: p.mapIndex, send, onRebuilt: () => void (awaitingDoc.current = true) })
+  const rebuild = useReadRebuild({ items: p.items, tabId: p.tabId, state, mapIndex: p.mapIndex, send })
   // Auto-Play: decided at the first moment the items, the tab, the settings and the snapshot reply are all there, and
   // never again (not for rebuilt items, nor when it is switched on later). A read this tab already has is left as it
-  // is. Everything skipped at open decides "no": items a switch brings back are a rebuild.
+  // is, and so is another tab's (a cmd/read would discard its position). Everything skipped at open decides "no":
+  // items a switch brings back are a rebuild.
   const loaded = settings !== null
   const allSkipped = p.notice?.kind === 'all-skipped'
   useEffect(() => {
@@ -143,7 +144,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     if (allSkipped) autoPlayDone.current = true
     else if (loaded && ready && p.tabId !== null && p.items && p.items.length > 0) {
       autoPlayDone.current = true
-      if (s.autoPlay && state.status === 'idle') startHere()
+      if (s.autoPlay && state.status === 'idle' && !otherRead) startHere()
     }
   }, [loaded, ready, p.tabId, p.items, allSkipped])
   /** The speed the next Alt+S / Alt+D steps from: set by the handler itself, so two presses before a render add up. */
@@ -210,7 +211,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   useEffect(() => {
     const before = shownHighlight.current
     shownHighlight.current = highlight
-    if (before === undefined || before === highlight || !reading || awaitingDoc.current) return
+    if (before === undefined || before === highlight || !reading || rebuild.awaiting()) return
     p.onSentence(index, settingsRef.current, false)
   }, [highlight])
   const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])
