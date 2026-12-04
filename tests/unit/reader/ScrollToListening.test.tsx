@@ -53,12 +53,12 @@ describe('ScrollToListening', () => {
     expect(root.querySelector('button')!.textContent?.trim()).toBe('')
   })
 
-  it('shows the word after the chevron, while the accessible name stays "Scroll to listening"', () => {
+  it('shows the word after the chevron, and the accessible name includes the word (WCAG 2.5.3); the tooltip stays', () => {
     act(() => { render(<ScrollToListening visible word="Ajay" onClick={() => {}} />, root) })
     const b = root.querySelector('button')!
     expect(b.textContent?.trim()).toBe('Ajay')
     expect(b.querySelector('svg')).not.toBeNull()
-    expect(b.getAttribute('aria-label')).toBe('Scroll to listening')
+    expect(b.getAttribute('aria-label')).toBe('Ajay, scroll to listening')
     expect(b.title).toBe('Scroll to listening')
   })
 

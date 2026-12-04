@@ -187,6 +187,7 @@ describe('firstWord', () => {
     expect(firstWord('1. Ajay pays')).toBe('Ajay')
     expect(firstWord('a) An option')).toBe('An')
     expect(firstWord('(b) Another option')).toBe('Another')
+    expect(firstWord('  1. Ajay')).toBe('Ajay')
   })
   it('skips quotes and punctuation before the word', () => {
     expect(firstWord('“Hello,” she said')).toBe('Hello')

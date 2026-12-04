@@ -79,7 +79,7 @@ const settle = () => act(async () => { for (let i = 0; i < 10; i++) await new Pr
 const wait = (ms: number) => act(async () => { await new Promise((r) => setTimeout(r, ms)) })
 const stored = async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as Record<string, unknown>
 const cmds = () => sent.filter((m) => m.type !== 'cmd/get-snapshot')
-const scrollBtn = () => [...root.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Scroll to listening')
+const scrollBtn = () => [...root.querySelectorAll('button')].find((b) => /scroll to listening$/.test(b.getAttribute('aria-label') ?? ''))
 const state = (status: PlaybackState['status'], index = 0): PlaybackState => ({ status, index, total: items.length, voice: 'default', speed: 1 })
 
 function deliver(msg: unknown) {

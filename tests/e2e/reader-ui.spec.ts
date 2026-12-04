@@ -50,7 +50,7 @@ async function expectInside(p: Page, el: Locator, what: string): Promise<void> {
 }
 const status = (p: Page) => p.locator('.rd-shell').getAttribute('data-status')
 const speedChip = (p: Page) => p.locator('.rd-pill button[aria-label^="Speed:"]')
-const scrollButton = (p: Page) => p.getByRole('button', { name: 'Scroll to listening' })
+const scrollButton = (p: Page) => p.getByRole('button', { name: /scroll to listening$/i })
 const NO_AUDIO: Audio = { playbackRate: Number.NaN, muted: false, paused: true, currentTime: 0, state: { status: 'none', index: -1 } }
 /** The offscreen audio's state; NO_AUDIO while the offscreen document (or its script) is not there yet, for polls. */
 const audio = (): Promise<Audio> =>
@@ -255,7 +255,7 @@ test.describe('reader UI', () => {
     await page.mouse.wheel(0, 5000) // the user scrolls away from sentence 0
     await expect(scrollButton(page)).toBeVisible({ timeout: 5000 })
     await expect(scrollButton(page)).toHaveText('Sentence')
-    await expect(scrollButton(page)).toHaveAccessibleName('Scroll to listening')
+    await expect(scrollButton(page)).toHaveAccessibleName('Sentence, scroll to listening')
     expect(problems).toEqual([])
   })
 

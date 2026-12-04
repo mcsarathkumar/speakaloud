@@ -1,5 +1,6 @@
 // A small tab on top of the player pill, shown while the sentence being read is off screen: a chevron pointing to it
-// and its first word, named and titled "Scroll to listening". Props-driven.
+// and its first word. Named "Scroll to listening" (the word first when shown, so the visible text is in the name), titled
+// "Scroll to listening". Props-driven.
 import type { JSX } from 'preact'
 import { Icon } from '../ui-kit/icons'
 
@@ -10,7 +11,8 @@ export function ScrollToListening(p: {
   if (!p.visible) return null
   return (
     <button
-      type="button" class="rd-scroll-to" data-direction={p.direction ?? 'down'} aria-label="Scroll to listening"
+      type="button" class="rd-scroll-to" data-direction={p.direction ?? 'down'}
+      aria-label={p.word ? `${p.word}, scroll to listening` : 'Scroll to listening'}
       title="Scroll to listening" onClick={p.onClick}
     >
       <Icon name="chevron-down" size={18} />
