@@ -576,6 +576,25 @@ describe('event relay to the source tab', () => {
     expect(tabSent).toEqual(evts.map((msg) => ({ tabId: 4, msg })))
   })
 
+  it('evt/timing from the offscreen document is not relayed, persisted or shown on the badge', async () => {
+    const state = { status: 'error', index: 1, total: 3, voice: 'v', speed: 1, error: { kind: 'no-text', message: 'x' } }
+    dispatch({ type: 'evt/state', state, sourceTabId: 4 })
+    await flush()
+    tabSent.length = 0
+    const set = vi.spyOn(chrome.storage.session, 'set')
+    const remove = vi.spyOn(chrome.storage.session, 'remove')
+    const before = { text: badge().badgeText, title: badge().title, calls: badge().calls.length }
+    const timing = { type: 'evt/timing', index: 2, duration: 2, position: 0.5, rate: 1, at: 1, playing: true, sourceTabId: 4 }
+    expect(dispatch(timing).returned).toBeUndefined()
+    await flush()
+    expect(tabSent).toEqual([])
+    expect(set).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
+    expect({ text: badge().badgeText, title: badge().title, calls: badge().calls.length }).toEqual(before)
+    set.mockRestore()
+    remove.mockRestore()
+  })
+
   it('does not relay events without a source tab', async () => {
     dispatch({ type: 'evt/sentence', index: 1, sourceTabId: null })
     await flush()

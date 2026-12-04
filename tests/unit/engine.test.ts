@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AudioEngine } from '../../src/offscreen/engine'
+import { AudioEngine, type EngineTiming } from '../../src/offscreen/engine'
+import { makeWav } from '../support/mock-ollama'
 
 /** Minimal stand-in for HTMLAudioElement: jsdom does not implement media playback. */
 class FakeAudio extends EventTarget {
@@ -9,6 +10,8 @@ class FakeAudio extends EventTarget {
   preservesPitch = false
   paused = true
   muted = false
+  duration = 2.4
+  currentTime = 0
   error: { code: number } | null = null
   playResult: Promise<void> = Promise.resolve()
   play = vi.fn(() => {
@@ -233,6 +236,95 @@ describe('AudioEngine', () => {
       expect(unhandled).not.toHaveBeenCalled()
     } finally {
       process.off('unhandledRejection', unhandled)
+    }
+  })
+})
+
+describe('AudioEngine timing', () => {
+  const NOW = 1000
+  function timed() {
+    const e = new AudioEngine(doc, () => NOW)
+    const seen: EngineTiming[] = []
+    e.onTiming = (t) => void seen.push(t)
+    return { e, seen }
+  }
+  const speech = () => new Blob([new Uint8Array(makeWav(200, 440, false))], { type: 'audio/wav' })
+
+  it('playing and pause report duration, position, rate, time and whether it plays', () => {
+    const { e, seen } = timed()
+    e.play(blob(), 1.25)
+    audio.fire('playing')
+    expect(seen).toEqual([{ duration: 2.4, position: 0, rate: 1.25, at: NOW, playing: true }])
+    audio.currentTime = 0.8
+    e.pause()
+    audio.fire('pause')
+    expect(seen.at(-1)).toEqual({ duration: 2.4, position: 0.8, rate: 1.25, at: NOW, playing: false })
+  })
+
+  it('ratechange, seeked and durationchange report the current values; an unknown duration is null', () => {
+    const { e, seen } = timed()
+    e.play(blob(), 1)
+    e.setRate(1.5)
+    audio.fire('ratechange')
+    expect(seen.at(-1)).toMatchObject({ rate: 1.5 })
+    audio.currentTime = 1.2
+    audio.fire('seeked')
+    expect(seen.at(-1)).toMatchObject({ position: 1.2 })
+    audio.duration = NaN
+    audio.fire('durationchange')
+    expect(seen.at(-1)).toMatchObject({ duration: null })
+    audio.duration = Infinity
+    audio.fire('durationchange')
+    expect(seen.at(-1)).toMatchObject({ duration: null })
+    expect(seen).toHaveLength(4)
+  })
+
+  it.each(['stop', 'ended', 'error'])('emits nothing for late events after %s', async (how) => {
+    const { e, seen } = timed()
+    e.play(speech(), 1)
+    if (how === 'stop') e.stop()
+    else audio.fire(how)
+    for (const type of ['playing', 'pause', 'ratechange', 'seeked', 'durationchange']) audio.fire(type)
+    await new Promise((r) => setTimeout(r, 20)) // the speech bounds of a finished play are dropped too
+    expect(seen).toEqual([])
+  })
+
+  it('a superseding play() leaves one set of listeners and no bounds of the old audio', async () => {
+    const { e, seen } = timed()
+    e.play(speech(), 1)
+    e.play(blob(), 1)
+    audio.fire('pause')
+    expect(seen).toHaveLength(1)
+    await new Promise((r) => setTimeout(r, 20))
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).not.toHaveProperty('speechStart')
+  })
+
+  it('emits the speech bounds once, then keeps them on later timings of that play', async () => {
+    const { e, seen } = timed()
+    e.play(speech(), 1)
+    await vi.waitFor(() => expect(seen).toHaveLength(1))
+    await new Promise((r) => setTimeout(r, 20))
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({ speechStart: 0, speechEnd: 0.2 })
+    audio.fire('pause')
+    expect(seen.at(-1)).toMatchObject({ speechStart: 0, speechEnd: 0.2 })
+    e.play(blob(), 1)
+    audio.fire('playing')
+    expect(seen.at(-1)).not.toHaveProperty('speechStart')
+  })
+
+  it('without a listener nothing throws', async () => {
+    const e = new AudioEngine(doc)
+    const thrown = vi.fn()
+    process.on('unhandledRejection', thrown)
+    try {
+      e.play(speech(), 1)
+      for (const type of ['playing', 'pause', 'ratechange', 'seeked', 'durationchange']) audio.fire(type)
+      await new Promise((r) => setTimeout(r, 20))
+      expect(thrown).not.toHaveBeenCalled()
+    } finally {
+      process.off('unhandledRejection', thrown)
     }
   })
 })

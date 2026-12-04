@@ -97,6 +97,13 @@ describe('playback events', () => {
     expect(hl.show).not.toHaveBeenCalled()
   })
 
+  it('ignores evt/timing', async () => {
+    const msg = { type: 'evt/timing', index: 1, duration: 2, position: 0, rate: 1, at: 1, playing: true, sourceTabId: 1 }
+    expect((await call(msg)).returned).toBeUndefined()
+    expect(hl.show).not.toHaveBeenCalled()
+    expect(hl.clear).not.toHaveBeenCalled()
+  })
+
   it('an index with no range shows nothing and does not throw', async () => {
     await call({ type: 'evt/sentence', index: 99, sourceTabId: 1 })
     await call({ type: 'evt/sentence', index: -1, sourceTabId: 1 })

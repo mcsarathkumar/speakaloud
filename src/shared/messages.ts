@@ -27,6 +27,10 @@ export type PlaybackEvent =
   | { type: 'evt/state'; state: PlaybackState; sourceTabId: number | null }
   | { type: 'evt/sentence'; index: number; sourceTabId: number | null }
   | { type: 'evt/doc'; items: SentenceItem[]; sourceTabId: number | null }
+  // Where the audio of sentence `index` is, as of `at` (ms since the epoch): position/duration/speech* are seconds of
+  // audio, duration is null until known. For UI pages estimating the current word; never stored or relayed to a tab.
+  | { type: 'evt/timing'; index: number; duration: number | null; position: number; rate: number; at: number
+      playing: boolean; speechStart?: number; speechEnd?: number; sourceTabId: number | null }
 export type ContentRequest = { type: 'content/extract'; mode: 'page' | 'selection' }
 export type ContentResult = { items: SentenceItem[]; error?: ErrorInfo }
 export interface Snapshot { state: PlaybackState; items: SentenceItem[]; sourceTabId: number | null }

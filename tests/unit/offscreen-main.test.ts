@@ -1,9 +1,11 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { makeWav } from '../support/mock-ollama'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
 type AudioState = { muted: boolean; playbackRate: number; state: { status: string; voice: string; speed: number } }
 
 let listener: Listener
+let audio: HTMLAudioElement // the engine's element
 const audioState = () =>
   (globalThis as unknown as { __openspeech: { audioState(): AudioState } }).__openspeech.audioState()
 const send = (msg: object) => listener(msg, {}, () => {})
@@ -17,7 +19,16 @@ beforeAll(async () => {
       sendMessage: vi.fn(async () => undefined),
     },
   })
+  // jsdom implements no media playback and no object URLs; capture the element the engine creates.
+  vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(async () => {})
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {})
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {})
+  URL.createObjectURL = () => 'blob:fake'
+  URL.revokeObjectURL = () => {}
+  const create = vi.spyOn(document, 'createElement')
   await import('../../src/offscreen/main')
+  audio = create.mock.results.map((r) => r.value as HTMLElement).find((el) => el instanceof HTMLAudioElement) as HTMLAudioElement
+  create.mockRestore()
 })
 
 describe('offscreen cmd/configure', () => {
@@ -118,6 +129,52 @@ describe('offscreen cmd/read always reports the state it leaves (a rebuild with 
     expect(msgs[0]).toBe('evt/doc')
     expect(msgs).toContain('evt/state')
     expect(states().at(-1)).toMatchObject({ state: { status: 'loading', index: 1, total: 4 } })
+    send({ type: 'cmd/stop' })
+    fetchSpy.mockRestore()
+  })
+})
+
+describe('offscreen evt/timing', () => {
+  const items = ['One.', 'Two.', 'Three.', 'Four.'].map((text, id) => ({ id, text, paragraph: id }))
+  type Msg = { type: string; index?: number; sourceTabId?: number | null; speechEnd?: number; state?: { index: number } }
+  const timings = () =>
+    (chrome.runtime.sendMessage as unknown as { mock: { calls: [Msg][] } }).mock.calls.map((c) => c[0]).filter((m) => m.type === 'evt/timing')
+  const wav = () => new Response(new Uint8Array(makeWav(200, 440, true)), { headers: { 'Content-Type': 'audio/wav' } })
+
+  it('carries the index of the sentence whose audio is timed, and sourceTabId', async () => {
+    // Only the sentence at the start index is synthesized: the next one stays loading.
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation((_url, init) =>
+      String(init?.body).includes('Three.') ? Promise.resolve(wav()) : new Promise<Response>(() => {}))
+    vi.mocked(chrome.runtime.sendMessage).mockClear()
+    send({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 2 })
+    await vi.waitFor(() => expect(timings().some((t) => t.speechEnd !== undefined)).toBe(true))
+    audio.dispatchEvent(new Event('playing'))
+    for (const t of timings()) expect(t).toMatchObject({ type: 'evt/timing', index: 2, sourceTabId: 7 })
+    expect(timings().at(-1)).toMatchObject({ position: 0, rate: expect.any(Number), at: expect.any(Number) })
+
+    // The audio ends and the controller moves on while the next sentence is still being synthesized.
+    audio.dispatchEvent(new Event('ended'))
+    await vi.waitFor(() => expect(audioState().state).toMatchObject({ status: 'loading', index: 3 }))
+    const count = timings().length
+    audio.dispatchEvent(new Event('pause'))
+    expect(timings()).toHaveLength(count)
+    send({ type: 'cmd/stop' })
+    fetchSpy.mockRestore()
+  })
+
+  it('a prefetched next sentence is timed under its own index', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => wav())
+    send({ type: 'cmd/read', items, sourceTabId: 9 })
+    await vi.waitFor(() => expect(HTMLMediaElement.prototype.play).toHaveBeenCalled())
+    await new Promise((r) => setTimeout(r, 20))
+    audio.dispatchEvent(new Event('playing'))
+    expect(timings().at(-1)).toMatchObject({ index: 0, sourceTabId: 9 })
+    vi.mocked(chrome.runtime.sendMessage).mockClear()
+    audio.dispatchEvent(new Event('ended'))
+    await vi.waitFor(() => expect(audioState().state).toMatchObject({ index: 1 }))
+    audio.dispatchEvent(new Event('playing'))
+    expect(timings().at(-1)).toMatchObject({ index: 1, sourceTabId: 9 })
+    expect(timings().every((t) => t.index === 1)).toBe(true)
     send({ type: 'cmd/stop' })
     fetchSpy.mockRestore()
   })

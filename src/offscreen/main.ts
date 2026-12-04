@@ -4,7 +4,7 @@ import type { PlaybackCommand, PlaybackEvent, Snapshot } from '../shared/message
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { SentenceItem } from '../shared/types'
 import { OllamaClient } from '../ollama/client'
-import { PlaybackController, type Synth } from './controller'
+import { PlaybackController, type Player, type Synth } from './controller'
 import { AudioEngine } from './engine'
 
 const engine = new AudioEngine()
@@ -25,14 +25,29 @@ function emit(evt: PlaybackEvent): void {
   }
 }
 
+/** The sentence whose audio the engine holds: evt/timing is labelled with this, not with wherever the read is now. */
+let audioIndex = 0
+// The controller calls play() with its index already on the sentence being played.
+const player: Player = {
+  play: (blob, rate) => {
+    audioIndex = controller.state.index
+    return engine.play(blob, rate)
+  },
+  pause: () => engine.pause(),
+  resume: () => engine.resume(),
+  setRate: (rate) => engine.setRate(rate),
+  stop: () => engine.stop(),
+}
+
 const controller = new PlaybackController({
   synth,
-  player: engine,
+  player,
   voice: DEFAULT_SETTINGS.voice,
   speed: DEFAULT_SETTINGS.speed,
   onState: (state) => emit({ type: 'evt/state', state, sourceTabId }),
   onSentence: (index) => emit({ type: 'evt/sentence', index, sourceTabId }),
 })
+engine.onTiming = (t) => emit({ type: 'evt/timing', index: audioIndex, ...t, sourceTabId })
 
 function load(next: SentenceItem[], tab: number | null): void {
   items = [...next]

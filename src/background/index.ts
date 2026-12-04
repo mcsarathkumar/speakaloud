@@ -117,6 +117,7 @@ function persist(fn: () => Promise<void>): void {
 }
 
 function onEvent(evt: PlaybackEvent): void {
+  if (evt.type === 'evt/timing') return // for UI pages, which receive the broadcast: no relay, snapshot or badge
   relayToTab(evt)
   if (evt.type === 'evt/doc') {
     const snap: StoredSnapshot = { items: evt.items, index: 0, sourceTabId: evt.sourceTabId }

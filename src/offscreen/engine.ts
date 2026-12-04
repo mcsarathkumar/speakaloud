@@ -1,7 +1,22 @@
 import { SynthError } from '../ollama/client'
 import type { PlayHandle, Player } from './controller'
+import { speechBounds } from './wav-speech'
 
 type PitchAudio = HTMLAudioElement & { webkitPreservesPitch?: boolean; mozPreservesPitch?: boolean }
+
+/** Where the playing audio is, as of `at` (ms since the epoch). Times are in seconds of audio. */
+export interface EngineTiming {
+  duration: number | null
+  position: number
+  rate: number
+  at: number
+  playing: boolean
+  speechStart?: number
+  speechEnd?: number
+}
+
+/** The media events that change what a timing says. One timing per event, never one per frame. */
+const TIMING_EVENTS = ['playing', 'pause', 'ratechange', 'seeked', 'durationchange'] as const
 
 interface Active {
   /** Settle both promises with `err` (no-op once settled) and release the element and URL. */
@@ -35,10 +50,14 @@ function playFailure(err: unknown): Error {
  */
 export class AudioEngine implements Player {
   readonly audio: PitchAudio
+  /** Told about the active play only: never about a finished, stopped or superseded one. */
+  onTiming: ((t: EngineTiming) => void) | null = null
+  private readonly now: () => number
   private active: Active | null = null
   private muted = false
 
-  constructor(doc: Document = document) {
+  constructor(doc: Document = document, now: () => number = Date.now) {
+    this.now = now
     this.audio = doc.createElement('audio') as PitchAudio
     this.keepPitch()
   }
@@ -58,11 +77,14 @@ export class AudioEngine implements Player {
     ended.catch(() => {})
 
     let done = false
+    let speech: { speechStart: number; speechEnd: number } | undefined
+    const onTiming = () => this.emitTiming(speech)
     const release = () => {
       done = true
       a.removeEventListener('playing', onPlaying)
       a.removeEventListener('ended', onEnded)
       a.removeEventListener('error', onError)
+      for (const type of TIMING_EVENTS) a.removeEventListener(type, onTiming)
       URL.revokeObjectURL(url)
       if (this.active === handle) this.active = null
     }
@@ -89,11 +111,21 @@ export class AudioEngine implements Player {
     a.addEventListener('playing', onPlaying)
     a.addEventListener('ended', onEnded)
     a.addEventListener('error', onError)
+    for (const type of TIMING_EVENTS) a.addEventListener(type, onTiming)
     a.src = url
     // Setting src runs the load algorithm, which resets playbackRate to defaultPlaybackRate: set both now.
     this.applyRate(rate)
     a.muted = this.muted
     this.startElement(handle)
+    // Off the playback path: bounds that cannot be computed only leave the timings without them.
+    void blob.arrayBuffer()
+      .then((buffer) => {
+        const bounds = speechBounds(new Uint8Array(buffer))
+        if (!bounds || done) return
+        speech = { speechStart: bounds.start, speechEnd: bounds.end }
+        onTiming()
+      })
+      .catch(() => {})
     return { started, ended }
   }
 
@@ -118,6 +150,18 @@ export class AudioEngine implements Player {
   stop(): void {
     this.audio.pause()
     this.abortActive()
+  }
+
+  private emitTiming(speech: { speechStart: number; speechEnd: number } | undefined): void {
+    const a = this.audio
+    this.onTiming?.({
+      duration: Number.isFinite(a.duration) ? a.duration : null,
+      position: a.currentTime,
+      rate: a.playbackRate,
+      at: this.now(),
+      playing: !a.paused,
+      ...speech,
+    })
   }
 
   private abortActive(): void {
