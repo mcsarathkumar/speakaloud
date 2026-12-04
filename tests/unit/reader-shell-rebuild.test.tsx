@@ -166,6 +166,24 @@ describe('ReaderShell: rebuilt items mid-read', () => {
     expect(reads()).toEqual([{ type: 'cmd/read', items: OLD, sourceTabId: TAB, startIndex: 1, paused: true }])
   })
 
+  it('two toggles while paused at an unchanged position: the second maps from that position, not 0', async () => {
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    evt({ type: 'evt/sentence', index: 2, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', 2), sourceTabId: TAB })
+    const same = mk(['A.', 'B.', 'C!', 'D.']) // a text rule changed one sentence: same count, same index
+    rerender({ items: same, mapIndex: (i) => i, onSentence })
+    await settle()
+    expect(reads().at(-1)).toMatchObject({ startIndex: 2, paused: true })
+    // the offscreen's answer: evt/doc, then the (forced) paused state at the same index
+    evt({ type: 'evt/doc', items: same, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('paused', 2), sourceTabId: TAB })
+    expect(onSentence).toHaveBeenLastCalledWith(2, expect.anything(), expect.anything())
+    rerender({ items: OLD, mapIndex: (i) => i, onSentence })
+    await settle()
+    expect(reads().at(-1)).toMatchObject({ startIndex: 2, paused: true })
+  })
+
   it('a later paused state (a plain pause) does not re-highlight', async () => {
     const onSentence = vi.fn()
     await mount({ onSentence })
@@ -191,5 +209,31 @@ describe('ReaderShell: rebuilt items mid-read', () => {
     expect(stored.skip.headers).toBe(true)
     expect(sent.filter((m) => m.type !== 'cmd/get-snapshot')).toEqual([])
     expect(urls.getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('the "everything is skipped" notice has a button that opens the Auto-Skip dialog', async () => {
+    await mount({ items: null, notice: { kind: 'all-skipped', message: 'Everything here is skipped by Auto-Skip Content.' } })
+    const card = root.querySelector('.pdf-notice[data-notice-kind="all-skipped"]')!
+    expect(card.textContent).toContain('Everything here is skipped by Auto-Skip Content.')
+    const button = [...card.querySelectorAll('button')].find((b) => b.textContent === 'Auto-Skip settings')!
+    expect(button).toBeDefined()
+    act(() => button.click())
+    expect(root.querySelector('[role="dialog"]')?.textContent).toContain('Auto-Skip Content')
+  })
+
+  it('a late evt/sentence of the old read (after the rebuild, before its evt/doc) is ignored', async () => {
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    evt({ type: 'evt/state', state: state('playing', 1), sourceTabId: TAB })
+    evt({ type: 'evt/sentence', index: 1, sourceTabId: TAB })
+    rerender({ items: NEW, mapIndex: () => 2, onSentence })
+    await settle()
+    onSentence.mockClear()
+    evt({ type: 'evt/sentence', index: 2, sourceTabId: TAB }) // the old queue moved on: an index into the OLD items
+    expect(onSentence).not.toHaveBeenCalled()
+    evt({ type: 'evt/doc', items: NEW, sourceTabId: TAB })
+    evt({ type: 'evt/state', state: state('loading', 2, NEW.length), sourceTabId: TAB })
+    evt({ type: 'evt/sentence', index: 2, sourceTabId: TAB })
+    expect(onSentence.mock.calls.map((c) => c[0])).toEqual([2])
   })
 })

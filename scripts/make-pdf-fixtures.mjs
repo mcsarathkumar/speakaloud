@@ -20,6 +20,7 @@
 //                  text at x 108 on the same 14 pt pitch (items 1 and 3 wrap to a second line at x 108); "Bullets
 //                  follow."; items marked "o", "\x95" (a bullet) and "a)"; then the prose line "He scored 3. Then he left.
 //                  In 2009 prices rose 2. The next year fell." (one run). Pages 2 and 3 have one body sentence each.
+//   furniture.pdf  3 pages with only list.pdf's running header and page number (Auto-Skip skips everything).
 import { createHash } from 'node:crypto'
 import { writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -124,6 +125,24 @@ function listPdf() {
     page(8),
     page(9),
     ...bodies.map((b, i) => stream(runs([...furniture(i + 1), ...b]))),
+  ])
+}
+
+/** Three pages of page furniture only: list.pdf's running header and page number, no body text. */
+function furniturePdf() {
+  const furniture = (n) => [
+    [72, 760, 'Chapter 3 Options and Futures', 9],
+    [500, 760, 'Study notes', 9],
+    [303, 40, String(n), 10],
+  ]
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [4 0 R 5 0 R 6 0 R] /Count 3 >>',
+    FONT,
+    page(7),
+    page(8),
+    page(9),
+    ...[1, 2, 3].map((n) => stream(runs(furniture(n)))),
   ])
 }
 
@@ -237,5 +256,6 @@ writeFileSync(path.join(OUT, '100%.pdf'), textPdf())
 writeFileSync(path.join(OUT, 'long.pdf'), longPdf())
 writeFileSync(path.join(OUT, 'shared-line.pdf'), sharedLinePdf())
 writeFileSync(path.join(OUT, 'list.pdf'), listPdf())
+writeFileSync(path.join(OUT, 'furniture.pdf'), furniturePdf())
 writeFileSync(path.join(OUT, 'not-a-pdf.pdf'), 'This is a plain text file with a .pdf name, not a PDF.\n')
-console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf, long.pdf, shared-line.pdf, list.pdf and not-a-pdf.pdf to', OUT)
+console.log('Wrote text.pdf, scanned.pdf, locked.pdf, many-pages.pdf, 100%.pdf, long.pdf, shared-line.pdf, list.pdf, furniture.pdf and not-a-pdf.pdf to', OUT)

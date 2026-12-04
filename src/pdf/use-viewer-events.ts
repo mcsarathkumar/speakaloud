@@ -17,6 +17,8 @@ export interface ViewerEventHandlers {
   onIdle(): void
   /** A new read of this tab began (evt/doc). Not a `loading` state: the controller also emits those mid-read. */
   onNewRead?(): void
+  /** False while an evt/sentence would belong to a read being replaced (an Auto-Skip rebuild awaiting its evt/doc). */
+  acceptSentence?(): boolean
 }
 
 /**
@@ -42,6 +44,7 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
     let live = false // an evt/state arrived: it is newer than the snapshot reply
     let fresh = false // an evt/doc arrived and no state since: a paused state now is a read loaded paused (Auto-Skip)
     const sentence = (i: number) => {
+      if (cb.current.acceptSentence?.() === false) return
       setIndex(i)
       cb.current.onSentence(i)
     }

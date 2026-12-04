@@ -89,3 +89,36 @@ describe('offscreen cmd/read', () => {
     fetchSpy.mockRestore()
   })
 })
+
+describe('offscreen cmd/read always reports the state it leaves (a rebuild with an unchanged position)', () => {
+  const items = ['One.', 'Two.', 'Three.', 'Four.'].map((text, id) => ({ id, text, paragraph: id }))
+  const states = () =>
+    (chrome.runtime.sendMessage as unknown as { mock: { calls: [{ type: string; state?: { status: string; index: number } }][] } }).mock.calls
+      .map((c) => c[0])
+      .filter((m) => m.type === 'evt/state')
+
+  it('a paused cmd/read with the same count and index still emits evt/state after evt/doc', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))
+    send({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 2, paused: true })
+    vi.mocked(chrome.runtime.sendMessage).mockClear()
+    send({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 2, paused: true })
+    const msgs = (chrome.runtime.sendMessage as unknown as { mock: { calls: [{ type: string }][] } }).mock.calls.map((c) => c[0].type)
+    expect(msgs).toEqual(['evt/doc', 'evt/state'])
+    expect(states().at(-1)).toMatchObject({ state: { status: 'paused', index: 2, total: 4 }, sourceTabId: 7 })
+    send({ type: 'cmd/stop' })
+    fetchSpy.mockRestore()
+  })
+
+  it('a playing cmd/read with the same start index while loading still emits evt/state after evt/doc', () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))
+    send({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 1 })
+    vi.mocked(chrome.runtime.sendMessage).mockClear()
+    send({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 1 })
+    const msgs = (chrome.runtime.sendMessage as unknown as { mock: { calls: [{ type: string }][] } }).mock.calls.map((c) => c[0].type)
+    expect(msgs[0]).toBe('evt/doc')
+    expect(msgs).toContain('evt/state')
+    expect(states().at(-1)).toMatchObject({ state: { status: 'loading', index: 1, total: 4 } })
+    send({ type: 'cmd/stop' })
+    fetchSpy.mockRestore()
+  })
+})

@@ -57,6 +57,7 @@ export class PlaybackController {
   private cache = new Map<number, Entry>()
   private playerActive = false // player.play() was called for the current sentence and it hasn't ended
   private started = false // the current sentence's `started` has resolved
+  private announce = false // the next emit goes out even when nothing observable changed (read/restore)
 
   constructor(d: ControllerDeps) {
     this.d = d
@@ -71,6 +72,7 @@ export class PlaybackController {
 
   read(items: SentenceItem[], startIndex = 0): void {
     this.reset()
+    this.announce = true // a new read always reports its state, even one equal to the last (a rebuilt document)
     this.items = [...items]
     if (this.items.length === 0) { this.set({ status: 'idle', index: 0, total: 0, error: undefined }); return }
     // Not emitted on its own: startSentence() emits the combined loading/playing state.
@@ -81,6 +83,7 @@ export class PlaybackController {
   // Rehydrate after the offscreen document was recreated: paused at `index`, nothing synthesized yet.
   restore(items: SentenceItem[], index: number): void {
     this.reset()
+    this.announce = true
     this.items = [...items]
     if (this.items.length === 0) { this.set({ status: 'idle', index: 0, total: 0, error: undefined }); return }
     this.set({ status: 'paused', total: this.items.length, index: this.clampIndex(index), error: undefined })
@@ -328,11 +331,14 @@ export class PlaybackController {
     this.st = next
   }
 
-  // Emit only if something observable changed since the last emission.
+  // Emit only if something observable changed since the last emission (or a read/restore must announce its state:
+  // listeners reset their position on evt/doc and take it back from this state).
   private emit(): void {
     const next = this.st
     const a = this.last
-    const same = a.status === next.status && a.index === next.index && a.total === next.total &&
+    const forced = this.announce
+    this.announce = false
+    const same = !forced && a.status === next.status && a.index === next.index && a.total === next.total &&
       a.voice === next.voice && a.speed === next.speed &&
       a.error?.kind === next.error?.kind && a.error?.message === next.error?.message && a.error?.fix === next.error?.fix
     if (same) return

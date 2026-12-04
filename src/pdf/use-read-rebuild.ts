@@ -16,6 +16,8 @@ export interface ReadRebuildOptions {
   /** Old sentence index -> its index in the new items (the identity, clamped, when absent). */
   mapIndex?(i: number): number
   send(c: PlaybackCommand): void
+  /** A rebuilt read was sent: its evt/doc follows (until then, evt/sentence belongs to the old read). */
+  onRebuilt?(): void
 }
 
 export function useReadRebuild(o: ReadRebuildOptions): void {
@@ -37,5 +39,6 @@ export function useReadRebuild(o: ReadRebuildOptions): void {
     const mapped = mapIndex ? mapIndex(index) : index
     const startIndex = Math.max(0, Math.min(Number.isInteger(mapped) ? mapped : 0, items.length - 1))
     send({ type: 'cmd/read', items, sourceTabId: tabId, startIndex, ...(paused ? { paused: true } : {}) })
+    latest.current.onRebuilt?.()
   }, [o.items])
 }

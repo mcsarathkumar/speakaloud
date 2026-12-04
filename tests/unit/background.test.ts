@@ -277,6 +277,16 @@ describe('snapshot persistence', () => {
     expect(await snapshot()).toBeUndefined()
   })
 
+  it('a rebuilt read (evt/doc then a state at the same index) ends with that index, not 0', async () => {
+    dispatch({ type: 'evt/doc', items, sourceTabId: 4 })
+    dispatch({ type: 'evt/state', state: state('paused', 2), sourceTabId: 4 })
+    await flush()
+    dispatch({ type: 'evt/doc', items, sourceTabId: 4 }) // cmd/read { paused: true, startIndex: 2 } of the viewer
+    dispatch({ type: 'evt/state', state: state('paused', 2), sourceTabId: 4 })
+    await flush()
+    expect(await snapshot()).toEqual({ items, index: 2, sourceTabId: 4 })
+  })
+
   it('a new evt/doc replaces the previous document', async () => {
     dispatch({ type: 'evt/doc', items, sourceTabId: 4 })
     dispatch({ type: 'evt/state', state: state('paused', 2), sourceTabId: 4 })

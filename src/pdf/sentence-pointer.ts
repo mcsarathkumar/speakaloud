@@ -200,7 +200,19 @@ export function attachSentencePointer(container: HTMLElement, targets: SentenceT
   container.addEventListener('click', onClick)
   container.addEventListener('dblclick', cancel)
   win.addEventListener('scroll', onScroll, { passive: true, capture: true })
+  /** New spans (an Auto-Skip rebuild) or a new text layer: the cached sentence is stale; resolve the pointer again. */
+  const offTargets = targets.onChange(() => {
+    const was = hovered
+    hovered = undefined
+    if (was !== undefined) {
+      for (const el of lit) el.classList.remove(HOVER_CLASS)
+      lit = []
+      setBand(container, 'hover', [])
+    }
+    if (point !== null) schedule()
+  })
   return () => {
+    offTargets()
     win.removeEventListener('scroll', onScroll, { capture: true })
     container.removeEventListener('pointermove', onMove)
     container.removeEventListener('pointerleave', onLeave)

@@ -670,3 +670,83 @@ test.describe('Auto-Skip', () => {
     })
   }
 })
+
+test.describe('Auto-Skip rebuilds: unchanged position, and nothing left to read', () => {
+  type Snap = { items: { text: string }[]; index: number }
+  const snap = () => h.sw.evaluate(async () => (await chrome.storage.session.get('snapshot')).snapshot as Snap | undefined)
+  const setSkip = (p: Page, patch: Record<string, boolean>) =>
+    p.evaluate(async (patch) => {
+      const s = ((await chrome.storage.sync.get('settings')).settings ?? {}) as { skip?: object }
+      await chrome.storage.sync.set({ settings: { ...s, skip: { ...(s.skip ?? {}), ...patch } } })
+    }, patch)
+  const position = (p: Page) => p.locator('.rd-shell').getAttribute('data-position')
+  const sentences = (p: Page) => p.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences.slice())
+
+  test('a text rule that changes nothing, switched twice while paused, keeps sentence N; Play resumes at N', async () => {
+    h = await launchWithExtension({ audioMs: 1500 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    await mainButton(page).click()
+    await expect.poll(async () => (await snap())?.index ?? 0, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
+    await mainButton(page).click() // pause
+    await expect.poll(() => status(page)).toBe('paused')
+    const n = (await snap())!.index
+    const total = (await snap())!.items.length
+    const text = (await snap())!.items[n]!.text
+    for (const citations of [true, false]) {
+      await setSkip(page, { citations }) // list.pdf has no citations: same items, same count, same index
+      await page.waitForTimeout(700)
+      expect(await status(page)).toBe('paused')
+      expect((await snap())!.index).toBe(n)
+      expect(await position(page)).toBe(`${n + 1} / ${total}`)
+      await expect.poll(async () => (await readingText(page)).length, { timeout: 5000 }).toBeGreaterThan(0)
+    }
+    const calls = h.mock.calls.length
+    await mainButton(page).click() // resume
+    await expect.poll(() => h.mock.calls[calls]?.input, { timeout: 5000 }).toBe(text)
+    await expect.poll(async () => (await sentences(page)).at(-1), { timeout: 5000 }).toBe(n)
+    expect(errors).toEqual([])
+  })
+
+  test('a text rule that changes nothing, switched while loading, keeps the sentence being loaded', async () => {
+    h = await launchWithExtension({ audioMs: 1500, synthDelayMs: 2500 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    const target = page.locator('.textLayer span').filter({ hasText: /^Spot markets settle now$/ })
+    await expect(target).toBeAttached({ timeout: 5000 })
+    await target.click() // idle: starts reading there, the synth answers after 2.5 s
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('loading')
+    const n = (await snap())!.index
+    expect((await snap())!.items[n]!.text).toBe('Spot markets settle now')
+    await setSkip(page, { citations: true })
+    await page.waitForTimeout(500)
+    expect((await snap())!.index).toBe(n)
+    expect(['loading', 'playing']).toContain(await status(page))
+    await expect.poll(() => sentences(page), { timeout: 10_000 }).toContain(n)
+    expect((await sentences(page))[0]).toBe(n)
+    expect(errors).toEqual([])
+  })
+
+  test('everything skipped: a distinct notice opens the dialog; a switch brings the text back, and back again stops', async () => {
+    h = await launchWithExtension({ audioMs: 1500 })
+    const { page, errors } = await openViewer(h.pageUrl('furniture.pdf'))
+    const card = page.locator('.pdf-notice[data-notice-kind="all-skipped"]')
+    await expect(card).toContainText('Everything here is skipped by Auto-Skip Content.')
+    await expect(page.locator('.pdf-notice[data-notice-kind="no-text"]')).toHaveCount(0)
+    expect(await status(page)).toBe('idle') // not the no-text error
+    const opener = card.getByRole('button', { name: 'Auto-Skip settings' })
+    await opener.click()
+    const dialog = page.getByRole('dialog', { name: 'Auto-Skip Content' })
+    await dialog.getByRole('switch').filter({ hasText: 'Headers' }).click()
+    await page.keyboard.press('Escape')
+    await expect(card).toHaveCount(0) // rebuilt without a reload: the headers are read now
+    await expect(mainButton(page)).toBeEnabled()
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toContain('Chapter 3 Options and Futures')
+    await expect.poll(() => status(page)).toBe('playing')
+    // Mid-read, switching it back leaves nothing: the read stops and the notice returns.
+    await setSkip(page, { headers: true })
+    await expect(card).toBeVisible()
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('idle')
+    expect(await snap()).toBeUndefined()
+    expect(errors).toEqual([])
+  })
+})

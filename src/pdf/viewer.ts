@@ -2,9 +2,8 @@
 // text with PDF.js into sentences (pdf-text.ts), renders pages with canvas + text layer lazily (pages near the
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
 // the sentence being read. The reader shell (reader-shell.tsx) hosts the header, cards and the player pill; hovering
-// a sentence tints it and clicking it jumps there (sentence-pointer.ts). Auto-Skip (build-reading.ts) leaves the
-// skipped block kinds and text cuts out of what is read; switching a category rebuilds the items mid-read. Limit: when
-// the skip settings leave nothing to read at load time, the no-text notice shows and a later switch does not rebuild.
+// a sentence tints it and clicking it jumps there (sentence-pointer.ts). Auto-Skip (skip-reading.ts) leaves the
+// skipped block kinds and text cuts out of what is read; switching a category rebuilds the items mid-read.
 // PDF.js and its worker are bundled with the extension: no remote code.
 import '../ui-kit/tokens.css'
 import '../ui-kit/components.css'
@@ -12,14 +11,15 @@ import '../reader/reader.css'
 import './viewer.css'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings, type SkipSettings } from '../shared/settings'
+import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from './pdf-errors'
 import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
 import { groupIntoParagraphs, type PdfTextItem } from './pdf-text'
-import { buildReading, mapSentenceIndex, pageText, paragraphOrder } from './build-reading'
+import { pageText } from './build-reading'
 import type { PdfSentenceSpan } from './pdf-items'
-import { classifyBlocks, type PdfPageText } from './skip-blocks'
+import type { PdfPageText } from './skip-blocks'
+import { SkipReading } from './skip-reading'
 import { renderShell, type ReaderShellProps } from './reader-shell'
 import { FollowScroll } from './follow-scroll'
 import { PdfPages } from './pdf-pages'
@@ -116,38 +116,27 @@ async function main(): Promise<void> {
     show({ notice: { kind: 'other', message: describeLoadError(err, src, chrome.runtime.id).message } })
     return
   }
-  // Auto-Skip: the classification does not depend on the settings, so it is worked out once per document; a switched
-  // category only rebuilds the items from it.
-  const blocks = classifyBlocks(pageTexts)
-  const order = paragraphOrder(pageTexts)
-  let skip: SkipSettings = (await loadSettings()).skip
-  const built = buildReading(pageTexts, blocks, skip)
-  spans = built.spans
-  targets.setSpans(spans)
-
-  if (built.items.length === 0) {
-    // Nothing to read: say so in this tab's own shell, without starting the reader (Review Focus 2). Nothing is
-    // broadcast: playback events belong to the offscreen controller (the worker ignores any other sender), and a popup
-    // on this tab points to these controls.
+  // Auto-Skip (skip-reading.ts): the classification is worked out once per document; a switched category (from the
+  // dialog here or another tab) only rebuilds the items, and the shell continues a read in progress at the same
+  // sentence (use-read-rebuild.ts). Listening starts before the first build, so a switch made meanwhile is not lost.
+  const more = doc.numPages > MAX_PAGES ? ` Only the first ${MAX_PAGES} of ${doc.numPages} pages are read.` : ''
+  const reading = new SkipReading(pageTexts, {
+    show,
+    setSpans: (next) => {
+      spans = next
+      targets.setSpans(next)
+    },
+    clearBand: () => pages?.clear(),
+    notice: more ? { kind: 'partial', message: more.trim() } : null,
+  })
+  onSettingsChanged((s) => reading.update(s.skip))
+  if (!reading.start((await loadSettings()).skip)) {
+    // No text at all (whatever is skipped): say so in this tab's own shell, without starting the reader (Review Focus
+    // 2). Nothing is broadcast: playback events belong to the offscreen controller (the worker ignores any other
+    // sender), and a popup on this tab points to these controls.
     const state = errorState(await loadSettings(), NO_TEXT_MESSAGE)
     show({ notice: { kind: 'no-text', message: NO_TEXT_MESSAGE }, localState: state })
-    return
   }
-  const more = doc.numPages > MAX_PAGES ? ` Only the first ${MAX_PAGES} of ${doc.numPages} pages are read.` : ''
-  show({ items: built.items, notice: more ? { kind: 'partial', message: more.trim() } : null })
-
-  // A skip category switched (here or in another tab): rebuild, and let the shell continue a read in progress at the
-  // same sentence (use-read-rebuild.ts). The band is cleared; the restarted read draws it again.
-  onSettingsChanged((s) => {
-    if (JSON.stringify(s.skip) === JSON.stringify(skip)) return
-    skip = s.skip
-    const old = spans
-    const next = buildReading(pageTexts, blocks, skip)
-    spans = next.spans
-    targets.setSpans(spans)
-    pages?.clear()
-    show({ items: next.items, mapIndex: (i) => mapSentenceIndex(old, next.spans, i, order) })
-  })
 }
 
 /** Set once main() can render the shell; a start-up failure before that renders it directly. */

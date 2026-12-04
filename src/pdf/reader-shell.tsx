@@ -85,6 +85,11 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const [closed, setClosed] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
+  // "Everything here is skipped" (skip-reading.ts): its card opens the Auto-Skip dialog.
+  const notice = useMemo(
+    () => (p.notice?.kind === 'all-skipped' ? { ...p.notice, action: { label: 'Auto-Skip settings', run: () => setSkipOpen(true) } } : p.notice),
+    [p.notice],
+  )
   const hostRef = useRef<HTMLDivElement>(null)
   /** Where focus goes after the pill collapses or comes back (only after a user action or while focus was there). */
   const moveFocus = useRef(false)
@@ -93,6 +98,8 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const auto = useRef(createAutoSpeed())
   useEffect(() => auto.current.reset(), [s.autoSpeed]) // switched off or on: count again from here
 
+  /** An Auto-Skip rebuild sent its cmd/read and awaits the evt/doc: late evt/sentence of the old read are ignored. */
+  const awaitingDoc = useRef(false)
   /** Starts reading this PDF at `startIndex`; false when there is nothing to read yet. */
   const readFrom = (startIndex: number): boolean => {
     if (!p.items || p.items.length === 0 || p.tabId === null) return false
@@ -119,12 +126,19 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       autoStep(i, st)
       p.onSentence(i, st, follow.next())
     },
-    onIdle: p.onIdle,
-    onNewRead: () => auto.current.reset(),
+    onIdle: () => {
+      awaitingDoc.current = false
+      p.onIdle()
+    },
+    onNewRead: () => {
+      awaitingDoc.current = false
+      auto.current.reset()
+    },
+    acceptSentence: () => !awaitingDoc.current,
   })
   const stateRef = useRef(state)
   stateRef.current = state
-  useReadRebuild({ items: p.items, tabId: p.tabId, state, index, mapIndex: p.mapIndex, send })
+  useReadRebuild({ items: p.items, tabId: p.tabId, state, index, mapIndex: p.mapIndex, send, onRebuilt: () => void (awaitingDoc.current = true) })
   /** The speed the next Alt+S / Alt+D steps from: set by the handler itself, so two presses before a render add up. */
   const speedRef = useRef(s.speed)
   speedRef.current = s.speed
@@ -201,7 +215,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       <ShortcutsHost open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
       <SkipHost open={skipOpen} onClose={() => setSkipOpen(false)} skip={s.skip} onChange={(skip) => update({ skip })} />
       <div class="rd-cards">
-        {p.notice && <NoticeCard notice={p.notice} />}
+        {notice && <NoticeCard notice={notice} />}
         {health && !health.ok && (
           <div class="rd-card rd-card--health">
             <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />
