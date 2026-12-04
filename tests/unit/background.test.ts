@@ -346,13 +346,14 @@ describe('settings push', () => {
     expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'alba', speed: 1, muted: true }])
   })
 
-  it('a change to autoPlay or clickToListen sends no configure (they are the viewer\'s)', async () => {
+  it('a change to autoPlay, clickToListen or cursorColor sends no configure (they are the viewer\'s)', async () => {
     offscreenOpen = true
     await saveSettings({ muted: true })
     await flush()
     sent.length = 0
     await saveSettings({ autoPlay: true })
     await saveSettings({ clickToListen: false })
+    await saveSettings({ cursorColor: 'green' })
     await flush()
     expect(sent).toEqual([])
   })

@@ -50,6 +50,7 @@ beforeEach(() => {
   }
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
   document.documentElement.removeAttribute('data-theme')
+  document.documentElement.removeAttribute('data-cursor')
   document.body.innerHTML = '<div id="root"></div><main id="pages"></main>'
   root = document.getElementById('root')!
   getSelection()?.removeAllRanges()
@@ -160,6 +161,21 @@ describe('ReaderShell: header, theme and pill', () => {
     await act(async () => { await chrome.storage.sync.set({ settings: { theme: 'dark' } }) })
     await settle()
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+  })
+
+  it('data-cursor follows the cursor colour: default, the menu, and a change saved elsewhere', async () => {
+    const cursor = () => document.documentElement.getAttribute('data-cursor')
+    await mount()
+    expect(cursor()).toBe('blue')
+    act(() => button('Settings')!.click())
+    act(() => button('Green')!.click())
+    await settle()
+    expect(cursor()).toBe('green')
+    expect((await stored()).cursorColor).toBe('green')
+    await act(async () => { await chrome.storage.sync.set({ settings: { cursorColor: 'orange' } }) })
+    await settle()
+    expect(cursor()).toBe('orange')
+    expect(cmds()).toEqual([])
   })
 
   it('Play from idle starts at the host start index', async () => {

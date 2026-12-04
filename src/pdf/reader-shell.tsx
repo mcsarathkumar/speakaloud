@@ -172,6 +172,9 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const theme = s.theme
   useEffect(() => applyTheme(document.documentElement, theme), [theme]) // the cleanup runs before the next apply
 
+  const cursorColor = s.cursorColor
+  useEffect(() => void (document.documentElement.dataset.cursor = cursorColor), [cursorColor]) // tokens.css: the band's colour
+
   const active = state.status === 'loading' || state.status === 'playing'
   useEffect(() => {
     if (!active) return // a read started (Play elsewhere, Alt+A): show the player again

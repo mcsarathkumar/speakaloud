@@ -37,11 +37,12 @@ describe('SettingsMenu', () => {
   it('is a popover labelled "Settings" with the rows in order, and their names', () => {
     mount()
     expect(menu().getAttribute('aria-label')).toBe('Settings')
-    expect(menu().querySelector('[role="radiogroup"]')!.getAttribute('aria-label')).toBe('Theme')
+    expect([...menu().querySelectorAll('[role="radiogroup"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Theme', 'Cursor colour'])
     const rows = [...menu().querySelectorAll('[role="radio"], [role="switch"], button.rd-menu__item, a, hr')].map((e) =>
-      e.tagName === 'HR' ? '---' : [...e.querySelectorAll('.os-toggle__label, .os-toggle__desc, .rd-menu__label, .rd-menu__desc')].map((x) => x.textContent).join(' | ') || e.textContent)
+      e.tagName === 'HR' ? '---' : [...e.querySelectorAll('.os-toggle__label, .os-toggle__desc, .rd-menu__label, .rd-menu__desc')].map((x) => x.textContent).join(' | ') || e.getAttribute('aria-label') || e.textContent)
     expect(rows).toEqual([
       'System', 'Light', 'Dark',
+      'Blue', 'Pink', 'Red', 'Green', 'Orange',
       'Highlight Sentence | Band on the sentence being read',
       '---',
       'Auto-Skip Content | Headers, footers, citations and more',
@@ -80,6 +81,44 @@ describe('SettingsMenu', () => {
   it('opens with focus on the checked theme radio', () => {
     mount({ settings: { ...DEFAULT_SETTINGS, theme: 'dark' } })
     expect(document.activeElement).toBe(radio('Dark'))
+  })
+
+  const colours = () => [...menu().querySelectorAll<HTMLButtonElement>('[role="radiogroup"][aria-label="Cursor colour"] [role="radio"]')]
+  const colour = (name: string) => colours().find((b) => b.getAttribute('aria-label') === name)!
+  const press = (el: Element, key: string) => {
+    const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+    act(() => { el.dispatchEvent(e) })
+    return e
+  }
+
+  it('Cursor colour: five "Aa" chips named by colour, each on its own swatch; the checked one follows the setting', () => {
+    mount()
+    expect(colours().map((b) => b.getAttribute('aria-label'))).toEqual(['Blue', 'Pink', 'Red', 'Green', 'Orange'])
+    expect(colours().map((b) => b.textContent)).toEqual(['Aa', 'Aa', 'Aa', 'Aa', 'Aa'])
+    expect(colours().map((b) => b.querySelector('[data-swatch]')!.getAttribute('data-swatch'))).toEqual(['blue', 'pink', 'red', 'green', 'orange'])
+    for (const [cursorColor, name] of [['blue', 'Blue'], ['green', 'Green']] as const) {
+      mount({ settings: { ...DEFAULT_SETTINGS, cursorColor } })
+      expect(colours().filter((b) => b.getAttribute('aria-checked') === 'true')).toEqual([colour(name)])
+      expect(colours().filter((b) => b.tabIndex === 0)).toEqual([colour(name)]) // one tab stop
+    }
+  })
+
+  it('choosing a colour updates cursorColor', () => {
+    const p = mount()
+    act(() => colour('Pink').click())
+    expect(p.update).toHaveBeenCalledExactlyOnceWith({ cursorColor: 'pink' })
+  })
+
+  it.each([
+    ['orange', 'ArrowRight', 'blue'], ['orange', 'ArrowDown', 'blue'], ['blue', 'ArrowLeft', 'orange'],
+    ['blue', 'ArrowUp', 'orange'], ['pink', 'ArrowRight', 'red'],
+  ] as const)('from %s, %s moves to %s, saves and focuses it', (from, key, to) => {
+    const p = mount({ settings: { ...DEFAULT_SETTINGS, cursorColor: from } })
+    const name = (c: string) => c[0]!.toUpperCase() + c.slice(1)
+    const e = press(colour(name(from)), key)
+    expect(e.defaultPrevented).toBe(true)
+    expect(p.update).toHaveBeenCalledExactlyOnceWith({ cursorColor: to })
+    expect(document.activeElement).toBe(colour(name(to)))
   })
 
   for (const [title, opener] of [['Auto-Skip Content', 'onOpenSkip'], ['Keyboard Shortcuts', 'onOpenShortcuts']] as const) {

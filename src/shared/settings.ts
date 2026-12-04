@@ -30,6 +30,10 @@ function sanitiseSkip(raw: unknown): SkipSettings {
   return out
 }
 
+/** The colour of the reading band in the PDF viewer; the values live in src/ui-kit/tokens.css. */
+export type CursorColor = 'blue' | 'pink' | 'red' | 'green' | 'orange'
+export const CURSOR_COLORS: readonly CursorColor[] = ['blue', 'pink', 'red', 'green', 'orange']
+
 export interface Settings {
   baseUrl: string
   voice: string
@@ -47,6 +51,8 @@ export interface Settings {
   autoPlay: boolean
   /** In the PDF viewer, hovering tints a sentence and clicking it starts there (viewer only, likewise). */
   clickToListen: boolean
+  /** The reading band's colour (viewer only, likewise). */
+  cursorColor: CursorColor
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -61,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
   skip: DEFAULT_SKIP,
   autoPlay: false,
   clickToListen: true,
+  cursorColor: 'blue',
 }
 
 const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
@@ -91,6 +98,7 @@ export function sanitise(raw: unknown): Settings {
     skip: sanitiseSkip(r.skip),
     autoPlay: typeof r.autoPlay === 'boolean' ? r.autoPlay : d.autoPlay,
     clickToListen: typeof r.clickToListen === 'boolean' ? r.clickToListen : d.clickToListen,
+    cursorColor: CURSOR_COLORS.includes(r.cursorColor as CursorColor) ? (r.cursorColor as CursorColor) : d.cursorColor,
   }
 }
 

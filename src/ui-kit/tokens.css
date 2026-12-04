@@ -14,9 +14,8 @@
   --os-reading-band: rgba(139, 124, 255, 0.22);
   --os-reading-word: rgba(139, 124, 255, 0.4);
   --os-hover: rgba(120, 126, 140, 0.16);
-  /* Opaque tints for the white PDF page, multiplied over it (sentence-bands.ts): hover, then the reading band. */
+  /* Opaque hover tint for the white PDF page, multiplied over it (sentence-bands.ts). */
   --os-page-hover: #e8e9ee;
-  --os-page-band: #ddd8ff;
   --os-danger: #ff7a7a;
   --os-focus: #b3a9ff;
   --os-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -47,9 +46,8 @@
   --os-reading-band: rgba(139, 124, 255, 0.22);
   --os-reading-word: rgba(139, 124, 255, 0.4);
   --os-hover: rgba(120, 126, 140, 0.16);
-  /* Opaque tints for the white PDF page, multiplied over it (sentence-bands.ts): hover, then the reading band. */
+  /* Opaque hover tint for the white PDF page, multiplied over it (sentence-bands.ts). */
   --os-page-hover: #e8e9ee;
-  --os-page-band: #ddd8ff;
   --os-danger: #ff7a7a;
   --os-focus: #b3a9ff;
   --os-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
@@ -71,11 +69,45 @@
   --os-reading-word: rgba(91, 74, 224, 0.35);
   --os-hover: rgba(120, 126, 140, 0.16);
   --os-page-hover: #e8e9ee;
-  --os-page-band: #dcd7fb;
   --os-danger: #c0262d;
   --os-focus: #3b2fc0;
   --os-shadow-1: 0 1px 2px rgba(20, 22, 28, 0.12);
   --os-shadow-2: 0 8px 24px rgba(20, 22, 28, 0.18);
+}
+
+/* Cursor colour (data-cursor on the root, set by the viewer): the reading band and the word highlight on the PDF
+   page, which is white in both themes, so these do not follow the theme. All opaque and multiplied over the page.
+   The swatch is the settings menu's chip (white text on it); data-swatch gives each chip its own colour. */
+:root,
+:root[data-cursor="blue"],
+[data-swatch="blue"] {
+  --os-page-band: #dbe6ff;
+  --os-page-word: #a8c4ff;
+  --os-cursor-swatch: #3b6fd6;
+}
+:root[data-cursor="pink"],
+[data-swatch="pink"] {
+  --os-page-band: #ffdcef;
+  --os-page-word: #ffaad6;
+  --os-cursor-swatch: #c2417f;
+}
+:root[data-cursor="red"],
+[data-swatch="red"] {
+  --os-page-band: #ffdcdc;
+  --os-page-word: #ffadad;
+  --os-cursor-swatch: #cc3a3a;
+}
+:root[data-cursor="green"],
+[data-swatch="green"] {
+  --os-page-band: #d1f0d7;
+  --os-page-word: #86d99a;
+  --os-cursor-swatch: #28823a;
+}
+:root[data-cursor="orange"],
+[data-swatch="orange"] {
+  --os-page-band: #ffe4c9;
+  --os-page-word: #ffb870;
+  --os-cursor-swatch: #b35900;
 }
 
 @media (prefers-reduced-motion: reduce) {

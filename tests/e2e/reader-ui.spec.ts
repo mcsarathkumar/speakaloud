@@ -1,6 +1,6 @@
 // The reader UI of the PDF viewer end to end (mock Ollama): themes, the settings menu, Auto-Play, the pill's names, Play from the page in view,
 // speed and mute reaching the offscreen audio, hover and click-to-jump, "Scroll to listening" with the follow-scroll
-// pause, and auto speed through the saved settings. Deeper hover/click/selection cases live in read-pdf.spec.ts.
+// pause, auto speed through the saved settings, and the cursor colour. Deeper hover/click/selection cases live in read-pdf.spec.ts.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AUTO_SPEED_CAP } from '../../src/reader/math'
 import { HELP_URL } from '../../src/reader/SettingsMenu'
@@ -554,6 +554,65 @@ test.describe('reader UI', () => {
       expect(problems).toEqual([])
     })
   }
+
+  test('cursor colour drives the reading band in both themes', async () => {
+    h = await launchWithExtension({ audioMs: 30_000 })
+    const { page, problems } = await openViewer('list.pdf')
+    const GREEN = 'rgb(209, 240, 215)' // --os-page-band of green (tokens.css)
+    const band = page.locator('.os-bands--reading .os-band').first()
+    const html = page.locator('html')
+    const radio = (name: string) => menu(page).getByRole('radiogroup', { name: 'Cursor colour' }).getByRole('radio', { name })
+    const setTheme = async (theme: 'Dark' | 'Light') => {
+      await menu(page).getByRole('radio', { name: theme }).click()
+      await expect(html).toHaveAttribute('data-theme', theme.toLowerCase())
+    }
+    await expect(html).toHaveAttribute('data-cursor', 'blue')
+    await mainButton(page).click()
+    await expect(band).toHaveCSS('background-color', 'rgb(219, 230, 255)')
+
+    await settingsButton(page).click()
+    await radio('Green').click()
+    await expect(radio('Green')).toHaveAttribute('aria-checked', 'true')
+    await expect(band).toHaveCSS('background-color', GREEN) // recoloured at once, no redraw needed
+    for (const theme of ['Dark', 'Light'] as const) {
+      await setTheme(theme)
+      await expect(band).toHaveCSS('background-color', GREEN)
+    }
+    expect(h.mock.calls.length).toBeGreaterThan(0)
+    await page.keyboard.press('Escape')
+
+    await page.locator('.rd-pill').getByRole('button', { name: 'Close player' }).click() // stop, then reload
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 10_000 })
+    await expect(html).toHaveAttribute('data-cursor', 'green')
+    await mainButton(page).click()
+    await expect(band).toHaveCSS('background-color', GREEN)
+
+    // Keyboard: the chips are one tab stop, arrows move and wrap, and the focused chip has a ring.
+    await settingsButton(page).click()
+    await radio('Green').focus()
+    await page.keyboard.press('ArrowRight')
+    await page.keyboard.press('ArrowRight')
+    await expect(radio('Blue')).toBeFocused()
+    await expect(radio('Blue')).toHaveAttribute('aria-checked', 'true')
+    await expect(radio('Blue')).toHaveCSS('outline-style', 'solid')
+
+    for (const theme of ['Dark', 'Light'] as const) {
+      await setTheme(theme)
+      for (const name of ['Blue', 'Pink', 'Red', 'Green', 'Orange']) {
+        await radio(name).click()
+        await expect(html).toHaveAttribute('data-cursor', name.toLowerCase())
+        await page.screenshot({ path: test.info().outputPath(`cursor-${theme.toLowerCase()}-${name.toLowerCase()}.png`), animations: 'disabled' })
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 640 })
+    await expectInside(page, menu(page), 'menu at 320x640')
+    expect(await menu(page).locator('.rd-menu').evaluate((e) => e.scrollWidth <= e.clientWidth), 'no sideways scroll').toBe(true)
+    await radio('Orange').focus()
+    await page.keyboard.press('ArrowLeft')
+    await page.screenshot({ path: test.info().outputPath('cursor-menu-320.png') })
+    expect(problems).toEqual([])
+  })
 
   test('Auto-Play starts list.pdf on open; an Auto-Skip rebuild afterwards starts nothing', async () => {
     h = await launchWithExtension({ audioMs: 4000 })

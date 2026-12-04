@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
 import {
+  CURSOR_COLORS,
   DEFAULT_SETTINGS,
   DEFAULT_SKIP,
   clampSpeed,
@@ -107,7 +108,7 @@ describe('theme, mute and auto-speed settings', () => {
   it('an old stored object without the new keys loads with their defaults', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, skip: DEFAULT_SKIP, autoPlay: false, clickToListen: true })
+    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, skip: DEFAULT_SKIP, autoPlay: false, clickToListen: true, cursorColor: 'blue' })
   })
 
   it('round-trips through saveSettings and loadSettings', async () => {
@@ -138,7 +139,7 @@ describe('Auto-Skip settings (skip)', () => {
   it('an old stored object without skip loads DEFAULT_SKIP', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false, theme: 'dark', muted: true, autoSpeed: true }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, skip: DEFAULT_SKIP, autoPlay: false, clickToListen: true })
+    expect(await loadSettings()).toEqual({ ...old, skip: DEFAULT_SKIP, autoPlay: false, clickToListen: true, cursorColor: 'blue' })
   })
 
   it('a partial or wrong-typed skip falls back key by key', async () => {
@@ -181,6 +182,22 @@ describe('Auto-Play and Click to Listen (autoPlay, clickToListen)', () => {
   it('keep valid values and round-trip through saveSettings', async () => {
     await saveSettings({ autoPlay: true, clickToListen: false })
     expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, autoPlay: true, clickToListen: false })
+  })
+})
+
+describe('cursor colour (cursorColor)', () => {
+  it('defaults to blue, one of the five colours', () => {
+    expect(CURSOR_COLORS).toEqual(['blue', 'pink', 'red', 'green', 'orange'])
+    expect(DEFAULT_SETTINGS.cursorColor).toBe('blue')
+  })
+
+  it.each(['purple', 'Blue', '', 3, null])('%j falls back to blue', (cursorColor) => {
+    expect(sanitise({ cursorColor }).cursorColor).toBe('blue')
+  })
+
+  it.each(CURSOR_COLORS)('%s is kept and round-trips through saveSettings', async (cursorColor) => {
+    await saveSettings({ cursorColor })
+    expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, cursorColor })
   })
 })
 

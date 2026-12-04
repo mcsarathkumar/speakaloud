@@ -16,7 +16,7 @@ function varsIn(source: string, selector: string): Record<string, string> {
 const vars = (selector: string): Record<string, string> => varsIn(css, selector)
 
 const COLOUR_VARS = ['--os-bg', '--os-surface', '--os-surface-raised', '--os-overlay', '--os-border', '--os-text', '--os-text-muted',
-  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus', '--os-page-band', '--os-page-hover']
+  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus', '--os-page-hover']
 
 /** Colour variables missing from the theme's OWN block (no inheritance from the base :root). */
 function missingColourVars(source: string, theme: string): string[] {
@@ -25,7 +25,7 @@ function missingColourVars(source: string, theme: string): string[] {
 }
 
 const REQUIRED = ['--os-bg', '--os-surface', '--os-surface-raised', '--os-overlay', '--os-border', '--os-text', '--os-text-muted',
-  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus', '--os-page-band', '--os-page-hover',
+  '--os-accent', '--os-accent-contrast', '--os-reading-band', '--os-reading-word', '--os-hover', '--os-danger', '--os-focus', '--os-page-hover',
   '--os-radius-sm', '--os-radius-md', '--os-radius-lg', '--os-space-1', '--os-space-2', '--os-space-3', '--os-space-4',
   '--os-shadow-1', '--os-shadow-2', '--os-font']
 
@@ -70,12 +70,46 @@ describe.each(['dark', 'light'])('tokens (%s)', (theme) => {
       expect(contrast(BLACK, over(rgb, a, WHITE)), k).toBeGreaterThanOrEqual(4.5)
     }
   })
-  it('page bands (opaque, multiplied over the white page) are visible and keep black text readable', () => {
-    for (const k of ['--os-page-band', '--os-page-hover']) {
-      expect(contrast(BLACK, c(k)), k).toBeGreaterThanOrEqual(4.5)
-      expect(contrast(WHITE, c(k)), k).toBeGreaterThan(1.1)
-    }
-    expect(contrast(WHITE, c('--os-page-band'))).toBeGreaterThan(contrast(WHITE, c('--os-page-hover')))
+  it('the hover tint (opaque, multiplied over the white page) is visible and keeps black text readable', () => {
+    expect(contrast(BLACK, c('--os-page-hover'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(WHITE, c('--os-page-hover'))).toBeGreaterThan(1.1)
+  })
+})
+
+/** The variables of every rule whose selector list contains exactly `selector`, with that rule's selector list. */
+function cursorRule(selector: string): { selectors: string[]; v: Record<string, string> } {
+  const found = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .map((m) => ({ selectors: m[1]!.split(',').map((x) => x.trim()), body: m[2]! }))
+    .filter((r) => r.selectors.includes(selector))
+  if (found.length !== 1) throw new Error(`${found.length} rules for ${selector}`)
+  const v: Record<string, string> = {}
+  for (const d of found[0]!.body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) v[d[1]!] = d[2]!.trim()
+  return { selectors: found[0]!.selectors, v }
+}
+
+describe.each(['blue', 'pink', 'red', 'green', 'orange'])('cursor colour %s', (colour) => {
+  const rule = cursorRule(`:root[data-cursor="${colour}"]`)
+  const c = (name: string) => parseHex(rule.v[name]!)
+  const surface = (theme: string) => parseHex(vars(`:root[data-theme="${theme}"]`)['--os-surface']!)
+
+  it('has one block with its three tokens, also usable on a menu chip', () => {
+    expect(Object.keys(rule.v).sort()).toEqual(['--os-cursor-swatch', '--os-page-band', '--os-page-word'])
+    expect(rule.selectors).toContain(`[data-swatch="${colour}"]`)
+    expect(rule.selectors.includes(':root')).toBe(colour === 'blue') // blue is the default
+  })
+  it('keeps black page text readable on the band and the word highlight', () => {
+    expect(contrast(BLACK, c('--os-page-word'))).toBeGreaterThanOrEqual(7)
+    expect(contrast(BLACK, c('--os-page-band'))).toBeGreaterThanOrEqual(7)
+  })
+  it('has a visible band (stronger than the hover tint) and a word highlight that stands out in it', () => {
+    expect(contrast(c('--os-page-band'), WHITE)).toBeGreaterThanOrEqual(1.1)
+    expect(contrast(WHITE, c('--os-page-band'))).toBeGreaterThan(contrast(WHITE, parseHex(vars(':root')['--os-page-hover']!)))
+    expect(contrast(c('--os-page-word'), c('--os-page-band'))).toBeGreaterThanOrEqual(1.3)
+  })
+  it('has a swatch that carries white text and shows on the surface of both themes', () => {
+    expect(contrast(WHITE, c('--os-cursor-swatch'))).toBeGreaterThanOrEqual(4.5)
+    expect(contrast(c('--os-cursor-swatch'), surface('dark'))).toBeGreaterThanOrEqual(3)
+    expect(contrast(c('--os-cursor-swatch'), surface('light'))).toBeGreaterThanOrEqual(3)
   })
 })
 
@@ -88,6 +122,11 @@ describe('tokens.css structure', () => {
   })
   it('the plain :root fallback declares color-scheme: dark', () => {
     expect(vars(':root')['color-scheme']).toBe('dark')
+  })
+  it('no theme block defines the cursor tokens (the PDF page is white in both themes)', () => {
+    for (const sel of [':root', ':root[data-theme="dark"]', ':root[data-theme="light"]']) {
+      for (const k of ['--os-page-band', '--os-page-word', '--os-cursor-swatch']) expect(vars(sel)[k], `${sel} ${k}`).toBeUndefined()
+    }
   })
   it('has a dark fallback under plain :root equal to dark', () => {
     const base = vars(':root')
