@@ -385,6 +385,13 @@ describe('Dialog', () => {
     mount(ui(true))
     expect(root.querySelector('[role="dialog"]')!.contains(document.activeElement)).toBe(true)
   })
+  it('focuses the first control of the body, or Close when the body has none', () => {
+    mount(ui(true))
+    expect(document.activeElement).toBe(root.querySelector('#first'))
+    mount(ui(false))
+    mount(<Dialog open onClose={() => {}} title="Text"><p>Only text.</p></Dialog>)
+    expect(document.activeElement).toBe(root.querySelector('button[aria-label="Close"]'))
+  })
   it('Escape and a pointerdown on the backdrop close; a pointerdown inside does not', () => {
     const onClose = vi.fn()
     mount(ui(true, onClose))

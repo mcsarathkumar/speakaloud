@@ -197,7 +197,8 @@ describe('ReaderShell: rebuilt items mid-read', () => {
 
   it('the Auto-Skip dialog saves through the settings only: no cmd/* is sent, and it opens outside the header', async () => {
     await mount()
-    const opener = [...root.querySelectorAll('button')].find((b) => b.textContent === 'Auto-Skip')!
+    act(() => root.querySelector<HTMLButtonElement>('button[aria-label="Settings"]')!.click())
+    const opener = [...root.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Auto-Skip Content'))!
     act(() => opener.click())
     const dialog = root.querySelector('[role="dialog"]')!
     expect(dialog.closest('.rd-header')).toBeNull()
@@ -235,5 +236,18 @@ describe('ReaderShell: rebuilt items mid-read', () => {
     evt({ type: 'evt/state', state: state('loading', 2, NEW.length), sourceTabId: TAB })
     evt({ type: 'evt/sentence', index: 2, sourceTabId: TAB })
     expect(onSentence.mock.calls.map((c) => c[0])).toEqual([2])
+  })
+
+  it('a highlight toggle between a rebuild and its evt/doc draws nothing (the index is of the old items)', async () => {
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    evt({ type: 'evt/state', state: state('playing', 1), sourceTabId: TAB })
+    evt({ type: 'evt/sentence', index: 1, sourceTabId: TAB })
+    rerender({ items: NEW, mapIndex: () => 2, onSentence })
+    await settle()
+    onSentence.mockClear()
+    await act(async () => { await chrome.storage.sync.set({ settings: { highlight: false } }) })
+    await settle()
+    expect(onSentence).not.toHaveBeenCalled()
   })
 })

@@ -1,8 +1,10 @@
-// The reader UI of the PDF viewer end to end (mock Ollama): themes, the pill's names, Play from the page in view,
+// The reader UI of the PDF viewer end to end (mock Ollama): themes, the settings menu, Auto-Play, the pill's names, Play from the page in view,
 // speed and mute reaching the offscreen audio, hover and click-to-jump, "Scroll to listening" with the follow-scroll
 // pause, and auto speed through the saved settings. Deeper hover/click/selection cases live in read-pdf.spec.ts.
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AUTO_SPEED_CAP } from '../../src/reader/math'
+import { HELP_URL } from '../../src/reader/SettingsMenu'
+import { DEFAULT_SKIP } from '../../src/shared/settings'
 import { evalInOffscreen, launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
@@ -30,6 +32,22 @@ async function openViewer(name: string, o: { colorScheme?: 'dark' | 'light'; hei
 }
 
 const mainButton = (p: Page) => p.locator('.rd-pill__main button')
+const settingsButton = (p: Page) => p.locator('.rd-header').getByRole('button', { name: 'Settings', exact: true })
+const menu = (p: Page) => p.getByRole('dialog', { name: 'Settings', exact: true })
+const menuItem = (p: Page, title: string) => menu(p).locator('.rd-menu__item').filter({ hasText: title })
+const menuSwitch = (p: Page, title: string) => menu(p).getByRole('switch', { name: new RegExp(`^${title}`) })
+/** The element lies fully inside the viewport (polled: a popover re-places itself on the resize event). */
+async function expectInside(p: Page, el: Locator, what: string): Promise<void> {
+  const vp = p.viewportSize()!
+  await expect(el).not.toHaveCSS('opacity', '0') // a popover is transparent until it is placed
+  await expect(async () => {
+    const b = (await el.boundingBox())!
+    expect(b.x, `${what}: left`).toBeGreaterThanOrEqual(0)
+    expect(b.y, `${what}: top`).toBeGreaterThanOrEqual(0)
+    expect(b.x + b.width, `${what}: right`).toBeLessThanOrEqual(vp.width)
+    expect(b.y + b.height, `${what}: bottom (${JSON.stringify(b)})`).toBeLessThanOrEqual(vp.height)
+  }).toPass({ timeout: 3000 })
+}
 const status = (p: Page) => p.locator('.rd-shell').getAttribute('data-status')
 const speedChip = (p: Page) => p.locator('.rd-pill button[aria-label^="Speed:"]')
 const scrollButton = (p: Page) => p.getByRole('button', { name: 'Scroll to listening' })
@@ -38,7 +56,7 @@ const NO_AUDIO: Audio = { playbackRate: Number.NaN, muted: false, paused: true, 
 const audio = (): Promise<Audio> =>
   evalInOffscreen(h.context, () => (window as unknown as { __openspeech?: { audioState(): Audio } }).__openspeech?.audioState() ?? null)
     .then((a) => a ?? NO_AUDIO, () => NO_AUDIO)
-const settings = () => h.sw.evaluate(async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as { speed?: number; autoSpeed?: boolean })
+const settings = () => h.sw.evaluate(async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as { speed?: number; autoSpeed?: boolean; theme?: string; clickToListen?: boolean; skip?: { headers: boolean } })
 /** The first span of the sentence being read is (partly) visible below the sticky header. */
 const readingInView = (p: Page) =>
   p.evaluate(() => {
@@ -370,8 +388,13 @@ test.describe('reader UI', () => {
     test(`the shortcuts dialog opens, traps focus, closes and returns focus (${colorScheme})`, async () => {
       h = await launchWithExtension({ audioMs: 8000 })
       const { page, problems } = await openViewer('text.pdf', { colorScheme })
-      const opener = page.getByRole('button', { name: 'Shortcuts', exact: true })
-      await opener.click()
+      const opener = settingsButton(page) // where focus returns: the menu the dialog was opened from is gone
+      const open = async () => {
+        await opener.click()
+        await menuItem(page, 'Keyboard Shortcuts').click()
+        await expect(menu(page)).toHaveCount(0)
+      }
+      await open()
       const dialog = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
       await expect(dialog).toBeVisible()
       await expect(dialog).toHaveAttribute('aria-modal', 'true')
@@ -399,18 +422,156 @@ test.describe('reader UI', () => {
       await expect(dialog).toHaveCount(0)
       expect(await status(page)).toBe('idle')
       await expect(opener).toBeFocused()
-      await opener.click()
+      await open()
       await page.keyboard.press('Escape')
       await expect(dialog).toHaveCount(0)
       await expect(opener).toBeFocused()
-      await opener.click()
+      await open()
       await dialog.getByRole('button', { name: 'Close' }).click()
       await expect(dialog).toHaveCount(0)
       await expect(opener).toBeFocused()
-      await opener.click()
+      await open()
       await page.mouse.click(5, 5) // the backdrop
       await expect(dialog).toHaveCount(0)
       expect(problems).toEqual([])
     })
   }
+
+  for (const colorScheme of ['dark', 'light'] as const) {
+    test(`settings menu: opens from the header, switches persist across a reload, opens the Auto-Skip and Shortcuts dialogs (${colorScheme})`, async () => {
+      h = await launchWithExtension({ audioMs: 1500 })
+      const { page, problems } = await openViewer('list.pdf', { colorScheme })
+      const opener = settingsButton(page)
+      const html = page.locator('html')
+      await expect(opener).toHaveAttribute('aria-haspopup', 'dialog')
+      await expect(opener).toHaveAttribute('aria-expanded', 'false')
+
+      // Keyboard: Enter opens with focus on the checked theme, Escape closes and returns focus.
+      await opener.focus()
+      await page.keyboard.press('Enter')
+      await expect(menu(page)).toBeVisible()
+      await expect(opener).toHaveAttribute('aria-expanded', 'true')
+      await expect(menu(page).getByRole('radio', { name: 'System' })).toBeFocused()
+      await page.keyboard.press('Escape')
+      await expect(menu(page)).toHaveCount(0)
+      await expect(opener).toBeFocused()
+      // Mouse: the button toggles; a press outside closes.
+      await opener.click()
+      await expect(menu(page)).toBeVisible()
+      await opener.click()
+      await expect(menu(page)).toHaveCount(0)
+      await opener.click()
+      await page.mouse.click(10, 400)
+      await expect(menu(page)).toHaveCount(0)
+
+      // The other theme than the system's, then back to Dark/Light as this run's scheme for the rest.
+      await opener.click()
+      for (const theme of colorScheme === 'dark' ? (['Light', 'Dark'] as const) : (['Dark', 'Light'] as const)) {
+        await menu(page).getByRole('radio', { name: theme }).click()
+        await expect(html).toHaveAttribute('data-theme', theme.toLowerCase())
+        await expect.poll(async () => (await settings()).theme).toBe(theme.toLowerCase())
+      }
+      // Above the pill and below nothing: the popover is on top where it is.
+      const help = menuItem(page, 'Help and feedback')
+      await expect(help).toHaveAttribute('href', HELP_URL)
+      await expect(help).toHaveAttribute('target', '_blank')
+      await expect(help).toHaveAttribute('rel', 'noopener noreferrer')
+      for (const [width, height] of [[1280, 760], [320, 640], [320, 420]] as const) {
+        await page.setViewportSize({ width, height })
+        await expectInside(page, menu(page), `menu at ${width}x${height}`)
+        expect(await menu(page).evaluate((m) => {
+          const r = m.getBoundingClientRect()
+          return m.contains(document.elementFromPoint(r.x + r.width / 2, r.bottom - 12))
+        }), 'the menu is on top (also over the pill)').toBe(true)
+        expect(await menu(page).locator('.rd-menu').evaluate((e) => e.scrollWidth <= e.clientWidth), 'no sideways scroll').toBe(true)
+        await page.screenshot({ path: test.info().outputPath(`menu-${colorScheme}-${width}x${height}.png`) })
+      }
+      await help.scrollIntoViewIfNeeded()
+      await expect(help).toBeInViewport()
+      await page.setViewportSize({ width: 1000, height: 760 })
+
+      // Click to Listen off: no pointer cursor, no hover band, a click sends nothing. It stays off after a reload.
+      await menuSwitch(page, 'Click to Listen').click()
+      await expect(menuSwitch(page, 'Click to Listen')).toHaveAttribute('aria-checked', 'false')
+      await expect.poll(async () => (await settings()).clickToListen).toBe(false)
+      await page.keyboard.press('Escape')
+      const sentence = span(page, 'Spot markets settle now')
+      const noClick = async () => {
+        await expect(sentence).toHaveCSS('cursor', 'text')
+        await sentence.hover()
+        await page.waitForTimeout(200)
+        await expect(page.locator('.os-hover')).toHaveCount(0)
+        expect(await tint(page, 'Spot markets settle now')).toBe('')
+        await sentence.click()
+        await page.waitForTimeout(800) // past the click delay
+        expect(await status(page)).toBe('idle')
+        expect(h.mock.calls).toHaveLength(0)
+      }
+      await noClick()
+      await page.reload()
+      await expect(mainButton(page)).toBeEnabled({ timeout: 10_000 })
+      await expect(html).toHaveAttribute('data-theme', colorScheme)
+      await opener.click()
+      await expect(menuSwitch(page, 'Click to Listen')).toHaveAttribute('aria-checked', 'false')
+      await page.keyboard.press('Escape')
+      await noClick()
+
+      // Auto-Skip: its dialog replaces the menu, the first switch focused; Escape returns focus to Settings.
+      await opener.click()
+      await menuItem(page, 'Auto-Skip Content').click()
+      await expect(menu(page)).toHaveCount(0)
+      const skip = page.getByRole('dialog', { name: 'Auto-Skip Content' })
+      await expect(skip).toBeVisible()
+      const headers = skip.getByRole('switch').filter({ hasText: 'Headers' })
+      await expect(headers).toBeFocused()
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 760 })
+        await expectInside(page, skip, `Auto-Skip at ${width}`)
+        await page.screenshot({ path: test.info().outputPath(`menu-skip-${colorScheme}-${width}.png`) })
+      }
+      await headers.click()
+      await expect.poll(async () => (await settings()).skip?.headers).toBe(false)
+      await page.keyboard.press('Escape')
+      await expect(skip).toHaveCount(0)
+      await expect(opener).toBeFocused()
+
+      // Keyboard Shortcuts, by keyboard: five rows; Escape returns focus to Settings.
+      await page.keyboard.press('Enter')
+      await menuItem(page, 'Keyboard Shortcuts').focus()
+      await page.keyboard.press('Enter')
+      const keys = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
+      await expect(keys.locator('.rd-shortcuts__row')).toHaveCount(5)
+      await expect(menu(page)).toHaveCount(0)
+      for (const width of [320, 1280]) {
+        await page.setViewportSize({ width, height: 760 })
+        await expectInside(page, keys, `Shortcuts at ${width}`)
+        await page.screenshot({ path: test.info().outputPath(`menu-shortcuts-${colorScheme}-${width}.png`) })
+      }
+      await page.keyboard.press('Escape')
+      await expect(keys).toHaveCount(0)
+      await expect(opener).toBeFocused()
+      expect(await status(page)).toBe('idle')
+      expect(problems).toEqual([])
+    })
+  }
+
+  test('Auto-Play starts list.pdf on open; an Auto-Skip rebuild afterwards starts nothing', async () => {
+    h = await launchWithExtension({ audioMs: 4000 })
+    await h.setSettings({ autoPlay: true })
+    const { page, problems } = await openViewer('list.pdf')
+    await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
+    await expect.poll(() => readingText(page)).not.toBeNull()
+    expect(await page.locator('.rd-shell').getAttribute('data-position')).toMatch(/^1 \/ /)
+    const first = h.mock.calls[0]!.input
+    await page.waitForTimeout(500)
+    expect(h.mock.calls.filter((c) => c.input === first)).toHaveLength(1) // one read
+    await page.locator('.rd-pill').getByRole('button', { name: 'Close player' }).click() // stop
+    await expect.poll(() => status(page)).toBe('idle')
+    const calls = h.mock.calls.length
+    await h.setSettings({ skip: { ...DEFAULT_SKIP, headers: false } })
+    await page.waitForTimeout(800)
+    expect(await status(page)).toBe('idle')
+    expect(h.mock.calls).toHaveLength(calls)
+    expect(problems).toEqual([])
+  })
 })

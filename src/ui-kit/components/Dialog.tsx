@@ -14,8 +14,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 
 /**
  * A modal dialog: a fixed, flex-centred backdrop (no transform: nothing here may become a containing block) around a
- * role="dialog" aria-modal panel. Focus moves to the first control on open, Tab and Shift+Tab stay inside, Escape or a
- * pointerdown on the backdrop closes it, and focus goes back to what had it before.
+ * role="dialog" aria-modal panel. Focus moves on open to the first control of the body (to Close when it has none), Tab
+ * and Shift+Tab stay inside, Escape or a pointerdown on the backdrop closes it, and focus goes back to what had it before.
  */
 export function Dialog(p: DialogProps): JSX.Element | null {
   const ref = useRef<HTMLDivElement>(null)
@@ -27,7 +27,8 @@ export function Dialog(p: DialogProps): JSX.Element | null {
     if (!p.open) return
     const node = ref.current
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    node?.querySelector<HTMLElement>(FOCUSABLE)?.focus({ preventScroll: true })
+    const first = node?.querySelector('.os-dialog__body')?.querySelector<HTMLElement>(FOCUSABLE) ?? node?.querySelector<HTMLElement>(FOCUSABLE)
+    first?.focus({ preventScroll: true })
     const onKey = (e: KeyboardEvent): void => {
       if (e.key === 'Escape') {
         e.stopPropagation()

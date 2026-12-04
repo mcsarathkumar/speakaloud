@@ -124,11 +124,27 @@ describe('ReaderShell: header, theme and pill', () => {
     expect(root.querySelector('.rd-header')?.querySelectorAll('button[aria-label="Search"], button[aria-label="Share"]').length).toBe(0)
   })
 
+  it('has a Settings button in the header that opens the menu outside the header', async () => {
+    await mount()
+    const opener = button('Settings')!
+    expect(opener.closest('.rd-header')).toBeTruthy()
+    expect(opener.getAttribute('aria-haspopup')).toBe('dialog')
+    expect(opener.getAttribute('aria-expanded')).toBe('false')
+    expect(root.querySelector('[role="radio"]')).toBeNull() // the theme control moved into the menu
+    act(() => opener.click())
+    const menu = root.querySelector('[role="dialog"][aria-label="Settings"]')!
+    expect(menu.closest('.rd-header')).toBeNull() // the header is its own stacking context, under the pill
+    expect(opener.getAttribute('aria-expanded')).toBe('true')
+    act(() => opener.click())
+    expect(root.querySelector('[role="dialog"]')).toBeNull()
+  })
+
   it('applies the theme, and the theme control saves it and changes data-theme', async () => {
     await mount()
     expect(document.documentElement.getAttribute('data-theme')).toBe('light') // system, jsdom: no dark preference
+    act(() => button('Settings')!.click())
     const radio = (name: string) =>
-      [...root.querySelectorAll<HTMLButtonElement>('.rd-header [role="radio"]')].find((b) => b.textContent === name)!
+      [...root.querySelectorAll<HTMLButtonElement>('[role="dialog"][aria-label="Settings"] [role="radio"]')].find((b) => b.textContent === name)!
     act(() => radio('Dark').click())
     await settle()
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
@@ -547,6 +563,167 @@ describe('ReaderShell: the sentence at the character under the pointer', () => {
     moveAt(span(1, 1), 81)
     await frame()
     expect(hovered(pagesEl)).toEqual(['One two', 'three. Four'])
+  })
+})
+
+const snapshotOf = (status: PlaybackState['status'], index: number, sourceTabId: number | null) => {
+  const send = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>
+  send.mockImplementation(async (m: { type: string }) => {
+    sent.push(m)
+    return m.type === 'cmd/get-snapshot' ? { state: { ...playing(index), status }, items, sourceTabId } : undefined
+  })
+}
+const reads = () => sent.filter((m) => m.type === 'cmd/read')
+const rerender = (p: Partial<ReaderShellProps>) =>
+  act(() => render(<ReaderShell title="report.pdf" tabId={12} items={items} notice={null} localState={null} startIndexForPlay={() => 0} onSentence={() => {}} onIdle={() => {}} {...p} />, root))
+const saved = (settings: object) => chrome.storage.sync.set({ settings })
+
+describe('ReaderShell: Click to Listen', () => {
+  it('off: no hover tint and a plain click sends nothing', async () => {
+    await saved({ clickToListen: false })
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    move(span(1, 0))
+    await frame()
+    click(span(2, 0))
+    await frame()
+    expect(hovered(pagesEl)).toEqual([])
+    expect(cmds()).toEqual([])
+    expect(pagesEl.classList.contains('rd-no-click')).toBe(true) // no pointer cursor either
+  })
+
+  it('switched off while hovering clears the tint; switched on again it works', async () => {
+    const { pagesEl, targets, span } = buildPages()
+    await mount({ pages: pagesEl, targets })
+    move(span(1, 0))
+    await frame()
+    expect(hovered(pagesEl).length).toBeGreaterThan(0)
+    await act(async () => { await saved({ clickToListen: false }) })
+    await settle()
+    expect(hovered(pagesEl)).toEqual([])
+    await act(async () => { await saved({ clickToListen: true }) })
+    await settle()
+    expect(pagesEl.classList.contains('rd-no-click')).toBe(false)
+    click(span(2, 0))
+    expect(cmds()).toEqual([{ type: 'cmd/read', items, sourceTabId: 12, startIndex: 2 }])
+  })
+})
+
+describe('ReaderShell: highlight toggled while reading', () => {
+  it('redraws (or clears) the current sentence without scrolling', async () => {
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    deliver({ type: 'evt/state', state: playing(1), sourceTabId: 12 })
+    deliver({ type: 'evt/sentence', index: 1, sourceTabId: 12 })
+    onSentence.mockClear()
+    await act(async () => { await saved({ highlight: false }) })
+    await settle()
+    expect(onSentence.mock.calls).toEqual([[1, expect.objectContaining({ highlight: false }), false]])
+    onSentence.mockClear()
+    await act(async () => { await saved({ highlight: true }) })
+    await settle()
+    expect(onSentence.mock.calls).toEqual([[1, expect.objectContaining({ highlight: true }), false]])
+  })
+
+  it('does nothing while idle, or for settings loaded with the highlight already off', async () => {
+    await saved({ highlight: false })
+    const onSentence = vi.fn()
+    await mount({ onSentence })
+    await act(async () => { await saved({ highlight: true }) })
+    await settle()
+    expect(onSentence).not.toHaveBeenCalled()
+  })
+})
+
+describe('ReaderShell: Auto-Play', () => {
+  const READ = { type: 'cmd/read', items, sourceTabId: 12, startIndex: 0 }
+
+  it('starts reading exactly once, and not again for rebuilt items', async () => {
+    await saved({ autoPlay: true })
+    await mount()
+    expect(reads()).toEqual([READ])
+    rerender({ items: items.slice(0, 2) }) // an Auto-Skip rebuild before any evt/state: still idle
+    await settle()
+    expect(reads()).toEqual([READ])
+  })
+
+  it('waits for the items and the tab', async () => {
+    await saved({ autoPlay: true })
+    await mount({ items: null, tabId: null })
+    expect(reads()).toEqual([])
+    rerender({ items: null })
+    await settle()
+    expect(reads()).toEqual([])
+    rerender({})
+    await settle()
+    expect(reads()).toEqual([READ])
+  })
+
+  it('waits for the snapshot reply', async () => {
+    await saved({ autoPlay: true })
+    let reply = (_: unknown) => {}
+    const send = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>
+    send.mockImplementation((m: { type: string }) => {
+      sent.push(m)
+      return m.type === 'cmd/get-snapshot' ? new Promise((r) => { reply = r }) : Promise.resolve()
+    })
+    await mount()
+    expect(reads()).toEqual([])
+    reply({ state: { ...playing(), status: 'idle' }, items: [], sourceTabId: null })
+    await settle()
+    expect(reads()).toEqual([READ])
+  })
+
+  it('Play pressed before the snapshot reply is the only read', async () => {
+    await saved({ autoPlay: true })
+    let reply = (_: unknown) => {}
+    const send = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>
+    send.mockImplementation((m: { type: string }) => {
+      sent.push(m)
+      return m.type === 'cmd/get-snapshot' ? new Promise((r) => { reply = r }) : Promise.resolve()
+    })
+    await mount()
+    act(() => button('Play')!.click())
+    reply({ state: { ...playing(), status: 'idle' }, items: [], sourceTabId: null })
+    await settle()
+    expect(reads()).toEqual([READ])
+  })
+
+  it('starts when the snapshot fails', async () => {
+    await saved({ autoPlay: true })
+    const send = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>
+    send.mockImplementation(async (m: { type: string }) => {
+      sent.push(m)
+      if (m.type === 'cmd/get-snapshot') throw new Error('no worker')
+    })
+    await mount()
+    expect(reads()).toEqual([READ])
+  })
+
+  it('sends nothing when the snapshot shows this tab paused', async () => {
+    await saved({ autoPlay: true })
+    snapshotOf('paused', 1, 12)
+    await mount()
+    expect(reads()).toEqual([])
+    deliver({ type: 'evt/state', state: { ...playing(), status: 'idle' }, sourceTabId: 12 })
+    await settle()
+    expect(reads()).toEqual([]) // decided once: stopping later does not start it
+  })
+
+  it('off: nothing, and switching it on later does not start the open document', async () => {
+    await mount()
+    await act(async () => { await saved({ autoPlay: true }) })
+    await settle()
+    expect(reads()).toEqual([])
+  })
+
+  it('everything skipped at open: items brought back by a switch (a rebuild) do not start', async () => {
+    await saved({ autoPlay: true })
+    const notice: Notice = { kind: 'all-skipped', message: 'Everything here is skipped by Auto-Skip Content.' }
+    await mount({ items: null, notice })
+    rerender({})
+    await settle()
+    expect(reads()).toEqual([])
   })
 })
 

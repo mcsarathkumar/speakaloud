@@ -2,7 +2,7 @@
 html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 14px/1.45 var(--os-font); }
 #shell, .rd-shell { display: contents; } /* the header sticks to the viewport, the pill host is fixed */
 
-/* Header: file title and the theme control. */
+/* Header: file title and the Settings button. */
 .rd-header {
   position: sticky; top: 0; z-index: 20; box-sizing: border-box; height: 48px;
   display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3);
@@ -10,10 +10,31 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
 }
 .rd-header__title { margin: 0; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-header__actions { flex: none; display: flex; align-items: center; gap: var(--os-space-2); }
-.rd-header .os-segmented__opt { padding: var(--os-space-1) var(--os-space-2); min-height: 28px; }
-.rd-header .os-segmented__opt span { /* icon-only; the label stays the radio's accessible name */
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+
+/* Settings menu (SettingsMenu.tsx), inside a .os-popover. The popover's own max-width and max-height leave its padding
+   out, so the menu's limits take it off: it fits a 320px (or a short) window and scrolls inside. The 2px padding keeps
+   focus rings from being clipped by that scrolling. */
+.rd-menu {
+  box-sizing: border-box; width: min(276px, calc(100vw - 50px)); max-height: calc(100vh - 50px); overflow-y: auto;
+  display: flex; flex-direction: column; padding: 2px;
 }
+.rd-menu > * { flex: none; }
+.rd-menu__theme { display: flex; flex-direction: column; gap: var(--os-space-1); padding-bottom: var(--os-space-2); }
+.rd-menu__theme > span { padding: 0 var(--os-space-1); }
+.rd-menu .os-segmented { display: flex; }
+.rd-menu .os-segmented__opt { flex: 1; justify-content: center; padding: var(--os-space-1); }
+.rd-menu__sep { width: 100%; margin: var(--os-space-1) 0; border: 0; border-top: 1px solid var(--os-border); }
+.rd-menu .os-toggle { padding: var(--os-space-2) var(--os-space-1); }
+.rd-menu__item {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3);
+  width: 100%; min-height: 36px; padding: var(--os-space-2) var(--os-space-1); font: inherit; text-align: left;
+  text-decoration: none; color: var(--os-text); background: transparent; border: 0; border-radius: var(--os-radius-sm); cursor: pointer;
+}
+.rd-menu__item:hover { background: var(--os-hover); }
+.rd-menu__item svg { flex: none; color: var(--os-text-muted); margin-right: 11px; } /* centred under the switches */
+.rd-menu__text { display: flex; flex-direction: column; }
+.rd-menu__desc { color: var(--os-text-muted); font-size: 0.85em; }
+.rd-menu .os-toggle:focus-visible, .rd-menu__item:focus-visible { outline: 2px solid var(--os-focus); outline-offset: -2px; }
 
 /* Cards on the canvas: loading, load problems, the Ollama setup check, playback errors. */
 .rd-cards { display: flex; flex-direction: column; align-items: center; gap: var(--os-space-3); padding: var(--os-space-4) var(--os-space-4) 0; }
@@ -69,6 +90,7 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
   font-size: calc(var(--text-scale-factor) * var(--font-height, 0px));
   transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--min-font-size-inv));
 }
+.rd-no-click .textLayer span, .rd-no-click .textLayer br { cursor: text; } /* Click to Listen off */
 .textLayer ::selection { background: rgba(0, 90, 255, 0.3); }
 /* Hover tint and reading band: one padded box per line (sentence-bands.ts), between the canvas and the text layer,
    multiplied over the white page so the printed text stays dark. The reading layer is above the hover layer and a

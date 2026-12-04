@@ -107,7 +107,7 @@ describe('theme, mute and auto-speed settings', () => {
   it('an old stored object without the new keys loads with their defaults', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, skip: DEFAULT_SKIP })
+    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, skip: DEFAULT_SKIP, autoPlay: false, clickToListen: true })
   })
 
   it('round-trips through saveSettings and loadSettings', async () => {
@@ -138,7 +138,7 @@ describe('Auto-Skip settings (skip)', () => {
   it('an old stored object without skip loads DEFAULT_SKIP', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false, theme: 'dark', muted: true, autoSpeed: true }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, skip: DEFAULT_SKIP })
+    expect(await loadSettings()).toEqual({ ...old, skip: DEFAULT_SKIP, autoPlay: false, clickToListen: true })
   })
 
   it('a partial or wrong-typed skip falls back key by key', async () => {
@@ -164,6 +164,23 @@ describe('Auto-Skip settings (skip)', () => {
     expect((await loadSettings()).skip).toEqual(skip)
     await saveSettings({ theme: 'light' })
     expect((await loadSettings()).skip).toEqual(skip)
+  })
+})
+
+describe('Auto-Play and Click to Listen (autoPlay, clickToListen)', () => {
+  it('default to autoPlay off and clickToListen on', () => {
+    expect(DEFAULT_SETTINGS.autoPlay).toBe(false)
+    expect(DEFAULT_SETTINGS.clickToListen).toBe(true)
+  })
+
+  it('wrong types fall back to the defaults', () => {
+    expect(sanitise({ autoPlay: 'yes', clickToListen: 0 })).toMatchObject({ autoPlay: false, clickToListen: true })
+    expect(sanitise({ autoPlay: 1, clickToListen: 'no' })).toMatchObject({ autoPlay: false, clickToListen: true })
+  })
+
+  it('keep valid values and round-trip through saveSettings', async () => {
+    await saveSettings({ autoPlay: true, clickToListen: false })
+    expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, autoPlay: true, clickToListen: false })
   })
 })
 

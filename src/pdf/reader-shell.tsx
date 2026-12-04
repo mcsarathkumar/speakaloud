@@ -1,7 +1,7 @@
-// The PDF viewer's reader shell: a slim header (file title, theme control), cards on the canvas (loading, load
-// problems, the Ollama setup check, playback errors) and the floating player pill, wired to this tab. The popup's
-// "Read page" injects a content script, which extension pages do not allow, so the viewer sends cmd/read itself with
-// its own tab as the source. Voice, speed, mute and auto speed are only ever changed through the saved settings: the
+// The PDF viewer's reader shell: a slim header (ReaderHeader.tsx: file title, settings menu), cards on the canvas
+// (loading, load problems, the Ollama setup check, playback errors) and the floating player pill, wired to this tab.
+// The popup's "Read page" injects a content script, which extension pages do not allow, so the viewer sends cmd/read
+// itself with its own tab as the source. Voice, speed, mute and auto speed are only ever changed through the saved settings: the
 // worker pushes them to the offscreen document (cmd/configure), so nothing here sends cmd/set-*. That includes the
 // automatic speed-up (auto-speed.ts): each step is an update({ speed }) of the settings, made from evt/sentence only
 // (never from a settings change, so the settings echo cannot step again). Follow-scroll pauses when the user scrolls
@@ -15,8 +15,7 @@ import { HealthBanner } from '../ui/HealthBanner'
 import { useHealth, useSettings } from '../ui/hooks'
 import { currentPlatform } from '../ui/platform'
 import { Icon } from '../ui-kit/icons'
-import { Segmented } from '../ui-kit/components'
-import { applyTheme, type ThemeSetting } from '../ui-kit/theme'
+import { applyTheme } from '../ui-kit/theme'
 import { createAutoSpeed } from '../reader/auto-speed'
 import { countWords, stepSpeed, wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
@@ -25,8 +24,7 @@ import { FollowScroll, RESUMES_FOLLOWING } from './follow-scroll'
 import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
-import { ShortcutsButton, ShortcutsHost } from './ShortcutsButton'
-import { SkipButton, SkipHost } from './SkipButton'
+import { ReaderHeader } from './ReaderHeader'
 import type { ReaderKeyAction } from './reader-keys'
 import { useReadRebuild } from './use-read-rebuild'
 import { useReaderKeys } from './use-reader-keys'
@@ -34,12 +32,6 @@ import { useScrollToListening } from './use-scroll-to-listening'
 import { useViewerEvents } from './use-viewer-events'
 
 const PLATFORM = currentPlatform()
-
-const THEMES: { value: ThemeSetting; label: string; icon: 'monitor' | 'sun' | 'moon' }[] = [
-  { value: 'system', label: 'System', icon: 'monitor' },
-  { value: 'light', label: 'Light', icon: 'sun' },
-  { value: 'dark', label: 'Dark', icon: 'moon' },
-]
 
 export interface ReaderShellProps {
   /** The file name shown in the header. */
@@ -83,7 +75,6 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const settingsRef = useRef<Settings>(s)
   settingsRef.current = s
   const [closed, setClosed] = useState(false)
-  const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const [skipOpen, setSkipOpen] = useState(false)
   // "Everything here is skipped" (skip-reading.ts): its card opens the Auto-Skip dialog.
   const notice = useMemo(
@@ -100,9 +91,12 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
 
   /** An Auto-Skip rebuild sent its cmd/read and awaits the evt/doc: late evt/sentence of the old read are ignored. */
   const awaitingDoc = useRef(false)
+  /** Auto-Play is decided once per document; a read started by hand before that decides it too. */
+  const autoPlayDone = useRef(false)
   /** Starts reading this PDF at `startIndex`; false when there is nothing to read yet. */
   const readFrom = (startIndex: number): boolean => {
     if (!p.items || p.items.length === 0 || p.tabId === null) return false
+    autoPlayDone.current = true
     send({ type: 'cmd/read', items: p.items, sourceTabId: p.tabId, startIndex })
     return true
   }
@@ -119,7 +113,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     if (next !== null) update({ speed: next })
   }
 
-  const { state, index } = useViewerEvents(p.tabId, p.localState, {
+  const { state, index, ready } = useViewerEvents(p.tabId, p.localState, {
     read: startHere,
     onSentence: (i) => {
       const st = settingsRef.current
@@ -139,6 +133,19 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const stateRef = useRef(state)
   stateRef.current = state
   useReadRebuild({ items: p.items, tabId: p.tabId, state, index, mapIndex: p.mapIndex, send, onRebuilt: () => void (awaitingDoc.current = true) })
+  // Auto-Play: decided at the first moment the items, the tab, the settings and the snapshot reply are all there, and
+  // never again (not for rebuilt items, nor when it is switched on later). A read this tab already has is left as it
+  // is. Everything skipped at open decides "no": items a switch brings back are a rebuild.
+  const loaded = settings !== null
+  const allSkipped = p.notice?.kind === 'all-skipped'
+  useEffect(() => {
+    if (autoPlayDone.current) return
+    if (allSkipped) autoPlayDone.current = true
+    else if (loaded && ready && p.tabId !== null && p.items && p.items.length > 0) {
+      autoPlayDone.current = true
+      if (s.autoPlay && state.status === 'idle') startHere()
+    }
+  }, [loaded, ready, p.tabId, p.items, allSkipped])
   /** The speed the next Alt+S / Alt+D steps from: set by the handler itself, so two presses before a render add up. */
   const speedRef = useRef(s.speed)
   speedRef.current = s.speed
@@ -188,13 +195,24 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     else readFrom(i)
   }
   const { pages, targets, clickDelayMs } = p
+  const clickToListen = settings?.clickToListen // undefined until loaded: nothing is attached yet
   useEffect(() => {
-    if (!pages || !targets) return
+    pages?.classList.toggle('rd-no-click', clickToListen === false) // viewer.css: no pointer cursor over the text
+    if (!pages || !targets || !clickToListen) return
     return attachSentencePointer(pages, targets, { onSentenceClick: (i) => clickRef.current(i), clickDelayMs })
-  }, [pages, targets, clickDelayMs])
+  }, [pages, targets, clickDelayMs, clickToListen])
 
   const reading = state.status === 'loading' || state.status === 'playing' || state.status === 'paused'
   const listening = useScrollToListening({ follow, targets, pages, index, reading, autoFollow: s.followScroll && s.highlight })
+  // The highlight switched while reading: draw the current sentence again (or clear it), without scrolling to it.
+  const highlight = settings?.highlight
+  const shownHighlight = useRef(highlight)
+  useEffect(() => {
+    const before = shownHighlight.current
+    shownHighlight.current = highlight
+    if (before === undefined || before === highlight || !reading || awaitingDoc.current) return
+    p.onSentence(index, settingsRef.current, false)
+  }, [highlight])
   const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])
   const voices = health?.ok ? health.voices : [s.voice]
   const error = state.status === 'error' ? state.error : undefined
@@ -204,16 +222,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
 
   return (
     <div class="rd-shell" data-status={state.status} data-error-kind={error?.kind} data-position={position}>
-      <header class="rd-header">
-        <h1 class="rd-header__title" title={p.title}>{p.title}</h1>
-        <div class="rd-header__actions">
-          <SkipButton onOpen={() => setSkipOpen(true)} />
-          <ShortcutsButton onOpen={() => setShortcutsOpen(true)} />
-          <Segmented label="Theme" value={theme} options={THEMES} onChange={(t) => update({ theme: t })} />
-        </div>
-      </header>
-      <ShortcutsHost open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <SkipHost open={skipOpen} onClose={() => setSkipOpen(false)} skip={s.skip} onChange={(skip) => update({ skip })} />
+      <ReaderHeader title={p.title} settings={s} update={update} skipOpen={skipOpen} onSkipOpen={setSkipOpen} />
       <div class="rd-cards">
         {notice && <NoticeCard notice={notice} />}
         {health && !health.ok && (

@@ -43,6 +43,10 @@ export interface Settings {
   autoSpeed: boolean
   /** Auto-Skip categories of the PDF viewer. */
   skip: SkipSettings
+  /** The PDF viewer starts reading when a file opens (viewer only: sends no cmd/configure). */
+  autoPlay: boolean
+  /** In the PDF viewer, hovering tints a sentence and clicking it starts there (viewer only, likewise). */
+  clickToListen: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -55,6 +59,8 @@ export const DEFAULT_SETTINGS: Settings = {
   muted: false,
   autoSpeed: false,
   skip: DEFAULT_SKIP,
+  autoPlay: false,
+  clickToListen: true,
 }
 
 const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
@@ -83,6 +89,8 @@ export function sanitise(raw: unknown): Settings {
     muted: typeof r.muted === 'boolean' ? r.muted : d.muted,
     autoSpeed: typeof r.autoSpeed === 'boolean' ? r.autoSpeed : d.autoSpeed,
     skip: sanitiseSkip(r.skip),
+    autoPlay: typeof r.autoPlay === 'boolean' ? r.autoPlay : d.autoPlay,
+    clickToListen: typeof r.clickToListen === 'boolean' ? r.clickToListen : d.clickToListen,
   }
 }
 

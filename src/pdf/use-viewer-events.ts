@@ -26,10 +26,12 @@ export interface ViewerEventHandlers {
  * while paused after the end). A new read (evt/doc, then a `loading` state at its start index) moves `index` to
  * where that read starts at once, before its first evt/sentence; a new read loaded paused (evt/doc, then a `paused`
  * state) moves `index` there and reports it as the sentence. `localState` (the no-text error) replaces the state.
+ * `ready`: the snapshot reply arrived (or failed), so `state` says whether this tab already has a read.
  */
-export function useViewerEvents(tabId: number | null, localState: PlaybackState | null, handlers: ViewerEventHandlers): { state: PlaybackState; index: number } {
+export function useViewerEvents(tabId: number | null, localState: PlaybackState | null, handlers: ViewerEventHandlers): { state: PlaybackState; index: number; ready: boolean } {
   const [state, setState] = useState<PlaybackState>(INITIAL_STATE)
   const [index, setIndex] = useState(0)
+  const [ready, setReady] = useState(false)
   const cb = useRef(handlers)
   cb.current = handlers
   const localRef = useRef(localState)
@@ -87,8 +89,9 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
         }
       })
       .catch(() => {})
+      .finally(() => setReady(true))
     return () => chrome.runtime.onMessage.removeListener(listener)
   }, [tabId])
 
-  return { state, index }
+  return { state, index, ready }
 }

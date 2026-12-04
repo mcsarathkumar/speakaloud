@@ -300,11 +300,13 @@ test.describe('reader shell: themes, hover and click-to-jump', () => {
     const { page, errors } = await openViewer(h.pageUrl('text.pdf'))
     await page.emulateMedia({ colorScheme: 'dark' })
     await expect.poll(() => theme(page)).toBe('dark')
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await page.getByRole('radio', { name: 'Light' }).click()
     await expect.poll(() => theme(page)).toBe('light')
     await page.reload()
     await ready(page)
     await expect.poll(() => theme(page)).toBe('light')
+    await page.getByRole('button', { name: 'Settings', exact: true }).click()
     await expect(page.getByRole('radio', { name: 'Light' })).toHaveAttribute('aria-checked', 'true')
     expect(errors).toEqual([])
   })
@@ -502,6 +504,11 @@ test.describe('reader shell: the pill\'s popovers', () => {
 })
 
 test.describe('Auto-Skip', () => {
+  /** The header's settings menu, then its "Auto-Skip Content" row. */
+  const openAutoSkip = async (p: Page) => {
+    await p.getByRole('button', { name: 'Settings', exact: true }).click()
+    await p.getByRole('dialog', { name: 'Settings', exact: true }).locator('.rd-menu__item').filter({ hasText: 'Auto-Skip Content' }).click()
+  }
   // list.pdf: a running header "Chapter 3 Options and Futures" + "Study notes" and a page number on each of 3 pages.
   const HEADER = 'Chapter 3 Options and Futures'
   type Snap = { items: { text: string }[]; index: number }
@@ -600,7 +607,7 @@ test.describe('Auto-Skip', () => {
     h = await launchWithExtension({ audioMs: 1500 })
     const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
     await page.setViewportSize({ width: 900, height: 420 })
-    await page.getByRole('button', { name: 'Auto-Skip', exact: true }).click()
+    await openAutoSkip(page)
     const dialog = page.getByRole('dialog', { name: 'Auto-Skip Content' })
     const box = (await dialog.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(0)
@@ -619,8 +626,8 @@ test.describe('Auto-Skip', () => {
       h = await launchWithExtension({ audioMs: 1500 })
       const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
       await page.emulateMedia({ colorScheme })
-      const opener = page.getByRole('button', { name: 'Auto-Skip', exact: true })
-      await opener.click()
+      const opener = page.getByRole('button', { name: 'Settings', exact: true }) // focus returns here
+      await openAutoSkip(page)
       const dialog = page.getByRole('dialog', { name: 'Auto-Skip Content' })
       await expect(dialog).toBeVisible()
       await expect(dialog).toHaveAttribute('aria-modal', 'true')
@@ -660,7 +667,7 @@ test.describe('Auto-Skip', () => {
 
       await page.reload()
       await page.locator('.rd-pill').waitFor()
-      await opener.click()
+      await openAutoSkip(page)
       await expect(sw.filter({ hasText: 'Headers' })).toHaveAttribute('aria-checked', 'false')
       await expect(sw.filter({ hasText: 'Citations' })).toHaveAttribute('aria-checked', 'true')
       await dialog.getByRole('button', { name: 'Close' }).click()
