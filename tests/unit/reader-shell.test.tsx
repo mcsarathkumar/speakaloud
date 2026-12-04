@@ -803,6 +803,13 @@ describe('viewer.css', () => {
     expect(rule(/\.os-bands--hover \.os-band\s*{/)).toContain('var(--os-page-hover)')
     expect(rule(/\.os-bands--reading \.os-band\s*{/)).toContain('var(--os-page-band)')
   })
+  it('draws the estimated word in --os-page-word and never animates a band', () => {
+    const rule = (sel: RegExp) => { const at = css.search(sel); expect(at, String(sel)).toBeGreaterThanOrEqual(0); return css.slice(at, css.indexOf('}', at)) }
+    expect(rule(/\.os-bands--word \.os-band\s*{/)).toContain('var(--os-page-word)')
+    const bandRules = [...css.matchAll(/([^{}]*\.os-band\b[^{}]*){([^}]*)}/g)].map((m) => m[2]!)
+    expect(bandRules.length).toBeGreaterThan(0)
+    for (const body of bandRules) expect(body).not.toMatch(/transition|animation/)
+  })
   it('gives the popovers\' ancestors no transform, filter, will-change, contain, perspective or backdrop-filter', () => {
     // The pill's popovers are position: fixed in viewport coordinates, rendered inside .rd-pill inside .rd-pill-host
     // inside .rd-shell (#shell, body, html). Any of these properties on an ancestor makes it their containing block.

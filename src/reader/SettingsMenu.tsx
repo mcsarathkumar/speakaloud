@@ -98,7 +98,7 @@ export function SettingsMenu(p: SettingsMenuProps): JSX.Element | null {
           <span aria-hidden="true">Cursor colour</span>
           <CursorColors value={s.cursorColor} onChange={(cursorColor) => p.update({ cursorColor })} />
         </div>
-        <Toggle label="Highlight Sentence" description="Band on the sentence being read" checked={s.highlight} onChange={(highlight) => p.update({ highlight })} />
+        <Toggle label="Highlight Sentence" description="Band on the sentence; the current word is an estimate" checked={s.highlight} onChange={(highlight) => p.update({ highlight })} />
         <hr class="rd-menu__sep" />
         <button type="button" class="rd-menu__item" aria-haspopup="dialog" onClick={() => openDialog(p.onOpenSkip)}>
           <ItemText label="Auto-Skip Content" description="Headers, footers, citations and more" icon="list-x" />

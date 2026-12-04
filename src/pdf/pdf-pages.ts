@@ -5,9 +5,11 @@ import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import type { Settings } from '../shared/settings'
 import type { FollowScroll } from './follow-scroll'
 import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
+import type { PdfSentenceSpan } from './pdf-items'
 import type { SentenceSpan } from './sentence-map'
 import { bandParts, setBand } from './sentence-bands'
 import type { SentenceTargets } from './sentence-pointer'
+import { sentenceParts } from './text-offsets'
 
 /** CSS pixels per PDF point. */
 const SCALE = 1.5
@@ -33,6 +35,9 @@ export class PdfPages {
   private views: PageView[] = []
   private lit: HTMLElement[] = []
   private seq = 0
+  private wordSeq = 0
+  /** The sentence whose word box is shown (or being drawn). */
+  private wordOf: number | null = null
   private observer: IntersectionObserver
   private near = new Set<number>()
   private reading: number | null = null
@@ -139,11 +144,35 @@ export class PdfPages {
       .catch(() => {})
   }
 
-  clear(): void {
+  /** Removes the reading band and the word box (kept when it belongs to sentence `keepWordOf`, highlighted again). */
+  clear(keepWordOf?: number): void {
     this.seq++
     for (const el of this.lit) el.classList.remove(READING)
     this.lit = []
     setBand(this.container, 'reading', [])
+    if (keepWordOf === undefined || keepWordOf !== this.wordOf) this.clearWord()
+  }
+
+  /** Removes the estimated word box. */
+  clearWord(): void {
+    this.wordSeq++
+    this.wordOf = null
+    setBand(this.container, 'word', [])
+  }
+
+  /**
+   * Shows the estimated current word of sentence `index`: the characters [from, to) of its paragraph text. Never
+   * scrolls. Dropped when another sentence is highlighted, or the highlight cleared, before the page is rendered.
+   */
+  async highlightWord(index: number, span: PdfSentenceSpan, from: number, to: number): Promise<void> {
+    const ranges = span.source?.para.ranges
+    if (!ranges) return
+    const seq = ++this.wordSeq
+    this.wordOf = index
+    const divs = await this.ensureRendered(span.page).catch(() => [] as HTMLElement[])
+    if (seq !== this.wordSeq) return
+    const parts = sentenceParts(ranges, from, to)
+    setBand(this.container, 'word', bandParts({ page: span.page, itemIndexes: parts.map((x) => x.itemIndex), parts }, divs), index)
   }
 
   /** The first page (number) showing below `top` (the header's bottom edge); 1 when none does. */
@@ -163,7 +192,7 @@ export class PdfPages {
    * is off-centre.
    */
   async highlight(index: number, span: SentenceSpan | undefined, s: Settings, follow: boolean): Promise<void> {
-    this.clear()
+    this.clear(s.highlight ? index : undefined) // the same sentence again (a repeated evt/sentence) keeps its word box
     if (!span || !s.highlight) return
     const seq = this.seq
     this.reading = span.page

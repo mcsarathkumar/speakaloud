@@ -3,17 +3,21 @@
 // A band covers exactly the sentence's characters: each part of a text-layer span is measured with a DOM Range over
 // the span's text node (text-offsets.ts gives the offsets), so a band starts at the sentence's first word and ends
 // after its last character, mid-line, even when two sentences share a line. The text-layer spans keep their os-hover /
-// os-reading classes (tests and the follow-scroll target use them); only the drawing lives here.
+// os-reading classes (tests and the follow-scroll target use them); only the drawing lives here. The estimated current
+// word (use-word-highlight.ts) is a third layer above the reading band, redrawn on its own as the word moves.
 import type { SentenceSpan } from './sentence-map'
 
 export interface Box { left: number; top: number; right: number; bottom: number }
-export type BandKind = 'hover' | 'reading'
+export type BandKind = 'hover' | 'reading' | 'word'
 
 /** Padding around a line's text, in CSS pixels. */
 export const BAND_PAD_X = 4
 export const BAND_PAD_Y = 3
+/** The word box's padding: smaller, so it sits inside the reading band (whose lines can meet halfway). */
+export const WORD_PAD_X = 2
+export const WORD_PAD_Y = 1
 
-const KINDS: BandKind[] = ['hover', 'reading'] // drawing order: the reading band is above the hover tint
+const KINDS: BandKind[] = ['hover', 'reading', 'word'] // drawing order: the word above the reading band above the hover tint
 
 /** A text-layer span, or the characters [from, to) of its text node. */
 export interface BandPart { el: HTMLElement; from?: number; to?: number }
@@ -85,15 +89,17 @@ export function lineBoxes(boxes: Box[], padX = BAND_PAD_X, padY = BAND_PAD_Y): B
 
 interface Shown { parts: BandPart[]; sentence: number | undefined }
 /** What each pages container shows, per kind. */
-const state = new WeakMap<ParentNode, Record<BandKind, Shown>>()
+const state = new WeakMap<ParentNode, Record<'hover' | 'reading', Shown>>()
 
 /**
  * Shows `parts` as the `kind` band of sentence `sentence` in the pages container `root` (an empty list clears it).
- * While the hovered sentence is the one being read there is no hover box: the reading band wins. Both kinds are
- * redrawn on every change (a sentence is a few parts).
+ * While the hovered sentence is the one being read there is no hover box: the reading band wins. Hover and reading are
+ * both redrawn on a change of either (a sentence is a few parts); a word redraws only the word layer.
  */
 export function setBand(root: ParentNode, kind: BandKind, parts: BandPart[], sentence?: number): void {
-  const s = state.get(root) ?? { hover: { parts: [], sentence: undefined }, reading: { parts: [], sentence: undefined } }
+  if (kind === 'word') return draw(root, 'word', parts)
+  const none: Shown = { parts: [], sentence: undefined }
+  const s = state.get(root) ?? { hover: none, reading: none }
   s[kind] = { parts, sentence }
   state.set(root, s)
   const sameSentence = s.hover.sentence !== undefined && s.hover.sentence === s.reading.sentence && s.reading.parts.length > 0
@@ -114,7 +120,7 @@ function draw(root: ParentNode, kind: BandKind, parts: BandPart[]): void {
   for (const [pageEl, boxes] of byPage) {
     const origin = pageEl.getBoundingClientRect()
     const layer = layerOf(pageEl, kind)
-    for (const b of lineBoxes(boxes)) {
+    for (const b of kind === 'word' ? lineBoxes(boxes, WORD_PAD_X, WORD_PAD_Y) : lineBoxes(boxes)) {
       const band = document.createElement('div')
       band.className = 'os-band'
       band.style.left = `${round(b.left - origin.left)}px`
@@ -128,7 +134,7 @@ function draw(root: ParentNode, kind: BandKind, parts: BandPart[]): void {
 
 const round = (v: number): number => Math.round(v * 100) / 100
 
-/** The page's `kind` layer, created on first use just below the text layer (and the reading layer above the hover). */
+/** The page's `kind` layer, created on first use just below the text layer, in KINDS order. */
 function layerOf(pageEl: HTMLElement, kind: BandKind): HTMLElement {
   const existing = pageEl.querySelector<HTMLElement>(`:scope > .os-bands--${kind}`)
   if (existing) return existing

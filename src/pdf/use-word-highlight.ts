@@ -1,0 +1,66 @@
+// The estimated current word of the sentence being read (word-timing.ts), drawn as a box over the reading band. A
+// frame loop runs only while this sentence's audio plays; paused, the word is drawn once where the audio stands.
+// Anything else (switched off, loading, idle, a timing of another sentence, no timing yet) clears the box. The box is
+// redrawn only when the word changes (and once for each new timing); it never scrolls the page.
+import { useEffect, useMemo } from 'preact/hooks'
+import { spokenWords, wordIndexAt, type Timing } from '../reader/word-timing'
+import type { PlaybackStatus } from '../shared/types'
+import type { PdfSentenceSpan } from './pdf-items'
+import { spokenText } from './spoken-text'
+
+export interface WordHighlightOptions {
+  /** The highlight setting is on (and the sentence has a source to map words back to). */
+  enabled: boolean
+  /** The sentence being read (evt/sentence). */
+  index: number
+  status: PlaybackStatus
+  /** The latest evt/timing of this tab's current read, or null. */
+  timing: Timing | null
+  /** The spoken text of sentence `index`, and its span. */
+  text: string | undefined
+  span: PdfSentenceSpan | undefined
+  /** Draws the word [from, to) of the paragraph text of sentence `index`. */
+  draw(index: number, from: number, to: number): void
+  clear(): void
+  now?: () => number
+  raf?: (cb: () => void) => number
+  cancelRaf?: (id: number) => void
+}
+
+export function useWordHighlight(o: WordHighlightOptions): void {
+  const source = o.span?.source
+  // Words of the spoken text, and where each spoken character is in the paragraph text. A span that does not speak
+  // `text` (items and spans out of step) has no words.
+  const words = useMemo(() => {
+    if (!source || o.text === undefined) return null
+    const spoken = spokenText(source.para.text, source.start, source.end, source.cuts)
+    if (spoken.text !== o.text) return null
+    return spokenWords(spoken.text).map((w) => ({ ...w, from: spoken.offsets[w.start]!, to: spoken.offsets[w.end - 1]! + 1 }))
+  }, [source, o.text])
+
+  const { enabled, index, status, timing } = o
+  const now = o.now ?? (() => Date.now())
+  const raf = o.raf ?? ((cb: () => void) => requestAnimationFrame(cb))
+  const cancelRaf = o.cancelRaf ?? ((id: number) => cancelAnimationFrame(id))
+  useEffect(() => {
+    const live = status === 'playing' || status === 'paused'
+    if (!enabled || !live || !timing || timing.index !== index || !words?.length) {
+      o.clear()
+      return
+    }
+    let shown: number | null = null
+    let frame: number | null = null
+    const tick = () => {
+      const w = wordIndexAt(words, timing, now())
+      if (w !== null && w !== shown) {
+        shown = w
+        o.draw(index, words[w]!.from, words[w]!.to)
+      }
+      frame = status === 'playing' ? raf(tick) : null
+    }
+    tick()
+    return () => {
+      if (frame !== null) cancelRaf(frame)
+    }
+  }, [enabled, index, status, timing, words])
+}

@@ -43,7 +43,7 @@ describe('SettingsMenu', () => {
     expect(rows).toEqual([
       'System', 'Light', 'Dark',
       'Blue', 'Pink', 'Red', 'Green', 'Orange',
-      'Highlight Sentence | Band on the sentence being read',
+      'Highlight Sentence | Band on the sentence; the current word is an estimate',
       '---',
       'Auto-Skip Content | Headers, footers, citations and more',
       'Auto-Play Audio | Start reading when the file opens',

@@ -67,7 +67,7 @@ const exactSpanRect = (p: Page, text: string): Promise<Rect> =>
   }, text)
 
 /** The drawn bands of `kind`, top to bottom. */
-const bands = (p: Page, kind: 'hover' | 'reading'): Promise<Rect[]> =>
+const bands = (p: Page, kind: 'hover' | 'reading' | 'word'): Promise<Rect[]> =>
   p.locator(`.os-bands--${kind} .os-band`).evaluateAll((els) =>
     els.map((e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom } }).sort((a, b) => a.top - b.top))
 
@@ -178,6 +178,40 @@ test.describe('sentence-exact bands', () => {
     // The bullet item is read without its "o".
     await expect.poll(() => h.mock.calls.some((c) => c.input === 'Spot markets settle now'), { timeout: 10_000 }).toBe(true)
     expect(h.mock.calls.some((c) => /^o\b/.test(c.input))).toBe(false)
+    expect(problems).toEqual([])
+  })
+
+  test('the estimated word box moves through the sentence and stays inside the reading band', async () => {
+    h = await launchWithExtension({ audioMs: 3000 })
+    const { page, problems } = await open('long.pdf')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.locator('.rd-pill__main button').click()
+    await expect.poll(async () => (await bands(page, 'word')).length, { timeout: 10_000 }).toBe(1)
+    const lefts = new Set<number>()
+    for (let k = 0; k < 8; k++) { // 2.4 s of a 3 s sentence
+      const words = await bands(page, 'word')
+      const lines = await bands(page, 'reading')
+      expect(words, `sample ${k}`).toHaveLength(1)
+      const w = words[0]!
+      lefts.add(Math.round(w.left))
+      const line = onLine(lines, w)
+      expect(line, `sample ${k}: on a line of the reading band`).toBeDefined()
+      expect(w.left).toBeGreaterThanOrEqual(line!.left - 1)
+      expect(w.right).toBeLessThanOrEqual(line!.right + 1)
+      expect(w.top).toBeGreaterThanOrEqual(line!.top - 1)
+      expect(w.bottom).toBeLessThanOrEqual(line!.bottom + 1)
+      await page.waitForTimeout(300)
+    }
+    expect(lefts.size).toBeGreaterThanOrEqual(3) // it moved at least twice
+    // Reduced motion: still there, and never animated.
+    await expect(page.locator('.os-bands--word .os-band')).toHaveCSS('transition-duration', '0s')
+    // Highlight Sentence off: both the band and the word box go.
+    await page.locator('.rd-header').getByRole('button', { name: 'Settings', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Settings', exact: true }).getByRole('switch', { name: /^Highlight Sentence/ }).click()
+    await expect(page.locator('.os-bands--reading .os-band')).toHaveCount(0)
+    await expect(page.locator('.os-bands--word .os-band')).toHaveCount(0)
+    await page.waitForTimeout(500) // the frame loop is stopped: nothing comes back
+    await expect(page.locator('.os-bands--word .os-band')).toHaveCount(0)
     expect(problems).toEqual([])
   })
 })

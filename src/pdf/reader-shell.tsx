@@ -20,16 +20,19 @@ import { createAutoSpeed } from '../reader/auto-speed'
 import { countWords, stepSpeed, wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
 import { ScrollToListening } from '../reader/ScrollToListening'
+import type { Timing } from '../reader/word-timing'
 import { FollowScroll, RESUMES_FOLLOWING } from './follow-scroll'
 import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
+import type { PdfSentenceSpan } from './pdf-items'
 import { ReaderHeader } from './ReaderHeader'
 import type { ReaderKeyAction } from './reader-keys'
 import { useReadRebuild } from './use-read-rebuild'
 import { useReaderKeys } from './use-reader-keys'
 import { useScrollToListening } from './use-scroll-to-listening'
 import { useViewerEvents } from './use-viewer-events'
+import { useWordHighlight } from './use-word-highlight'
 
 const PLATFORM = currentPlatform()
 
@@ -55,6 +58,10 @@ export interface ReaderShellProps {
   /** The pages container and its text-layer spans: hover tint and click-to-jump. */
   pages?: HTMLElement | null
   targets?: SentenceTargets | null
+  /** Sentence `index`'s span, and the estimated word box over it (use-word-highlight.ts). */
+  spanAt?(index: number): PdfSentenceSpan | undefined
+  drawWord?(index: number, span: PdfSentenceSpan, from: number, to: number): void
+  clearWord?(): void
   /** Follow-scroll state shared with the viewer's own scrolling (created here when not given). */
   follow?: FollowScroll
   /** Tests only: see CLICK_DELAY_MS. */
@@ -111,6 +118,9 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     if (next !== null) update({ speed: next })
   }
 
+  // The word highlight's clock: the latest evt/timing of this tab's read, with the items it is about. Dropped when the
+  // read ends, a new one starts or a sentence loads; ignored while an Auto-Skip rebuild is unanswered (old items).
+  const [timing, setTiming] = useState<{ t: Timing; items: SentenceItem[] | null } | null>(null)
   const { state, index, ready, otherRead } = useViewerEvents(p.tabId, p.localState, {
     read: startHere,
     onSentence: (i) => {
@@ -119,14 +129,20 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       p.onSentence(i, st, follow.next())
     },
     onIdle: () => {
+      setTiming(null)
       rebuild.reset()
       p.onIdle()
     },
     onNewRead: (items) => {
+      setTiming(null)
       rebuild.onDoc(items)
       auto.current.reset()
     },
-    onState: () => rebuild.onState(),
+    onState: (st) => {
+      if (st.status === 'loading') setTiming(null)
+      rebuild.onState()
+    },
+    onTiming: (t) => void (rebuild.awaiting() || setTiming({ t, items: p.items })), // the handlers are new each render
     // Late evt/sentence of a read an Auto-Skip rebuild is replacing are ignored (use-read-rebuild.ts).
     acceptSentence: () => !rebuild.awaiting(),
   })
@@ -217,6 +233,17 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     if (before === undefined || before === highlight || !reading || rebuild.awaiting()) return
     p.onSentence(index, settingsRef.current, false)
   }, [highlight])
+  const span = p.spanAt?.(index)
+  useWordHighlight({
+    enabled: !!highlight && !!span?.source,
+    index,
+    status: state.status,
+    timing: timing && timing.items === p.items ? timing.t : null,
+    text: p.items?.[index]?.text,
+    span,
+    draw: (i, from, to) => span && p.drawWord?.(i, span, from, to),
+    clear: () => p.clearWord?.(),
+  })
   const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])
   const voices = health?.ok ? health.voices : [s.voice]
   const error = state.status === 'error' ? state.error : undefined

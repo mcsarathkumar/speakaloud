@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PlaybackCommand, PlaybackEvent, Snapshot, ViewerReadReply } from '../shared/messages'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { PlaybackState, SentenceItem } from '../shared/types'
+import type { Timing } from '../reader/word-timing'
 
 export const INITIAL_STATE: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
 
@@ -20,9 +21,11 @@ export interface ViewerEventHandlers {
   /** A new read of this tab began (evt/doc). Not a `loading` state: the controller also emits those mid-read. */
   onNewRead?(items: SentenceItem[]): void
   /** An evt/state of this tab arrived. */
-  onState?(): void
+  onState?(state: PlaybackState): void
   /** False while an evt/sentence would belong to a read being replaced (an Auto-Skip rebuild awaiting its evt/doc). */
   acceptSentence?(): boolean
+  /** An evt/timing of this tab's audio (the word highlight's clock). */
+  onTiming?(t: Timing): void
 }
 
 /**
@@ -75,7 +78,7 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
         const loadedPaused = fresh && evt.state.status === 'paused'
         fresh = false
         setState(evt.state)
-        cb.current.onState?.()
+        cb.current.onState?.(evt.state)
         if (evt.state.status === 'loading' && Number.isInteger(evt.state.index)) setIndex(evt.state.index)
         // A read loaded paused (cmd/read { paused }) has no evt/sentence: its sentence is the paused index.
         if (loadedPaused && Number.isInteger(evt.state.index)) sentence(evt.state.index)
@@ -86,6 +89,9 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
         setIndex(0) // a new read of this tab (its loading or paused state follows with the start index)
         fresh = true
         cb.current.onNewRead?.(evt.items)
+      } else if (evt.type === 'evt/timing' && evt.sourceTabId === tabId && Number.isInteger(evt.index)) {
+        const { type: _type, sourceTabId: _source, ...t } = evt
+        cb.current.onTiming?.(t)
       }
       return undefined
     }

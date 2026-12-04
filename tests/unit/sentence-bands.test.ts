@@ -122,6 +122,32 @@ describe('setBand', () => {
     expect(layers).toEqual(['os-bands os-bands--hover', 'os-bands os-bands--reading'])
   })
 
+  it('puts the word layer above the reading band and below the text layer', () => {
+    const p = page(1, [box(120, 1100, 200, 1115), box(120, 1300, 200, 1315)])
+    setBand(root, 'word', whole([p.spans[0]!]), 0)
+    setBand(root, 'reading', whole(p.spans), 0)
+    setBand(root, 'hover', whole([p.spans[1]!]), 1)
+    expect([...p.el.children].map((c) => c.className || c.tagName)).toEqual([
+      'CANVAS', 'os-bands os-bands--hover', 'os-bands os-bands--reading', 'os-bands os-bands--word', 'textLayer',
+    ])
+    expect(bands(p.el, 'word')).toHaveLength(1)
+  })
+
+  it('redraws only the word layer for a word (the reading band keeps its nodes)', () => {
+    const p = page(1, [box(120, 1100, 200, 1115), box(120, 1300, 200, 1315)])
+    setBand(root, 'reading', whole(p.spans), 0)
+    const before = [...p.el.querySelectorAll('.os-bands--reading .os-band')]
+    setBand(root, 'word', whole([p.spans[0]!]), 0)
+    setBand(root, 'word', whole([p.spans[1]!]), 0)
+    const after = [...p.el.querySelectorAll('.os-bands--reading .os-band')]
+    expect(after).toHaveLength(2)
+    after.forEach((el, i) => expect(el).toBe(before[i])) // the same nodes, not equal copies
+    expect(bands(p.el, 'word')).toEqual([['18px', '299px', '84px', '17px']]) // a tighter box (2 px, 1 px) inside the band
+    setBand(root, 'word', [])
+    expect(bands(p.el, 'word')).toEqual([])
+    expect(bands(p.el, 'reading')).toHaveLength(2)
+  })
+
   it('skips spans that are not inside a page', () => {
     const stray = document.createElement('span')
     root.append(stray)

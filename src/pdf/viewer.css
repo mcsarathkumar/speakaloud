@@ -108,6 +108,8 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
 .os-band { position: absolute; border-radius: 6px; }
 .os-bands--hover .os-band { background: var(--os-page-hover); }
 .os-bands--reading .os-band { background: var(--os-page-band); }
+/* The estimated current word (use-word-highlight.ts): it jumps from word to word, never animated (no transition). */
+.os-bands--word .os-band { background: var(--os-page-word); }
 
 /* The player pill, fixed at the bottom centre; collapsed into a round "Listen" button after Close.
    WARNING: no transform, filter, will-change, contain, perspective or backdrop-filter on the host, the pill or the
