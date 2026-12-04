@@ -117,3 +117,34 @@ describe('useWordHighlight', () => {
     expect(frames.size).toBe(0)
   })
 })
+
+describe('useWordHighlight: words mapped back to the paragraph', () => {
+  // The sentence starts at 11 in its paragraph; the URL (a cut) sits between "See" and its comma.
+  const PARA = 'Intro text. See https://example.com/a/very/long/path, then go.'
+  const start = PARA.indexOf('See')
+  const url = { start: PARA.indexOf('https'), end: PARA.indexOf(',') }
+  const cutSpan: PdfSentenceSpan = {
+    page: 1,
+    itemIndexes: [0],
+    source: { para: { page: 1, text: PARA, itemIndexes: [0], ranges: [{ itemIndex: 0, start: 0, end: PARA.length }] }, start, end: PARA.length, cuts: [url] },
+  }
+  function Cut(p: { position: number }) {
+    useWordHighlight({
+      enabled: true, index: 0, status: 'paused', timing: timing({ playing: false, position: p.position, duration: 3 }),
+      text: 'See, then go.', span: cutSpan, draw, clear, now: () => 0, raf: () => 0, cancelRaf: () => {},
+    })
+    return null
+  }
+
+  it('ends a word\'s box at its last spoken character before a cut (never over the cut text)', () => {
+    act(() => { render(<Cut position={0} />, root) })
+    expect(draw.mock.calls).toEqual([[0, start, start + 3]]) // "See", not "See https://…,"
+    expect(PARA.slice(start, start + 3)).toBe('See')
+  })
+
+  it('maps later words at their paragraph offsets', () => {
+    act(() => { render(<Cut position={2.99} />, root) })
+    const go = PARA.indexOf('go.')
+    expect(draw.mock.calls).toEqual([[0, go, go + 3]])
+  })
+})
