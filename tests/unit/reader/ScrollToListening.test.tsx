@@ -48,6 +48,20 @@ describe('ScrollToListening', () => {
     expect(root.querySelector('button')!.dataset.direction).toBe('up')
   })
 
+  it('shows only the chevron when there is no word', () => {
+    mount(true)
+    expect(root.querySelector('button')!.textContent?.trim()).toBe('')
+  })
+
+  it('shows the word after the chevron, while the accessible name stays "Scroll to listening"', () => {
+    act(() => { render(<ScrollToListening visible word="Ajay" onClick={() => {}} />, root) })
+    const b = root.querySelector('button')!
+    expect(b.textContent?.trim()).toBe('Ajay')
+    expect(b.querySelector('svg')).not.toBeNull()
+    expect(b.getAttribute('aria-label')).toBe('Scroll to listening')
+    expect(b.title).toBe('Scroll to listening')
+  })
+
   it('disappears when visible turns false', () => {
     mount(true)
     mount(false)

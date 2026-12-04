@@ -245,6 +245,20 @@ test.describe('reader UI', () => {
     expect(problems).toEqual([])
   })
 
+  test('"Scroll to listening" shows the first word of the sentence being read', async () => {
+    h = await launchWithExtension({ audioMs: 60_000 }) // long audio: the first sentence stays the one being read
+    const { page, problems } = await openViewer('long.pdf')
+    await mainButton(page).click()
+    await expect.poll(() => readingText(page), { timeout: 5000 }).toContain('Sentence')
+    await expect(scrollButton(page)).toHaveCount(0)
+    await page.mouse.move(500, 300)
+    await page.mouse.wheel(0, 5000) // the user scrolls away from sentence 0
+    await expect(scrollButton(page)).toBeVisible({ timeout: 5000 })
+    await expect(scrollButton(page)).toHaveText('Sentence')
+    await expect(scrollButton(page)).toHaveAccessibleName('Scroll to listening')
+    expect(problems).toEqual([])
+  })
+
   test('auto speed: +0.05 per 650 words through the saved settings, the audio follows, no double count, capped', async () => {
     test.setTimeout(120_000)
     h = await launchWithExtension({ audioMs: 120 })

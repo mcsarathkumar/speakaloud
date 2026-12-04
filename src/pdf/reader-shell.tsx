@@ -17,7 +17,7 @@ import { currentPlatform } from '../ui/platform'
 import { Icon } from '../ui-kit/icons'
 import { applyTheme } from '../ui-kit/theme'
 import { createAutoSpeed } from '../reader/auto-speed'
-import { countWords, stepSpeed, wordsRemaining } from '../reader/math'
+import { countWords, firstWord, stepSpeed, wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
 import { ScrollToListening } from '../reader/ScrollToListening'
 import type { Timing } from '../reader/word-timing'
@@ -264,7 +264,8 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
         {showError && <PlaybackErrorCard error={error} />}
       </div>
       <div class="rd-pill-host" ref={hostRef}>
-        <ScrollToListening visible={listening.visible && !closed} direction={listening.direction} onClick={listening.scrollToListening} />
+        <ScrollToListening visible={listening.visible && !closed} direction={listening.direction} onClick={listening.scrollToListening}
+          word={firstWord(p.items?.[index]?.text ?? '')} />
         {closed ? (
           <button type="button" class="rd-listen" aria-label="Listen (show player)" onClick={() => collapse(false)}>
             <Icon name="play" size={18} />

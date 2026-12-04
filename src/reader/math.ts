@@ -40,6 +40,24 @@ export function wordsRemaining(items: { text: string }[], fromIndex: number): nu
   return total
 }
 
+/**
+ * The first word-like segment of `text` (Intl word segmentation), skipping a leading list ordinal such as "1. " or "a) ".
+ * Longer than `max` characters it is cut to max-1 characters plus "…". '' when there is no word.
+ */
+export function firstWord(text: string, max = 20): string {
+  const body = text.replace(/^\(?[\dA-Za-z]{1,3}[.)]\s/, '')
+  const seg = new Intl.Segmenter(undefined, { granularity: 'word' })
+  let word = ''
+  for (const s of seg.segment(body)) {
+    if (s.isWordLike) {
+      word = s.segment
+      break
+    }
+  }
+  const chars = [...word]
+  return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : word
+}
+
 /** Seconds to read `words` at `speed`. Speed is clamped to [SPEED_MIN, SPEED_MAX]; bad word counts give 0. */
 export function estimateSeconds(words: number, speed: number): number {
   if (!Number.isFinite(words) || words <= 0) return 0

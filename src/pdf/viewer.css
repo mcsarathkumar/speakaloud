@@ -122,12 +122,13 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
 }
 .rd-pill-host > * { pointer-events: auto; }
 .rd-pill-host .rd-pill { box-sizing: border-box; max-width: 100%; }
-.rd-scroll-to { /* a small tab just above the pill */
-  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 32px; padding: 0 var(--os-space-3);
-  color: var(--os-text); background: var(--os-overlay);
-  border: 1px solid var(--os-border); border-radius: var(--os-radius-md); box-shadow: var(--os-shadow-2); cursor: pointer;
+.rd-scroll-to { /* a small accent tab just above the pill: the chevron, then the sentence's first word */
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--os-space-2); min-width: 44px; min-height: 32px;
+  padding: 0 var(--os-space-3); font: 600 13px var(--os-font); color: var(--os-accent-contrast); background: var(--os-accent);
+  border: 0; border-radius: var(--os-radius-md); box-shadow: var(--os-shadow-2); cursor: pointer;
 }
-.rd-scroll-to:hover { background: var(--os-surface-raised); }
+.rd-scroll-to:hover { box-shadow: var(--os-shadow-2), 0 0 0 2px var(--os-focus); }
+.rd-scroll-to__word { max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-scroll-to[data-direction='up'] svg { transform: rotate(180deg); } /* the sentence is above: the arrow points up */
 /* The main button is accent on accent-ish surroundings: a wider ring keeps keyboard focus obvious in both themes. */
 .rd-pill__main .os-iconbtn:focus-visible { outline-width: 3px; outline-offset: 2px; }

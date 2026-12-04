@@ -11,6 +11,7 @@ import {
   autoSpeedAfter,
   countWords,
   estimateSeconds,
+  firstWord,
   formatDuration,
   speedLabel,
   stepSpeed,
@@ -174,5 +175,35 @@ describe('autoSpeedAfter', () => {
       expect(s).toBe(Math.round(s * 100) / 100)
     }
     expect(s).toBe(2.5)
+  })
+})
+
+describe('firstWord', () => {
+  it('is the first word of the sentence', () => {
+    expect(firstWord('Sentence 0 the quiet river')).toBe('Sentence')
+    expect(firstWord('  Leading spaces')).toBe('Leading')
+  })
+  it('skips a leading list ordinal', () => {
+    expect(firstWord('1. Ajay pays')).toBe('Ajay')
+    expect(firstWord('a) An option')).toBe('An')
+    expect(firstWord('(b) Another option')).toBe('Another')
+  })
+  it('skips quotes and punctuation before the word', () => {
+    expect(firstWord('“Hello,” she said')).toBe('Hello')
+  })
+  it('keeps a leading number that is not a list ordinal', () => {
+    expect(firstWord('2009 was a year')).toBe('2009')
+  })
+  it('is empty when there is no word', () => {
+    expect(firstWord('')).toBe('')
+    expect(firstWord('  ... !!!')).toBe('')
+  })
+  it('cuts a long word to max characters, ending with an ellipsis', () => {
+    const long = 'a'.repeat(30)
+    const out = firstWord(long)
+    expect(out).toBe('a'.repeat(19) + '…')
+    expect([...out]).toHaveLength(20)
+    expect(firstWord(long, 8)).toBe('a'.repeat(7) + '…')
+    expect(firstWord('short', 20)).toBe('short')
   })
 })
