@@ -98,14 +98,34 @@ describe('SkipReading', () => {
     expect(d.clearBand).toHaveBeenCalledTimes(1)
   })
 
-  it('the same skip again (another setting changed) does nothing; nothing happens before start', () => {
+  it('the same skip again (another setting changed) does nothing', () => {
     const d = deps()
     const r = new SkipReading(withBody(), d)
-    r.update({ ...DEFAULT_SKIP, headers: false })
-    expect(d.show).not.toHaveBeenCalled()
     r.start(DEFAULT_SKIP)
     r.update({ ...DEFAULT_SKIP })
     expect(d.show).toHaveBeenCalledTimes(1)
     expect(d.clearBand).not.toHaveBeenCalled()
+  })
+
+  it('a switch before start shows nothing then, and start builds with it (it is not lost)', () => {
+    const d = deps()
+    const r = new SkipReading(withBody(), d)
+    r.update({ ...DEFAULT_SKIP, headers: false })
+    expect(d.show).not.toHaveBeenCalled()
+    r.start(DEFAULT_SKIP) // the settings as loaded before that switch
+    expect(d.show.mock.calls[0]![0].items[0].text).toContain(HEADER)
+    r.update({ ...DEFAULT_SKIP, headers: false }) // the same again: no rebuild
+    expect(d.show).toHaveBeenCalledTimes(1)
+  })
+
+  it('a PDF with no text: a later skip change leaves what is shown untouched (no Auto-Skip notice)', () => {
+    const d = deps()
+    const r = new SkipReading([1, 2].map((n) => pageText(n, [0, 0, 612, 792], [])), d)
+    expect(r.start(DEFAULT_SKIP)).toBe(false)
+    r.update({ ...DEFAULT_SKIP, headers: false })
+    r.update({ ...DEFAULT_SKIP, tables: true })
+    expect(d.show).not.toHaveBeenCalled()
+    expect(d.clearBand).not.toHaveBeenCalled()
+    expect(d.setSpans).toHaveBeenCalledTimes(1) // the start build only
   })
 })

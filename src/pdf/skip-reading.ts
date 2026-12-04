@@ -36,6 +36,10 @@ export class SkipReading {
   private readonly blocks: Blocks
   private readonly order: Map<PdfParagraph, number>
   private key: string | null = null
+  /** A switch made before start(): newer than (or equal to) the settings start() was given. */
+  private pending: SkipSettings | null = null
+  /** start() found no text at all: nothing to rebuild, ever. */
+  private noText = false
   private items: SentenceItem[] | null = null
   private current: PdfSentenceSpan[] = []
 
@@ -50,11 +54,16 @@ export class SkipReading {
   }
 
   /** The first reading. False when the PDF has no text at all: the caller shows the no-text notice. */
-  start(skip: SkipSettings): boolean {
+  start(loaded: SkipSettings): boolean {
+    const skip = this.pending ?? loaded
+    this.pending = null
     this.key = JSON.stringify(skip)
     const r = this.build(skip)
     if (r.items.length === 0) {
-      if (buildReading(this.pages, this.blocks, NO_SKIP).items.length === 0) return false
+      if (buildReading(this.pages, this.blocks, NO_SKIP).items.length === 0) {
+        this.noText = true // the caller shows the no-text notice; no skip setting can change that
+        return false
+      }
       this.d.show({ items: null, notice: ALL_SKIPPED_NOTICE })
       return true
     }
@@ -63,10 +72,18 @@ export class SkipReading {
     return true
   }
 
-  /** The skip settings now (any settings change): rebuilds when they differ from the last ones; no-op before start. */
+  /**
+   * The skip settings now (any settings change): rebuilds when they differ from the last ones. Before start() it is
+   * remembered for start(); for a PDF with no text at all it does nothing.
+   */
   update(skip: SkipSettings): void {
+    if (this.noText) return
+    if (this.key === null) {
+      this.pending = skip
+      return
+    }
     const key = JSON.stringify(skip)
-    if (this.key === null || key === this.key) return
+    if (key === this.key) return
     this.key = key
     const old = this.current
     const r = this.build(skip)

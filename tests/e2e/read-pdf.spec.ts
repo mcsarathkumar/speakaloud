@@ -725,6 +725,18 @@ test.describe('Auto-Skip rebuilds: unchanged position, and nothing left to read'
     expect(errors).toEqual([])
   })
 
+  test('a PDF with no text keeps its no-text notice when a skip setting changes', async () => {
+    h = await launchWithExtension({ audioMs: 1500 })
+    const { page, errors } = await openViewer(h.pageUrl('scanned.pdf'))
+    await expect(page.locator('.pdf-notice[data-notice-kind="no-text"]')).toBeVisible()
+    await setSkip(page, { headers: false, tables: true })
+    await page.waitForTimeout(500)
+    await expect(page.locator('.pdf-notice[data-notice-kind="no-text"]')).toBeVisible()
+    await expect(page.locator('.pdf-notice[data-notice-kind="all-skipped"]')).toHaveCount(0)
+    await expect(page.locator('.rd-error')).toHaveCount(0)
+    expect(errors).toEqual([])
+  })
+
   test('everything skipped: a distinct notice opens the dialog; a switch brings the text back, and back again stops', async () => {
     h = await launchWithExtension({ audioMs: 1500 })
     const { page, errors } = await openViewer(h.pageUrl('furniture.pdf'))

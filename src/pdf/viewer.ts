@@ -118,7 +118,8 @@ async function main(): Promise<void> {
   }
   // Auto-Skip (skip-reading.ts): the classification is worked out once per document; a switched category (from the
   // dialog here or another tab) only rebuilds the items, and the shell continues a read in progress at the same
-  // sentence (use-read-rebuild.ts). Listening starts before the first build, so a switch made meanwhile is not lost.
+  // sentence (use-read-rebuild.ts). Listening starts before the first build: a switch made while the settings load is
+  // kept by SkipReading and used by start(), so it is not lost. A PDF with no text ignores skip switches.
   const more = doc.numPages > MAX_PAGES ? ` Only the first ${MAX_PAGES} of ${doc.numPages} pages are read.` : ''
   const reading = new SkipReading(pageTexts, {
     show,
