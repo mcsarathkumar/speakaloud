@@ -387,6 +387,7 @@ describe('content script install (src/content/index.ts)', () => {
 
   beforeEach(() => {
     delete (globalThis as Record<string, unknown>).__openspeechContent
+    delete (globalThis as Record<string, unknown>).__openspeechRetire
   })
 
   it('a second injection into a live page installs no second listener', async () => {
@@ -407,6 +408,41 @@ describe('content script install (src/content/index.ts)', () => {
     vi.stubGlobal('chrome', fresh)
     await inject()
     expect(fresh.runtime.onMessage.addListener).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('after a reload the new script destroys the old layer and stops listening for its page, before making its own', async () => {
+    const made: ReturnType<typeof spyOverlay>[] = []
+    vi.doMock('../../src/content/overlay/host', () => ({
+      createOverlay: () => {
+        made.push(spyOverlay())
+        return made.at(-1)!
+      },
+    }))
+    const get = vi.fn(async () => ({}))
+    const show = (c: ReturnType<typeof fakeChrome>) =>
+      (c.runtime.onMessage.addListener.mock.calls[0]![0] as (m: unknown, s: unknown, r: () => void) => void)(
+        { type: 'content/show' }, {}, () => {})
+    const old = fakeChrome()
+    vi.stubGlobal('chrome', { ...old, storage: { local: { get } } })
+    await inject()
+    show(old)
+    expect(made).toHaveLength(1)
+    old.runtime.id = undefined
+    const fresh = fakeChrome()
+    vi.stubGlobal('chrome', { ...fresh, storage: { local: { get } } })
+    await inject()
+    expect(made[0]!.destroy).toHaveBeenCalledTimes(1)
+    get.mockClear()
+    real.trust = true
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    await new Promise((r) => setTimeout(r, 0))
+    real.trust = false
+    // Only the live script asks (the dead ones of the tests before this one are of other module instances).
+    expect(made[0]!.show).toHaveBeenCalledTimes(1)
+    show(fresh)
+    expect(made).toHaveLength(2)
+    vi.doUnmock('../../src/content/overlay/host')
     vi.unstubAllGlobals()
   })
 

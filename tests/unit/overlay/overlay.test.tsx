@@ -70,6 +70,28 @@ describe('the host', () => {
     second.destroy()
   })
 
+  it('destroy after an extension reload (no chrome.storage any more) removes all of it, and nothing comes back', async () => {
+    document.body.innerHTML = '<h1>Title</h1><p>Body sentence.</p>'
+    const dead = createOverlay({ win: window, send: () => {} })
+    dead.show()
+    dead.setPreview(() => extractPage(document) as ReaderDoc)
+    await tick()
+    expect(document.querySelector('openspeech-listen')).not.toBeNull()
+    const storage = chrome.storage
+    ;(chrome as unknown as { storage: unknown }).storage = undefined // an invalidated context
+    try {
+      expect(() => dead.destroy()).not.toThrow()
+    } finally {
+      ;(chrome as unknown as { storage: unknown }).storage = storage
+    }
+    window.dispatchEvent(new Event('resize'))
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('pointermove'))
+    await tick()
+    expect(document.querySelector('openspeech-listen')).toBeNull()
+    expect(document.querySelector('openspeech-overlay')).toBeNull()
+  })
+
   it('hide removes it, show brings the same layer back, also after the page removed it', () => {
     overlay.hide()
     expect(host()).toBeNull()

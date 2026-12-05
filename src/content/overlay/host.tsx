@@ -298,11 +298,14 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
       win.removeEventListener('pagehide', onPageHide)
       hide()
       unsubscribe()
-      unwatch()
-      site.destroy()
       untheme()
       render(null, controls)
       page.destroy()
+      // Last, and each on its own: after an extension reload chrome.storage is gone and these throw (their listeners
+      // went with it).
+      for (const stop of [unwatch, site.destroy]) {
+        try { stop() } catch { /* nothing left to stop */ }
+      }
     },
   }
 }
