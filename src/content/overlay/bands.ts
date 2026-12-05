@@ -1,8 +1,8 @@
-// The reading band and word box over the page: one padded box per text line (as in the PDF viewer), in viewport
+// The hover tint, reading band and word box over the page: one padded box per text line (as in the PDF viewer), in viewport
 // coordinates inside a fixed layer that never takes the pointer. The page's own elements are not touched.
 import { lineBoxes, WORD_PAD_X, WORD_PAD_Y, type Box } from '../../pdf/sentence-bands'
 
-export type PageBand = 'reading' | 'word'
+export type PageBand = 'hover' | 'reading' | 'word'
 
 /** The ranges still holding text in the page. */
 export const liveRanges = (ranges: Range[]): Range[] =>
@@ -18,7 +18,7 @@ export function rectsOf(ranges: Range[]): Box[] {
 
 const round = (v: number): number => Math.round(v * 100) / 100
 
-/** Draws into `container`: the word layer above the reading layer. */
+/** Draws into `container`: the word layer above the reading layer, that above the hover tint. */
 export function createBands(container: HTMLElement) {
   const doc = container.ownerDocument
   const layer = (): HTMLElement => {
@@ -28,7 +28,7 @@ export function createBands(container: HTMLElement) {
     container.append(el)
     return el
   }
-  const layers: Record<PageBand, HTMLElement> = { reading: layer(), word: layer() }
+  const layers: Record<PageBand, HTMLElement> = { hover: layer(), reading: layer(), word: layer() }
   return {
     /** Shows `ranges` as the `kind` band; an empty list clears it. */
     draw(kind: PageBand, ranges: Range[]): void {

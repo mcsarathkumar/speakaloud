@@ -117,3 +117,28 @@ describe('articleElements', () => {
     expect([...set].some((el) => el.closest('openspeech-bar'))).toBe(false)
   })
 })
+
+describe('a title outside the article root', () => {
+  const read = (body: string, opts = {}) => {
+    load(body)
+    return ok(extractPage(document, opts)).items.map((i) => i.text)
+  }
+
+  it.each(['article', 'main'])('is read first when it precedes the <%s>', (tag) => {
+    const body = `<header><h1>The Long Walk</h1></header><${tag}><p>Body sentence.</p></${tag}>`
+    expect(read(body)).toEqual(['The Long Walk', 'Body sentence.'])
+    expect(read(body, { skipClutter: false })).toEqual(['The Long Walk', 'Body sentence.'])
+    const d = ok(extractPage(document))
+    expect(d.blocks[0]).toBe(document.querySelector('h1'))
+    expect(d.items.map((i) => i.paragraph)).toEqual([0, 1])
+  })
+
+  it('only the first h1 of the page', () => {
+    expect(read('<h1>One</h1><h1>Two</h1><article><p>Body.</p></article>')).toEqual(['One', 'Body.'])
+  })
+
+  it.each(['<nav><h1>Site</h1></nav>', '<div role="banner"><h1>Site</h1></div>', '<div hidden><h1>Site</h1></div>', '<h1 aria-hidden="true">Site</h1>'])(
+    'not from skipped page furniture: %s', (head) => {
+      expect(read(`${head}<article><p>Body.</p></article>`)).toEqual(['Body.'])
+    })
+})

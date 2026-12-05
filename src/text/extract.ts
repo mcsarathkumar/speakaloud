@@ -7,7 +7,8 @@ import { isBaseSkipped, isBlockElement, isCitation, isClutter, referenceSectionN
 export interface ReaderDoc { title: string; items: SentenceItem[]; ranges: Range[][]; blocks: Element[] }
 export interface ExtractOptions { skipClutter?: boolean } // default true
 
-const BLOCKS = 'div, p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dd, td'
+/** The elements text is grouped by: a text node belongs to its nearest one. */
+export const BLOCKS = 'div, p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dd, td'
 
 /** A slice [from, to) of a text node that belongs to the readable text. `cut` changes after a skipped inline element. */
 interface Piece { node: Text; from: number; to: number; cut: number }
@@ -132,6 +133,22 @@ const textLength = (groups: Group[]) =>
   groups.reduce((sum, g) => sum + g.pieces.reduce((n, p) => n + p.node.data.slice(p.from, p.to).replace(/\s/g, '').length, 0), 0)
 
 /**
+ * `groups` of `root`, plus the page's first h1 when it sits outside `root` (a title above the <article>), in document
+ * order. Not when the h1 is, or is inside, something skipped (a menu, a hidden banner, …).
+ */
+function withTitle(doc: Document, root: Element, groups: Group[], opts: ExtractOptions): Group[] {
+  const title = doc.querySelector('h1')
+  if (!title || root.contains(title)) return groups
+  const skip = skipRule(title, 'page', opts)
+  for (let el: Element | null = title; el && el !== doc.body; el = el.parentElement) {
+    if (skip.element(el)) return groups
+  }
+  const own = collectBlocks(title, doc, skip)
+  const first = title.compareDocumentPosition(root) & 4 // Node.DOCUMENT_POSITION_FOLLOWING: the root comes after it
+  return first ? [...own, ...groups] : [...groups, ...own]
+}
+
+/**
  * Only the blocks that are, or hold, an element of the Readability article, and the page's first h1. All of them when
  * there is no article, or it would keep less than half of the text.
  */
@@ -150,6 +167,7 @@ function articleOnly(doc: Document, groups: Group[]): Group[] {
 export function extractPage(doc: Document, opts: ExtractOptions = {}): ReaderDoc | { error: ErrorInfo } {
   const root = doc.querySelector('article') ?? doc.querySelector('main, [role="main"]') ?? doc.body
   let groups = root ? collectBlocks(root, doc, skipRule(root, 'page', opts)) : []
+  if (root && groups.length) groups = withTitle(doc, root, groups, opts)
   if (opts.skipClutter !== false && groups.length) groups = articleOnly(doc, groups)
   const result = build(doc, groups)
   return result.items.length ? result : noText('Nothing to read on this page.')

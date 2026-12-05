@@ -1,6 +1,9 @@
 /* The on-page layer, inside its shadow root. Sizes are in px only: rem would follow the page's root font size.
-   !important on :host so that no page rule on the host element (opacity, transform, display…) wins over the reset. */
+   !important on :host so that no page rule on the host element (opacity, transform, display…) wins over the reset.
+   Shared by the two hosts: the layer's <openspeech-overlay> and the listening bar's <openspeech-listen>. */
 :host { all: initial !important; }
+/* The one host in the page's flow: its own line, so it covers nothing. */
+:host(openspeech-listen) { display: block !important; clear: both !important; margin: 10px 0 14px !important; }
 
 .os-root {
   --os-surface: #ffffff;
@@ -39,6 +42,7 @@
 
 .os-bands { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483646; }
 .os-band { position: absolute; border-radius: 5px; }
+.os-band--hover { background: var(--os-band); opacity: 0.55; }
 .os-band--reading { background: var(--os-band); }
 .os-band--word { background: var(--os-word); border-radius: 4px; }
 
@@ -80,6 +84,21 @@ button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; 
 }
 @keyframes os-spin { to { transform: rotate(360deg); } }
 
+/* "Play from this paragraph", beside its first line. */
+.os-para-play {
+  position: fixed; z-index: 2147483646; display: inline-flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; padding: 0; color: var(--os-accent); background: var(--os-surface);
+  border: 1px solid var(--os-border); border-radius: 50%; box-shadow: 0 1px 4px rgba(20, 22, 28, 0.2);
+}
+.os-para-play:hover { color: var(--os-accent-contrast); background: var(--os-accent); border-color: var(--os-accent); }
+
+/* "Listen · N min" under the title: solid accent, which reads on light and on dark pages alike. */
+.os-listen {
+  display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 14px 0 11px; font-weight: 600;
+  white-space: nowrap; color: var(--os-accent-contrast); background: var(--os-accent); border: 0; border-radius: 999px;
+}
+.os-listen:hover { filter: brightness(1.1); }
+
 /* "<first word>, scroll to listening": a small accent chip at the bottom centre. */
 .rd-scroll-to {
   position: fixed; z-index: 2147483647; left: 0; right: 0; bottom: 20px; margin: 0 auto; width: max-content;
@@ -94,4 +113,5 @@ button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; 
 }
 @media print {
   .os-root { display: none; }
+  :host(openspeech-listen) { display: none !important; }
 }

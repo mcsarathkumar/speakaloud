@@ -1,0 +1,117 @@
+// What reading offers on the page itself, wired to one read: the hover tint and click-to-jump, paragraph play and the
+// listening bar. Without a loaded read the last two work from a preview extraction of the page.
+import type { PageRequest, PlaybackCommand } from '../../shared/messages'
+import type { Settings } from '../../shared/settings'
+import type { PlaybackStatus } from '../../shared/types'
+import type { ReaderDoc } from '../../text/extract'
+import type { createBands } from './bands'
+import { createListenBar, listenLabel, listenTitle } from './listen-bar'
+import { createParagraphHover, firstItem, ParagraphPlay, playPosition } from './paragraph-play'
+import { attachPointer, itemAtPoint, type PagePoint } from './pointer'
+import { createPreview, type BuildPreview } from './preview'
+
+export interface PageControlsDeps {
+  win: Window
+  bands: ReturnType<typeof createBands>
+  send(msg: PlaybackCommand | PageRequest): void
+  state(): { shown: boolean; loaded: boolean; status: PlaybackStatus; read: ReaderDoc | null; settings: Settings | null }
+  /** The user moved the reading from the page: follow it again and drop an old error message. */
+  onMove(): void
+  /** Play, pause or resume, as the rail's main button. */
+  onToggle(): void
+  /** The paragraph button appeared, moved or went: render again. */
+  onChange(): void
+}
+
+export function createPageControls(deps: PageControlsDeps) {
+  const { win, bands, send, state } = deps
+  const bar = createListenBar(win)
+  const preview = createPreview()
+  const paragraph = createParagraphHover(win)
+  let pointer: ReturnType<typeof attachPointer> | null = null
+  let hovered: number | null = null // the sentence tinted under the pointer
+
+  /** The read that is loaded, else what reading the page would read; nothing until the settings are known. */
+  const source = (): ReaderDoc | null => {
+    const { shown, loaded, read, settings } = state()
+    return !shown || !settings ? null : loaded ? read : preview.get(settings.skipClutter)
+  }
+  /** Hover tint and click-to-jump need a loaded read and the setting. */
+  const clickable = (): ReaderDoc | null => {
+    const { shown, loaded, read, settings } = state()
+    return shown && loaded && settings?.clickToListen ? read : null
+  }
+  const drawHover = (): void => {
+    const range = hovered === null ? undefined : clickable()?.ranges[hovered]
+    if (!range) hovered = null
+    bands.draw('hover', range ?? [])
+  }
+  function onPoint(point: PagePoint | null): void {
+    const target = clickable()
+    const next = target && point && !point.own && !point.interactive ? itemAtPoint(target, point.x, point.y, win) : null
+    if (next !== hovered) {
+      hovered = next
+      drawHover()
+    }
+    // Also while it stays on one paragraph: the page can shift under the button with no scroll or resize.
+    if (paragraph.move(source(), point) || paragraph.at) deps.onChange()
+  }
+  function jump(index: number): void {
+    deps.onMove()
+    send({ type: 'cmd/jump', index })
+  }
+  function playParagraph(): void {
+    const at = paragraph.at
+    const { loaded, read, settings } = state()
+    // A start index must be of the page as the worker is about to extract it, which may have changed since the hover.
+    const target = loaded ? read : settings && preview.fresh(settings.skipClutter)
+    const index = at && target ? firstItem(target, at) : null
+    if (index === null) return
+    if (loaded) return jump(index)
+    deps.onMove()
+    send({ type: 'page/read', startIndex: index })
+  }
+
+  return {
+    attach(): void {
+      pointer = attachPointer(win, { clickable, onJump: jump, onPoint })
+    },
+    detach(): void {
+      pointer?.detach()
+      pointer = null
+      hovered = null
+      paragraph.clear()
+    },
+    setPreview(build: BuildPreview): void {
+      preview.set(build)
+    },
+    /** A new read: what was hovered or about to be jumped to belongs to the old one. */
+    reset(): void {
+      pointer?.cancel()
+      hovered = null
+    },
+    /** Something is hovered, so a scroll or resize has to redraw. */
+    active: (): boolean => hovered !== null || paragraph.at !== null,
+    drawHover,
+    /** The listening bar. It is in the page's flow, so call this before measuring any band. */
+    updateBar(): void {
+      const { shown, loaded, status, settings } = state()
+      const page = shown && settings ? preview.get(settings.skipClutter) : null
+      bar.update(
+        listenTitle(win.document, page),
+        page && {
+          label: listenLabel(page, settings!.speed, status, loaded),
+          busy: status === 'loading' || status === 'playing',
+          onClick: deps.onToggle,
+        },
+      )
+    },
+    paragraphButton() {
+      const from = source()
+      const at = from && paragraph.at ? playPosition(from, paragraph.at, win) : null
+      return at && <ParagraphPlay {...at} onClick={playParagraph} />
+    },
+    theme: bar.theme,
+    destroy: bar.destroy,
+  }
+}

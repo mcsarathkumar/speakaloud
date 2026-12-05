@@ -1,6 +1,7 @@
-// The on-page layer of a web page read: sentence band, word box, follow-scroll and the control rail, all inside the
-// shadow root of one <openspeech-overlay> appended to <html>. It knows its tab's read from the events the worker
-// relays; it changes no setting and no element of the page.
+// The on-page layer of a web page: sentence band, word box, follow-scroll, the control rail, hover tint,
+// click-to-jump and paragraph play, all inside the shadow root of one <openspeech-overlay> appended to <html>, and the
+// listening bar under the title. It knows its tab's read from the events the worker relays; it changes no setting and
+// no element of the page.
 import { render } from 'preact'
 import { FollowScroll } from '../../pdf/follow-scroll'
 import { firstWord } from '../../reader/math'
@@ -11,8 +12,11 @@ import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings } from
 import type { PlaybackStatus } from '../../shared/types'
 import type { ReaderDoc } from '../../text/extract'
 import { applyTheme } from '../../ui-kit/theme'
-import { createBands, liveRanges, rectsOf } from './bands'
+import { createBands } from './bands'
+import { createSentenceFollow } from './follow-sentence'
 import css from './overlay.css?inline'
+import { createPageControls } from './page-controls'
+import type { BuildPreview } from './preview'
 import { Notice, Rail } from './rail'
 import { createWordClock, subRanges } from './word'
 
@@ -22,6 +26,8 @@ export interface Overlay {
   show(): void
   hide(): void
   setRead(doc: ReaderDoc): void
+  /** How to extract the page without reading it: for the listening bar and paragraph play while no read is loaded. */
+  setPreview(build: BuildPreview): void
   onEvent(evt: PlaybackEvent): void
   destroy(): void
 }
@@ -75,32 +81,21 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   })
   const updateWord = (): void => clock.update({ enabled: highlighting(), index: current, status, timing, text: text() })
 
-  /** Where the sentence being read is on screen; null without one that has a layout. */
-  const extent = (): { top: number; bottom: number } | null => {
-    const rects = rectsOf(ranges())
-    return rects.length ? { top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) } : null
-  }
-  const measureInView = (): void => {
-    const e = extent()
-    follow.setInView(!e || (e.bottom > 0 && e.top < win.innerHeight))
-  }
-
-  /** Centres the sentence being read: by its element, or by the window when that is too tall to say where it is. */
-  const scrollToSentence = (): void => {
-    const el = liveRanges(ranges())[0]?.startContainer.parentElement
-    const e = extent()
-    if (!el || !e) return
-    const vh = win.innerHeight
-    if (el.getBoundingClientRect().height <= vh * 0.6) follow.scrollIntoView(el)
-    else follow.scrollIntoView({ scrollIntoView: (o) => win.scrollBy({ top: (e.top + e.bottom) / 2 - vh / 2, behavior: (o as ScrollIntoViewOptions).behavior }) })
-  }
-
-  /** A new sentence: keep it in the comfortable middle of the window, unless the user scrolled away. */
+  const view = createSentenceFollow(win, follow, ranges)
   const followSentence = (): void => {
-    if (!shown || !following() || !follow.next()) return
-    const e = extent()
-    if (e && (e.top < win.innerHeight * 0.2 || e.bottom > win.innerHeight * 0.8)) scrollToSentence()
+    if (shown && following()) view.keep()
   }
+
+  const page = createPageControls({
+    win, bands, send,
+    state: () => ({ shown, loaded: loaded(), status, read, settings }),
+    onMove: () => {
+      follow.resume()
+      dismiss()
+    },
+    onToggle: () => toggle(),
+    onChange: () => renderControls(),
+  })
 
   function toggle(): void {
     if (status === 'loading' || status === 'playing') return send({ type: 'cmd/pause' })
@@ -123,7 +118,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
 
   function renderControls(): void {
     const sentence = text()
-    const e = follow.paused && following() && loaded() ? extent() : null
+    const e = follow.paused && following() && loaded() ? view.extent() : null
     render(
       <>
         <Rail
@@ -131,10 +126,11 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
           onToggle={toggle} onPrev={() => move('cmd/prev')} onNext={() => move('cmd/next')}
           onOpenPanel={() => send({ type: 'page/open-panel' })} onClose={close}
         />
+        {page.paragraphButton()}
         {notice && <Notice message={notice} onDismiss={dismiss} />}
         <ScrollToListening
           visible={!!e} direction={e && e.top < 0 ? 'up' : 'down'} word={sentence ? firstWord(sentence) : undefined}
-          onClick={() => { follow.resume(); scrollToSentence() }}
+          onClick={() => { follow.resume(); view.scrollTo() }}
         />
       </>,
       controls,
@@ -142,19 +138,23 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   }
 
   function redraw(): void {
+    page.updateBar() // first: inserting it moves the text the bands are measured from
+    page.drawHover()
     bands.draw('reading', highlighting() ? ranges() : [])
     updateWord()
     renderControls()
   }
 
   const remeasure = (): void => {
-    if (current === null || frame !== null) return // nothing drawn, nothing to measure
+    // Nothing drawn, nothing to measure.
+    if ((current === null && !page.active()) || frame !== null) return
     frame = win.requestAnimationFrame(() => {
       frame = null
       if (!host.isConnected) return
       bands.draw('reading', highlighting() ? ranges() : [])
       drawWord()
-      measureInView()
+      page.drawHover()
+      view.measureInView()
       renderControls()
     })
   }
@@ -165,6 +165,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     if (shown) return
     shown = true
     detach = follow.attach()
+    page.attach()
     win.addEventListener('scroll', remeasure, scrollOptions)
     win.addEventListener('resize', remeasure)
     redraw()
@@ -174,6 +175,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     shown = false
     detach?.()
     detach = null
+    page.detach()
     win.removeEventListener('scroll', remeasure, scrollOptions)
     win.removeEventListener('resize', remeasure)
     if (frame !== null) win.cancelAnimationFrame(frame)
@@ -202,6 +204,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     settings = s
     untheme()
     untheme = applyTheme(root, s.theme, win)
+    page.theme(s.theme)
     root.dataset.cursor = s.cursorColor
     redraw()
     if (first) followSentence()
@@ -219,11 +222,16 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     show,
     hide,
     setRead(next) {
+      page.reset()
       read = next
       notice = null
       current = null
       timing = null
       follow.resume()
+      redraw()
+    },
+    setPreview(build) {
+      page.setPreview(build)
       redraw()
     },
     onEvent(evt) {
@@ -235,7 +243,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
       } else if (evt.type === 'evt/sentence') {
         current = evt.index
         followSentence()
-        measureInView()
+        view.measureInView()
         redraw()
       } else if (evt.type === 'evt/state' && evt.state) {
         if (evt.state.status === 'error') {
@@ -269,6 +277,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
       unwatch()
       untheme()
       render(null, controls)
+      page.destroy()
     },
   }
 }

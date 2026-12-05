@@ -16,14 +16,27 @@ type Reply = (r: ContentResult) => void
 
 export function createContentHandler(deps: ContentDeps) {
   let overlay: Overlay | null = null
+  let previewing = false // the layer has been given a way to preview the page
 
   const safely = (fn: () => void) => {
     try { fn() } catch { /* the on-page layer must never break the page or playback */ }
   }
   const layer = (): Overlay => (overlay ??= deps.createOverlay())
 
+  /** The layer extracts the page when it needs to know it without a read (listening bar, paragraph play). */
+  function preview(): void {
+    safely(() => {
+      layer().setPreview((options) => {
+        const doc = extractPage(deps.doc, options)
+        return 'error' in doc ? null : doc
+      })
+      previewing = true
+    })
+  }
+
   async function extract(mode: ExtractMode, reply: Reply): Promise<void> {
     safely(() => layer().show())
+    if (!previewing) preview()
     let options: ExtractOptions = {}
     try {
       options = await deps.loadOptions()
@@ -49,8 +62,10 @@ export function createContentHandler(deps: ContentDeps) {
         void extract(mode, reply).catch(() => reply({ items: [], error: { kind: 'no-text', message: 'This page cannot be read.' } }))
         return true
       }
-      if (type === 'content/show') safely(() => layer().show())
-      else if (type === 'content/hide') safely(() => overlay?.hide())
+      if (type === 'content/show') {
+        safely(() => layer().show())
+        preview() // shows only: nothing is read
+      } else if (type === 'content/hide') safely(() => overlay?.hide())
       else if (typeof type === 'string' && type.startsWith('evt/')) safely(() => overlay?.onEvent(msg as PlaybackEvent))
       return undefined
     },

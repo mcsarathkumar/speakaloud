@@ -1,0 +1,154 @@
+// The pointer over the page itself: which sentence is under it, and when a click is a "read from here". It only
+// listens, on the window: it never prevents a default or stops an event, so the page behaves as without it.
+import { CLICK_DELAY_MS } from '../../pdf/sentence-pointer'
+import { isPlainClick } from '../../pdf/sentence-map'
+import type { ReaderDoc } from '../../text/extract'
+import { isOwnHost } from '../../text/skip-rules'
+import { rectsOf } from './bands'
+
+/** A click in one of these belongs to the page. */
+const INTERACTIVE = 'a, button, input, select, textarea, summary, label, video, audio, [contenteditable], ' +
+  '[role="button"], [role="link"]'
+/** How far outside a text box the point may be: between the letters' box and the line's edge. */
+const SLACK_X = 2
+const SLACK_Y = 4
+
+interface CaretDoc {
+  caretPositionFromPoint?: (x: number, y: number) => { offsetNode: Node; offset: number } | null
+  caretRangeFromPoint?: (x: number, y: number) => Range | null
+}
+
+function caretAt(doc: Document, x: number, y: number): { node: Node; offset: number } | null {
+  const d = doc as unknown as CaretDoc
+  if (typeof d.caretPositionFromPoint === 'function') {
+    const pos = d.caretPositionFromPoint.call(doc, x, y)
+    return pos ? { node: pos.offsetNode, offset: pos.offset } : null
+  }
+  const range = d.caretRangeFromPoint?.call(doc, x, y)
+  return range ? { node: range.startContainer, offset: range.startOffset } : null
+}
+
+/**
+ * The item whose text is under (x, y). The caret position says which sentence, its boxes that the point really is on
+ * it (a caret is also found for a point in the margin beside or below the text).
+ */
+export function itemAtPoint(doc: ReaderDoc, x: number, y: number, win: Window): number | null {
+  const caret = caretAt(win.document, x, y)
+  if (!caret) return null
+  const under = (r: Range): boolean =>
+    r.startContainer.isConnected && r.isPointInRange(caret.node, caret.offset) &&
+    rectsOf([r]).some((b) => x >= b.left - SLACK_X && x <= b.right + SLACK_X && y >= b.top - SLACK_Y && y <= b.bottom + SLACK_Y)
+  const index = doc.ranges.findIndex((ranges, i) => doc.blocks[i]!.contains(caret.node) && ranges.some(under))
+  return index < 0 ? null : index
+}
+
+/** Where the pointer is. */
+export interface PagePoint {
+  target: Element | null
+  x: number
+  y: number
+  /** Over one of our own hosts. */
+  own: boolean
+  /** Over a link, a control or editable text. */
+  interactive: boolean
+}
+
+export interface PointerDeps {
+  /** The loaded read while click-to-listen applies, else null. */
+  clickable(): ReaderDoc | null
+  onJump(index: number): void
+  /** Once per frame while the pointer moves or the page scrolls under it; null when it left the window. */
+  onPoint(point: PagePoint | null): void
+}
+
+const describe = (path: EventTarget[], x: number, y: number): PagePoint => {
+  const elements = path.filter((n): n is Element => (n as Node).nodeType === 1)
+  return {
+    target: elements[0] ?? null, x, y,
+    own: elements.some(isOwnHost),
+    interactive: elements.some((el) => el.matches(INTERACTIVE)),
+  }
+}
+
+/** Wires the listeners; `cancel` drops a jump still waiting, `detach` removes everything. */
+export function attachPointer(win: Window, deps: PointerDeps): { cancel(): void; detach(): void } {
+  let last: PagePoint | null = null
+  let scrolled = false // the page moved under a still pointer: find what is there now
+  let frame: number | null = null
+  let pending: ReturnType<typeof setTimeout> | null = null
+
+  const cancel = (): void => {
+    if (pending !== null) clearTimeout(pending)
+    pending = null
+  }
+  const schedule = (): void => {
+    if (frame !== null) return
+    frame = win.requestAnimationFrame(() => {
+      frame = null
+      if (!last) return
+      if (scrolled) {
+        scrolled = false
+        const el = win.document.elementFromPoint?.(last.x, last.y)
+        if (el) {
+          const path: Element[] = []
+          for (let n: Element | null = el; n; n = n.parentElement) path.push(n)
+          last = describe(path, last.x, last.y)
+        }
+      }
+      deps.onPoint(last)
+    })
+  }
+  const onMove = (e: Event): void => {
+    const { clientX, clientY } = e as PointerEvent
+    last = describe(e.composedPath(), clientX, clientY)
+    schedule()
+  }
+  const onScroll = (): void => {
+    if (!last) return
+    scrolled = true
+    schedule()
+  }
+  const onOut = (e: Event): void => {
+    if ((e as MouseEvent).relatedTarget !== null) return // still in the window
+    if (frame !== null) win.cancelAnimationFrame(frame)
+    frame = null
+    last = null
+    deps.onPoint(null)
+  }
+  const onClick = (e: Event): void => {
+    cancel() // a second click within the delay: neither jumps
+    const click = e as MouseEvent
+    if (!isPlainClick(click, win.getSelection())) return
+    const at = describe(click.composedPath(), click.clientX, click.clientY)
+    if (at.own || at.interactive) return
+    const doc = deps.clickable()
+    const index = doc && itemAtPoint(doc, at.x, at.y, win)
+    if (index === null) return
+    pending = setTimeout(() => {
+      pending = null
+      // Since the click: the page may have prevented it later, text got selected, or the read ended or changed.
+      if (!click.defaultPrevented && (win.getSelection()?.isCollapsed ?? true) && deps.clickable() === doc) deps.onJump(index)
+    }, CLICK_DELAY_MS)
+  }
+
+  const capture = { capture: true, passive: true }
+  win.addEventListener('pointermove', onMove, capture)
+  win.addEventListener('pointerdown', cancel, capture)
+  win.addEventListener('mouseout', onOut, capture)
+  win.addEventListener('scroll', onScroll, capture)
+  win.addEventListener('click', onClick) // bubble phase: after the page's own handlers
+  return {
+    cancel,
+    detach() {
+      win.removeEventListener('pointermove', onMove, capture)
+      win.removeEventListener('pointerdown', cancel, capture)
+      win.removeEventListener('mouseout', onOut, capture)
+      win.removeEventListener('scroll', onScroll, capture)
+      win.removeEventListener('click', onClick)
+      cancel()
+      if (frame !== null) win.cancelAnimationFrame(frame)
+      frame = null
+      last = null
+    },
+  }
+}

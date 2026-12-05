@@ -11,7 +11,7 @@ const html = readFileSync(resolve(process.cwd(), 'tests/fixtures/article.html'),
 type Spies = { [K in keyof Overlay]: ReturnType<typeof vi.fn<Overlay[K]>> }
 const spyOverlay = (): Spies => ({
   show: vi.fn<Overlay['show']>(), hide: vi.fn<Overlay['hide']>(), setRead: vi.fn<Overlay['setRead']>(),
-  onEvent: vi.fn<Overlay['onEvent']>(), destroy: vi.fn<Overlay['destroy']>(),
+  onEvent: vi.fn<Overlay['onEvent']>(), destroy: vi.fn<Overlay['destroy']>(), setPreview: vi.fn<Overlay['setPreview']>(),
 })
 let layer: Spies
 let created: number
@@ -68,6 +68,31 @@ describe('content/show and content/hide', () => {
   it('hide with no layer mounts none', async () => {
     await call({ type: 'content/hide' })
     expect(created).toBe(0)
+  })
+})
+
+describe('the page preview', () => {
+  const build = () => layer.setPreview.mock.calls.at(-1)![0]
+
+  it('content/show gives the layer a page extraction to preview, and starts nothing', async () => {
+    await call({ type: 'content/show' })
+    expect(layer.setPreview).toHaveBeenCalledTimes(1)
+    expect(build()({})!.items[0]!.text).toBe('The Headline')
+    expect(layer.setRead).not.toHaveBeenCalled()
+    await call({ type: 'content/show' })
+    expect(layer.setPreview).toHaveBeenCalledTimes(2) // the toolbar button again: a fresh one
+  })
+
+  it('the preview of a page with nothing to read is null', async () => {
+    load('<nav>Menu</nav>')
+    await call({ type: 'content/show' })
+    expect(build()({})).toBeNull()
+  })
+
+  it('a read started without content/show gets one too, once', async () => {
+    await call({ type: 'content/extract', mode: 'page' })
+    await call({ type: 'content/extract', mode: 'page' })
+    expect(layer.setPreview).toHaveBeenCalledTimes(1)
   })
 })
 
