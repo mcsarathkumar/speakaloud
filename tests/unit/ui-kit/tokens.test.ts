@@ -106,10 +106,14 @@ describe.each(['blue', 'pink', 'red', 'green', 'orange'])('cursor colour %s', (c
     expect(contrast(WHITE, c('--os-page-band'))).toBeGreaterThan(contrast(WHITE, parseHex(vars(':root')['--os-page-hover']!)))
     expect(contrast(c('--os-page-word'), c('--os-page-band'))).toBeGreaterThanOrEqual(1.3)
   })
-  it('has a swatch that carries white text and shows on the surface of both themes', () => {
+  it('has a swatch that carries white text and shows on the surface and menu overlay of both themes', () => {
     expect(contrast(WHITE, c('--os-cursor-swatch'))).toBeGreaterThanOrEqual(4.5)
     expect(contrast(c('--os-cursor-swatch'), surface('dark'))).toBeGreaterThanOrEqual(3)
     expect(contrast(c('--os-cursor-swatch'), surface('light'))).toBeGreaterThanOrEqual(3)
+    for (const theme of ['dark', 'light']) { // the settings menu's background
+      const overlay = parseHex(vars(`:root[data-theme="${theme}"]`)['--os-overlay']!)
+      expect(contrast(c('--os-cursor-swatch'), overlay), `overlay (${theme})`).toBeGreaterThanOrEqual(3)
+    }
   })
 })
 

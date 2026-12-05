@@ -134,6 +134,8 @@ function onEvent(evt: PlaybackEvent): void {
   }
 }
 
+const CLOSING_RECHECK_MS = 250
+
 /** Broadcast a state that did not come from the document to every UI page and the source tab (as onEvent relays). */
 async function report(state: PlaybackState, sourceTabId: number | null): Promise<void> {
   const evt: PlaybackEvent = { type: 'evt/state', state, sourceTabId }
@@ -145,12 +147,19 @@ async function report(state: PlaybackState, sourceTabId: number | null): Promise
  * Chrome closes the AUDIO_PLAYBACK document ~30 s after its audio stops being audible, also mid-read: while muted, or
  * always in headless Chrome. With no document (checked inside the write chain, after any pending evt/state), a read
  * the UIs last heard as loading/playing is reported paused at the stored sentence; Resume restores it there.
+ * Chrome may still list the closing document when its port disconnects, so a listed one is checked once more shortly
+ * after. A document that appears while the stored read is being paused (a resume) makes that paused stale: not sent.
  */
-function reportClosedRead(): Promise<void> {
+function reportClosedRead(recheck = true): Promise<void> {
   return serial(async () => {
-    if (creating || (await hasOffscreen())) return
+    if (creating) return
+    if (await hasOffscreen()) {
+      if (recheck) setTimeout(() => void reportClosedRead(false), CLOSING_RECHECK_MS)
+      return
+    }
     const r = await pauseStoredRead()
-    if (r) await report(r.state, r.sourceTabId)
+    if (!r || (await hasOffscreen()) || creating) return
+    await report(r.state, r.sourceTabId)
   })
 }
 

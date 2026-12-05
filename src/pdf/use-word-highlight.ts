@@ -56,6 +56,9 @@ export function useWordHighlight(o: WordHighlightOptions): void {
       o.clear()
       return
     }
+    // Paused, but the timing still says playing: it is older than the pause (or the audio document was closed), and
+    // projecting it to now would run ahead of the audio. The box stays where it is until a paused timing comes.
+    if (status === 'paused' && timing.playing) return
     let shown: number | null = null
     let frame: number | null = null
     const tick = () => {

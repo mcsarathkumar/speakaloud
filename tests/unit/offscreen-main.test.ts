@@ -41,8 +41,26 @@ beforeAll(async () => {
 describe('the port the worker watches', () => {
   it('is opened on load, and reopened when the worker is stopped (the worker sees Chrome closing the document)', () => {
     expect(ports.map((p) => p.name)).toEqual(['offscreen'])
-    ports[0]!.onDisconnect.dispatch()
+    vi.useFakeTimers({ now: Date.now() + 60_000 }) // long after the last connect: reconnects at once
+    ports.at(-1)!.onDisconnect.dispatch()
     expect(ports.map((p) => p.name)).toEqual(['offscreen', 'offscreen'])
+    vi.useRealTimers()
+  })
+
+  it('waits before reconnecting when the last connect was under a second ago (no spin)', () => {
+    vi.useFakeTimers({ now: Date.now() + 120_000 })
+    ports.at(-1)!.onDisconnect.dispatch()
+    const count = ports.length
+    for (let n = 1; n <= 3; n++) {
+      vi.advanceTimersByTime(100)
+      ports.at(-1)!.onDisconnect.dispatch() // dropped again at once
+      expect(ports).toHaveLength(count + n - 1)
+      vi.advanceTimersByTime(899)
+      expect(ports).toHaveLength(count + n - 1)
+      vi.advanceTimersByTime(1)
+      expect(ports).toHaveLength(count + n)
+    }
+    vi.useRealTimers()
   })
 })
 

@@ -188,6 +188,15 @@ describe('firstWord', () => {
     expect(firstWord('a) An option')).toBe('An')
     expect(firstWord('(b) Another option')).toBe('Another')
     expect(firstWord('  1. Ajay')).toBe('Ajay')
+    expect(firstWord('12) Twelfth')).toBe('Twelfth')
+    expect(firstWord('iv. Fourth')).toBe('Fourth')
+    expect(firstWord('(XII) Twelfth')).toBe('Twelfth')
+  })
+  it('keeps a short abbreviation that is not a list ordinal', () => {
+    expect(firstWord('Dr. Rao arrived')).toBe('Dr')
+    expect(firstWord('Mr. Rao arrived')).toBe('Mr')
+    expect(firstWord('Mrs. Rao arrived')).toBe('Mrs')
+    expect(firstWord('No. 5 is next')).toBe('No')
   })
   it('skips quotes and punctuation before the word', () => {
     expect(firstWord('“Hello,” she said')).toBe('Hello')

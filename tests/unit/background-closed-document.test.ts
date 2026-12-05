@@ -1,7 +1,7 @@
 // Chrome closes the AUDIO_PLAYBACK offscreen document after ~30 s without audible output, also mid-read (muted, or
 // no audio device as in headless Chrome). The worker must then report the read's true state (paused at the stored
 // sentence) and every playback command must still do what the user meant.
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { FakeEvent, installChromeFake } from '../support/chrome-fake'
 import { DEFAULT_SETTINGS } from '../../src/shared/settings'
 import type { SentenceItem } from '../../src/shared/types'
@@ -121,6 +121,71 @@ describe('Chrome closes the document mid-read', () => {
     named.onDisconnect.dispatch()
     await flush()
     expect(sent).toEqual([])
+  })
+})
+
+const pausedEvt = { type: 'evt/state', state: state('paused', 1), sourceTabId: 5 }
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+describe('Chrome still lists the closing document when its port disconnects', () => {
+  it('checks once more shortly after, and then reports the read paused', async () => {
+    const port = await readThenClose('playing')
+    offscreenOpen = true // still listed
+    port.onDisconnect.dispatch()
+    await flush()
+    expect(sent).toEqual([])
+    offscreenOpen = false
+    await sleep(350)
+    await flush()
+    expect(sent).toEqual([pausedEvt])
+    expect(tabSent).toEqual([{ tabId: 5, msg: pausedEvt }])
+    expect(await snapshot()).toMatchObject({ index: 1, status: 'paused' })
+  })
+
+  it('checks only once more: a document listed both times is open', async () => {
+    const port = await readThenClose('playing')
+    offscreenOpen = true
+    const contexts = vi.mocked(chrome.runtime.getContexts)
+    contexts.mockClear()
+    port.onDisconnect.dispatch()
+    await sleep(700)
+    await flush()
+    expect(contexts).toHaveBeenCalledTimes(2)
+    expect(sent).toEqual([])
+    expect(await snapshot()).toMatchObject({ status: 'playing' })
+  })
+})
+
+describe('a resume while the closure is being handled', () => {
+  /** Runs `then` right after the stored read has been written as paused. */
+  function afterPausedWrite(then: () => void): void {
+    const set = chrome.storage.session.set.bind(chrome.storage.session)
+    const spy = vi.spyOn(chrome.storage.session, 'set').mockImplementation(async (values: Record<string, unknown>) => {
+      await set(values)
+      if ((values.snapshot as { status?: string } | undefined)?.status === 'paused') then()
+    })
+    onTestFinished(() => spy.mockRestore())
+  }
+  const pausedSent = () => sent.filter((m) => m.type === 'evt/state' && (m.state as { status: string }).status === 'paused')
+
+  it('reports no stale paused when a new document is open by then', async () => {
+    const port = await readThenClose('playing')
+    afterPausedWrite(() => { offscreenOpen = true })
+    port.onDisconnect.dispatch()
+    await flush()
+    expect(pausedSent()).toEqual([])
+    expect(tabSent).toEqual([])
+  })
+
+  it('reports no stale paused when a new document is being created by then', async () => {
+    const port = await readThenClose('playing')
+    createDocument.mockImplementation(() => new Promise(() => {})) // never finishes: only `creating` says so
+    afterPausedWrite(() => dispatch({ type: 'cmd/resume' }, {}))
+    port.onDisconnect.dispatch()
+    await flush()
+    expect(createDocument).toHaveBeenCalledTimes(1)
+    expect(pausedSent()).toEqual([])
+    expect(tabSent).toEqual([])
   })
 })
 

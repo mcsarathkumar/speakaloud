@@ -45,7 +45,7 @@ export function wordsRemaining(items: { text: string }[], fromIndex: number): nu
  * Longer than `max` characters it is cut to max-1 characters plus "…". '' when there is no word.
  */
 export function firstWord(text: string, max = 20): string {
-  const body = text.trimStart().replace(/^\(?[\dA-Za-z]{1,3}[.)]\s/, '')
+  const body = text.trimStart().replace(/^\(?(?:\d{1,3}|[A-Za-z]|[ivxIVX]{1,4})[.)]\s/, '')
   const seg = new Intl.Segmenter(undefined, { granularity: 'word' })
   let word = ''
   for (const s of seg.segment(body)) {

@@ -94,6 +94,34 @@ describe('useWordHighlight', () => {
     expect(frames.size).toBe(0)
   })
 
+  // A closed audio document: the read is reported paused while the last timing still says the audio was playing.
+  it('does not project a stale playing timing forward once paused: the box stays on its word', () => {
+    const t = timing()
+    show({ timing: t })
+    frame(300)
+    expect(draw).toHaveBeenLastCalledWith(0, ...WORDS[1]!)
+    draw.mockClear()
+    clear.mockClear()
+    clock = 30_000
+    show({ status: 'paused', timing: t })
+    expect(draw).not.toHaveBeenCalled()
+    expect(clear).not.toHaveBeenCalled()
+    expect(frames.size).toBe(0)
+  })
+
+  it('ordinary Pause: the pause timing that follows the paused state draws the word the audio stands on', () => {
+    const t = timing()
+    show({ timing: t })
+    frame(600)
+    const word = draw.mock.lastCall
+    expect(word).toEqual([0, ...WORDS[2]!])
+    draw.mockClear()
+    show({ status: 'paused', timing: t })
+    expect(draw).not.toHaveBeenCalled()
+    show({ status: 'paused', timing: timing({ playing: false, position: 0.6, at: 600 }) })
+    expect(draw.mock.calls).toEqual([word])
+  })
+
   it('only clears when switched off', () => {
     show({ enabled: false, timing: timing() })
     expect(draw).not.toHaveBeenCalled()

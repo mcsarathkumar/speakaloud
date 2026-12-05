@@ -93,11 +93,19 @@ chrome.runtime.onMessage.addListener((msg: { type?: unknown }, _sender, sendResp
 
 /**
  * Keep a port open to the worker: when Chrome closes this document (~30 s without audible audio, e.g. muted), the
- * port disconnects and the worker reports the read as paused. The worker being stopped disconnects it too: reconnect.
+ * port disconnects and the worker reports the read as paused. The worker being stopped disconnects it too: reconnect,
+ * at most once a second, so a connect that keeps failing does not spin.
  */
+const RECONNECT_GAP_MS = 1000
+let connectedAt = 0
 function watchedByWorker(): void {
+  connectedAt = Date.now()
   try {
-    chrome.runtime.connect({ name: OFFSCREEN_PORT }).onDisconnect.addListener(watchedByWorker)
+    chrome.runtime.connect({ name: OFFSCREEN_PORT }).onDisconnect.addListener(() => {
+      const wait = connectedAt + RECONNECT_GAP_MS - Date.now()
+      if (wait > 0) setTimeout(watchedByWorker, wait)
+      else watchedByWorker()
+    })
   } catch {
     /* extension context invalidated */
   }

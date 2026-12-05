@@ -83,31 +83,31 @@
 [data-swatch="blue"] {
   --os-page-band: #dbe6ff;
   --os-page-word: #a8c4ff;
-  --os-cursor-swatch: #3b6fd6;
+  --os-cursor-swatch: #3c70d6;
 }
 :root[data-cursor="pink"],
 [data-swatch="pink"] {
   --os-page-band: #ffdcef;
   --os-page-word: #ffaad6;
-  --os-cursor-swatch: #c2417f;
+  --os-cursor-swatch: #c34481;
 }
 :root[data-cursor="red"],
 [data-swatch="red"] {
   --os-page-band: #ffdcdc;
   --os-page-word: #ffadad;
-  --os-cursor-swatch: #cc3a3a;
+  --os-cursor-swatch: #ce4141;
 }
 :root[data-cursor="green"],
 [data-swatch="green"] {
   --os-page-band: #d1f0d7;
   --os-page-word: #86d99a;
-  --os-cursor-swatch: #28823a;
+  --os-cursor-swatch: #28843b;
 }
 :root[data-cursor="orange"],
 [data-swatch="orange"] {
   --os-page-band: #ffe4c9;
   --os-page-word: #ffb870;
-  --os-cursor-swatch: #b35900;
+  --os-cursor-swatch: #b65a00;
 }
 
 @media (prefers-reduced-motion: reduce) {
