@@ -114,7 +114,7 @@ export function createPageControls(deps: PageControlsDeps) {
     // As in playParagraph: the index must be of the page as it is now.
     const fresh = settings && preview.fresh(settings.skipClutter)
     const at = fresh ? sameSentence(from, index, fresh) : null
-    if (at === null) return
+    if (at === null) return deps.onRedraw() // what was clicked is out of date: show the page as it now is
     deps.onMove()
     send({ type: 'page/read', startIndex: at })
   }
@@ -125,7 +125,7 @@ export function createPageControls(deps: PageControlsDeps) {
     playSentence,
     attach(): void {
       retries = 0
-      pointer = attachPointer(win, { clickable, onJump: jump, onPoint })
+      pointer ??= attachPointer(win, { clickable, onJump: jump, onPoint })
     },
     detach(): void {
       pointer?.detach()

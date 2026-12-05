@@ -104,6 +104,31 @@ describe('the reader view', () => {
     expect(sent).toEqual([])
   })
 
+  it('keeps one item per source item, nests lists and keeps the page\'s numbering', async () => {
+    document.body.innerHTML = '<article><h1>Lists</h1>' +
+      '<ol start="3"><li><p>Two paragraphs, first.</p><p>Two paragraphs, second.</p></li>' +
+      '<li>Line one<br>line two</li>' +
+      '<li hidden>Not shown.</li>' +
+      '<li>Parent text.<ul><li>Child one.</li><li>Child two.</li></ul>Parent again.</li>' +
+      '<li value="10">Ten.</li><li>Eleven.</li></ol>' +
+      '<ol reversed><li>Last but one.</li><li>Last.</li></ol></article>'
+    overlay.setPreview(() => doc())
+    await wait()
+    await open()
+    const [ol, reversed] = [...view()!.querySelectorAll('article > ol')]
+    const items = [...ol!.querySelectorAll(':scope > li')]
+    expect(items.map((li) => li.getAttribute('value'))).toEqual(['3', '4', '5', '10', '11'])
+    expect([...items[0]!.querySelectorAll(':scope > p')].map((x) => x.textContent))
+      .toEqual(['Two paragraphs, first.', 'Two paragraphs, second.'])
+    expect([...items[1]!.querySelectorAll(':scope > p')].map((x) => x.textContent)).toEqual(['Line one', 'line two'])
+    expect([...items[2]!.children].map((c) => c.localName)).toEqual(['p', 'ul', 'p'])
+    expect([...items[2]!.querySelectorAll(':scope > ul > li')].map((x) => x.textContent)).toEqual(['Child one.', 'Child two.'])
+    expect(items[3]!.textContent).toBe('Ten.')
+    expect(items[3]!.querySelector('p')).toBeNull() // a single paragraph is the item's own text
+    expect([...reversed!.children].map((li) => li.getAttribute('value'))).toEqual(['2', '1'])
+    expect(sentences().map((x) => x.textContent)).toEqual(doc().items.map((i) => i.text))
+  })
+
   it('titles a page whose read text has no h1 with the document title', async () => {
     document.body.innerHTML = '<p>Only a paragraph.</p>'
     overlay.setRead(doc())
@@ -252,6 +277,59 @@ describe('highlighting and following', () => {
   })
 })
 
+describe('focus and following after the view\'s own actions', () => {
+  /** The current sentence far below, and the user having scrolled. */
+  const scrolledAway = async () => {
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const y = this.hasAttribute('data-current') ? 5000 : 0
+      return { top: y, bottom: y + (this.hasAttribute('data-current') ? 30 : 600), height: 600, left: 0, right: 0, width: 0 } as DOMRect
+    })
+    await playing()
+    await open()
+    view()!.dispatchEvent(new WheelEvent('wheel', { bubbles: true, composed: true }))
+    view()!.dispatchEvent(new Event('scroll'))
+    await wait()
+    expect(chip()).not.toBeNull()
+    return rects
+  }
+  const chip = () => root().querySelector<HTMLButtonElement>('.rd-scroll-to')
+
+  it('"scroll to listening" leaves the view focused, so that keys keep scrolling it', async () => {
+    const rects = await scrolledAway()
+    chip()!.focus()
+    chip()!.click()
+    await wait()
+    expect(chip()).toBeNull()
+    expect(root().activeElement).toBe(view())
+    rects.mockRestore()
+  })
+
+  it('so does dismissing the error message', async () => {
+    await open()
+    overlay.onEvent({
+      type: 'evt/state', sourceTabId: 1,
+      state: { status: 'error', index: 0, total: 0, voice: 'v', speed: 1, error: { kind: 'no-text', message: 'Nope.' } },
+    })
+    const dismiss = root().querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')!
+    dismiss.focus()
+    dismiss.click()
+    await wait()
+    expect(root().activeElement).toBe(view())
+  })
+
+  it('a new read is followed again', async () => {
+    const rects = await scrolledAway()
+    overlay.setRead(doc())
+    await wait()
+    expect(chip()).toBeNull()
+    scrolls.length = 0
+    overlay.onEvent({ type: 'evt/sentence', index: 2, sourceTabId: 1 })
+    await wait()
+    expect(scrolls).toHaveLength(1)
+    rects.mockRestore()
+  })
+})
+
 describe('clicking a sentence', () => {
   it('jumps while a read is loaded', async () => {
     await playing()
@@ -274,6 +352,15 @@ describe('clicking a sentence', () => {
     click(sentences()[5]!)
     await afterClick()
     expect(sent).toEqual([{ type: 'page/read', startIndex: 6 }])
+  })
+
+  it('draws the page as it now is when the clicked sentence is no longer there', async () => {
+    await open()
+    document.querySelectorAll('li')[1]!.textContent = 'Rewritten item.'
+    click(sentences()[5]!)
+    await afterClick()
+    expect(sent).toEqual([])
+    expect(sentences()[5]!.textContent).toBe('Rewritten item.')
   })
 
   it('does nothing for the page\'s synthetic clicks', async () => {
@@ -343,19 +430,46 @@ describe('the page behind', () => {
     expect(key('PageDown', view()!).defaultPrevented).toBe(false) // scrolls the view
   })
 
-  it('is free again if our host is removed from it while the view is open', async () => {
+  const listened = () => {
+    const add = vi.spyOn(window, 'addEventListener')
+    return { types: () => add.mock.calls.map((c) => c[0]), restore: () => add.mockRestore() }
+  }
+
+  it('is free again if our host is removed from it while the view is open, and nothing of ours comes back', async () => {
     await open()
     const seen = vi.fn()
     document.addEventListener('keydown', seen)
-    host().remove() // the page replacing its content, or a reloaded extension's new script
+    host().remove() // a reloaded extension's new script, which also removes the old listening bar
+    document.querySelector('openspeech-listen')?.remove()
+    const added = listened()
     const wheel = new Event('wheel', { bubbles: true, cancelable: true })
     document.body.dispatchEvent(wheel)
     expect(wheel.defaultPrevented).toBe(false)
     expect(key('PageDown', document.body).defaultPrevented).toBe(false)
     expect(seen).toHaveBeenCalledTimes(1)
     expect(pageScrolls).toEqual([])
+    await wait()
+    expect(document.querySelector('openspeech-listen')).toBeNull()
+    expect(added.types()).toEqual([])
+    added.restore()
     document.removeEventListener('keydown', seen)
   })
+
+  it.each([['an event', () => overlay.onEvent(state('idle'))], ['show', () => overlay.show()]])(
+    'a live layer whose host the page removed comes back without the view on %s', async (_name, bring) => {
+      await open()
+      host().remove()
+      document.body.dispatchEvent(new Event('wheel', { bubbles: true, cancelable: true }))
+      const added = listened()
+      bring()
+      await wait()
+      expect(host()).not.toBeNull()
+      expect(view()).toBeNull()
+      expect(readerButton().getAttribute('aria-pressed')).toBe('false')
+      expect(bar().style.visibility).toBe('')
+      expect(added.types().filter((t) => t === 'pointermove')).toHaveLength(1)
+      added.restore()
+    })
 
   it('is not modified: no element, attribute or style, open or closed', async () => {
     const snapshot = () => [...document.querySelectorAll('html, head, body, body *')]

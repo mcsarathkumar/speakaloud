@@ -180,6 +180,7 @@ test('reader view: reads from a clicked sentence, keeps the page still and untou
   await expect(view).toBeFocused()
   await expect(open_).toHaveAttribute('aria-pressed', 'true')
   await expect(view.locator('.os-reader__sentence')).toHaveText(ITEMS)
+  await expect(view.locator('article > :is(h1, h2, p)')).toHaveCount(6) // 2 headings, 4 paragraphs
   await expect(bar(page)).toBeHidden()
   const size = page.viewportSize()!
   expect(await view.boundingBox()).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height })

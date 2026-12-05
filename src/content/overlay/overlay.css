@@ -151,6 +151,8 @@ button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; 
 .os-reader__article p { margin: 0 0 1.1em; }
 .os-reader__article :is(ul, ol) { margin: 0 0 1.1em; padding-inline-start: 1.4em; }
 .os-reader__article li { margin: 0 0 0.4em; }
+.os-reader__article li > p { margin-bottom: 0.4em; }
+.os-reader__article li > :is(ul, ol) { margin: 0.4em 0; }
 .os-reader__article li::marker { color: var(--os-text-muted); }
 .os-reader__article blockquote {
   margin: 0 0 1.1em; padding-inline-start: 1em; border-inline-start: 3px solid var(--os-border);

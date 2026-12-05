@@ -14,7 +14,7 @@ import { createBands } from './bands'
 import { byUser } from './by-user'
 import { createSentenceFollow } from './follow-sentence'
 import { createHighlight } from './highlight'
-import css from './overlay.css?inline'
+import { createLayerDom } from './layer-dom'
 import { createPageControls } from './page-controls'
 import type { BuildPreview } from './preview'
 import { Notice, RailDock } from './rail'
@@ -24,7 +24,6 @@ import { ReaderView } from './reader-view'
 import { watchSite } from './site'
 import { watchSettings } from './watch-settings'
 
-const HOST = 'openspeech-overlay'
 /** Narrower than this, the rail would cover the reader view's text (overlay.css gives it room from here up). */
 const READER_NARROW = 600
 
@@ -42,18 +41,10 @@ export interface Overlay {
 export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | PageRequest): void; onClose?(): void }): Overlay {
   const { win, send } = deps
   const doc = win.document
-  // A content script from before an extension reload leaves its (dead) host behind.
-  for (const stale of doc.querySelectorAll(`html > ${HOST}`)) stale.remove()
-  const host = doc.createElement(HOST)
-  const shadow = host.attachShadow({ mode: 'open' })
-  const style = doc.createElement('style')
-  style.textContent = css
-  const root = doc.createElement('div')
-  root.className = 'os-root'
+  const { host, shadow, root } = createLayerDom(doc)
   const controls = doc.createElement('div')
   const bands = createBands(root)
   root.append(controls)
-  shadow.append(style, root)
 
   const follow = new FollowScroll(win)
   const state = newReadState()
@@ -148,6 +139,12 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     )
   }
 
+  /** The rail's message: unlike dismiss(), the user's own click, so the view gets back the focus the button had. */
+  function dismissByUser(): void {
+    dismiss()
+    reader.focus()
+  }
+
   function renderControls(): void {
     const sentence = text()
     const reading = reader.isOpen()
@@ -166,7 +163,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
           />
         )}
         {page.paragraphButton()}
-        {state.notice && <Notice message={state.notice} onDismiss={dismiss} />}
+        {state.notice && <Notice message={state.notice} onDismiss={dismissByUser} />}
         <ScrollToListening
           visible={!!e} direction={e && e.top < 0 ? 'up' : 'down'} word={sentence ? firstWord(sentence) : undefined}
           onClick={byUser(() => { follow.resume(); view.scrollTo() })}
@@ -203,8 +200,17 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     if (state.current === null && !page.active()) renderControls()
   }
 
+  /** Our host back in the page, if the page took it out (which may have dropped an open reader view). */
+  function reattach(): void {
+    if (host.isConnected) return
+    doc.documentElement.append(host)
+    if (!shown || reader.isOpen()) return
+    page.attach()
+    redraw()
+  }
+
   function show(): void {
-    if (!host.isConnected) doc.documentElement.append(host)
+    reattach()
     if (shown) return
     shown = true
     detach = follow.attach()
@@ -260,7 +266,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     setRead(next) {
       page.reset()
       startRead(state, next)
-      follow.resume()
+      resumeFollow()
       redraw()
     },
     setPreview(build) {
@@ -268,7 +274,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
       redraw()
     },
     onEvent(evt) {
-      if (shown && !host.isConnected) doc.documentElement.append(host) // the page replaced its content
+      if (shown) reattach() // the page replaced its content
       const change = applyEvent(state, evt)
       if (change === 'word') updateWord()
       else if (change === 'controls') renderControls()

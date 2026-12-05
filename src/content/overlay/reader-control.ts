@@ -66,6 +66,10 @@ export function createReaderControl(deps: ReaderControlDeps) {
     })
   }
 
+  function focus(): void {
+    scroller()?.focus({ preventScroll: true })
+  }
+
   function trapFocus(back: boolean): void {
     const stops = [...shadow.querySelectorAll<HTMLButtonElement>('.os-root button:not([disabled])')]
     if (!stops.length) return
@@ -74,10 +78,21 @@ export function createReaderControl(deps: ReaderControlDeps) {
     stops[next]!.focus()
   }
 
-  /** Our host has left the page (the page dropped it, or a newer script did): nothing may stay held back. */
+  /** Lets go of the window and the view, and draws nothing. */
+  function release(): void {
+    open = false
+    cancelPick()
+    detach?.()
+    detach = null
+    follow = null
+  }
+  /**
+   * Our host has left the page: nothing may stay held back. A newer script may have removed it, and then this one is
+   * dead and must put nothing back; a live layer draws itself again when it returns (host.tsx).
+   */
   function gone(): boolean {
     if (host.isConnected) return false
-    close(false)
+    release()
     return true
   }
 
@@ -147,18 +162,14 @@ export function createReaderControl(deps: ReaderControlDeps) {
     const view = scroller()
     if (!view) return
     detach = listen(view)
-    view.focus({ preventScroll: true })
+    focus()
     centre('instant')
   }
 
   /** `restore`: put the page's scroll position and the focus back (not when the page itself is being left). */
   function close(restore = true): void {
     if (!open) return
-    open = false
-    cancelPick()
-    detach?.()
-    detach = null
-    follow = null
+    release()
     // Before drawing again: the page's bands are measured where the page now is.
     if (restore && (win.scrollX !== page.left || win.scrollY !== page.top)) win.scrollTo({ ...page, behavior: 'instant' })
     deps.onChange()
@@ -171,6 +182,8 @@ export function createReaderControl(deps: ReaderControlDeps) {
     isOpen: (): boolean => open,
     toggle: (): void => (open ? close() : show()),
     close,
+    /** Back to the view, after a control that had the focus has gone. Nothing while closed. */
+    focus,
     /** A click on a sentence of `shown`; it waits, so that a double click selects a word instead. */
     pick(shown: ReaderDoc, index: number, e: MouseEvent): void {
       if (!isTrusted(e)) return
@@ -197,6 +210,7 @@ export function createReaderControl(deps: ReaderControlDeps) {
     /** "Scroll to listening". */
     scrollToCurrent(): void {
       follow?.resume()
+      focus()
       centre()
     },
     /** Which way the sentence being read is, while the user has scrolled it away; else null. */
