@@ -144,6 +144,7 @@ Nothing is read until you press Play (in the panel, the rail or the **Listen** b
 
 The controls appear when you click the toolbar button, when a page is read (Play, Alt+A, the right-click menu), or by
 themselves in all-sites mode (below). They are drawn over the page; only the Listen bar takes space in it.
+None are put on a PDF shown by Chrome's own viewer: there the toolbar button only opens the side panel (see PDFs).
 
 - **Control rail** (right edge): play/pause, previous and next sentence, reader view, speed and settings (both open
   the side panel), and close. Close stops this tab's read and removes the on-page controls; the toolbar button brings
@@ -166,7 +167,9 @@ The theme (System, Light, Dark) and cursor colour chosen in the PDF reader's Set
 
 ### What web page reading skips
 
-Reading takes the page's `<article>` (else its main content, else the whole body), plus the first heading. Navigation,
+Reading takes the page's `<article>` when there is exactly one (not counting articles inside it, such as comments) and
+it is not beside the page's `<main>` content. Otherwise it takes the main content, else the whole body, so a page that
+lists several articles is read whole. The page's first heading is read as well. Navigation,
 sidebars, footers, forms, buttons, menus, code blocks (`pre`) and hidden text are never read.
 
 With **Skip citations, references and infoboxes** on (the options page; on by default) a page read also leaves out
@@ -185,8 +188,9 @@ The reader view is opened from the rail only, so with **Side player** off a site
 ### Show on every site
 
 Off by default. Turning it on makes Chrome ask for access to all sites; decline and nothing changes. When on, the
-on-page controls appear by themselves on web pages with at least about 150 words, in pages you open or reload from then
-on. Nothing is read until you press Play. The check runs once, when the page has loaded. After you close the
+on-page controls appear by themselves on web pages that look like an article (Mozilla Readability's quick check, which
+wants some longer paragraphs) and have at least about 150 words to read, in pages you open or reload from then on.
+Nothing is read until you press Play. The check runs once, when the page has loaded. After you close the
 rail, the controls do not come back by themselves until the page is loaded again.
 
 Turning it off keeps the access you granted (the PDF reader may use it), and tabs that already show the controls keep
@@ -205,7 +209,7 @@ them until reloaded. Removing the access in Chrome also turns the mode off.
 
 ### PDFs
 
-- On a tab showing a `.pdf`, the side panel offers **Read this PDF**, which opens it in the extension's viewer (for
+- On a tab showing a `.pdf` (Chrome's own viewer), no controls are put on the page. The side panel offers **Read this PDF**, which opens it in the extension's viewer (for
   other web pages it offers **Open current tab in PDF reader**). For a website's PDF, Chrome asks once for access to
   that site: the viewer has to download the file. In the viewer, press Play in the player at the bottom.
 - **Local PDFs** (`file://`): Chrome needs two things before the extension can read a file from your computer, and
@@ -341,9 +345,10 @@ Limits of the PDF reader:
 ## Limitations (v1)
 
 - The current-word box is an estimate on web pages too: Phonon gives no word timings.
-- Text extraction targets the main article, and results vary on layout-heavy pages and web apps. On a page with several
-  `<article>` elements, only the first is read. Some footnote markers (a superscript inside a link) are still read, and
-  very large pages can take a second or more to prepare.
+- Text extraction targets the main article, and results vary on layout-heavy pages and web apps. On a page without a
+  `<main>`, a lone `<article>` is taken for the content even if it is only a teaser. Some footnote markers (a
+  superscript inside a link) are still read, and very large pages can take a second or more to prepare. On such a page
+  that keeps changing, the **Listen** bar and paragraph play are brought up to date less often.
 - Only the top frame of a page is read: text inside iframes is not, and neither is text inside shadow DOM (open or
   closed).
 - Chrome's own pages (`chrome://`), the Chrome Web Store and other extensions' pages cannot be read.
