@@ -108,6 +108,11 @@ describe('clutter', () => {
   it('reads a layout table that has only td', () => {
     expect(read('<table><tbody><tr><td>Layout cell.</td></tr></tbody></table>')).toEqual(['Layout cell.'])
   })
+
+  it('reads a layout table that wraps a data table, but not the data table', () => {
+    const data = '<table><thead><tr><th>Year</th></tr></thead><tbody><tr><td>1878.</td></tr></tbody></table>'
+    expect(read(`<table><tbody><tr><td><p>Body text.</p>${data}</td></tr></tbody></table>`)).toEqual(['Body text.'])
+  })
 })
 
 describe('reference sections', () => {
@@ -137,6 +142,24 @@ describe('reference sections', () => {
 
   it('need the whole heading to match', () => {
     expect(read('<h2>Notes on a scandal</h2><p>Kept.</p>')).toEqual(['Notes on a scandal', 'Kept.'])
+  })
+
+  it('include bare text and <br>-separated references', () => {
+    const body = '<div><h2>References</h2>[1] Smith, A.<br><i>Title</i>, 2001.<h2>Next</h2><p>Kept.</p></div>'
+    expect(read(body)).toEqual(['Next', 'Kept.'])
+    expect(read('<div>Lead.<h2>Notes</h2>Gone.</div><p>Kept.</p>')).toEqual(['Lead.', 'Kept.'])
+  })
+
+  it('are never started by an h1', () => {
+    expect(read('<article><h1>Notes</h1><p>Body.</p></article>')).toEqual(['Notes', 'Body.'])
+  })
+
+  it.each([
+    '<h2 hidden>Notes</h2>',
+    '<h2 style="display:none">Notes</h2>',
+    '<div class="mw-heading" hidden><h2>Notes</h2></div>',
+  ])('are never started by a hidden heading: %s', (heading) => {
+    expect(read(`${heading}<p>Kept.</p>`)).toEqual(['Kept.'])
   })
 
   it('referenceSectionElements lists the heading and what follows it', () => {

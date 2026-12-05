@@ -14,6 +14,7 @@ const BLOCK_TAGS = new Set(('address article aside blockquote body caption cente
 const CITATION_TEXT = /^\[?[\w ,–-]{1,12}\]?$/
 const REFERENCE_HEADING = /^(references|notes|footnotes|citations|bibliography|further reading|external links|see also)$/i
 const HEADINGS = 'h1, h2, h3, h4, h5, h6'
+const SECTION_HEADINGS = 'h2, h3, h4, h5, h6' // an h1 is the page's title, never a reference section
 
 function isHidden(el: Element): boolean {
   if (typeof el.checkVisibility === 'function') return !el.checkVisibility({ visibilityProperty: true })
@@ -38,8 +39,11 @@ export function isCitation(el: Element): boolean {
 
 /** Infoboxes, maintenance notices, captions, data tables (a table without th is layout) and the like. */
 export function isClutter(el: Element): boolean {
-  return el.matches(CLUTTER) || (el.localName === 'table' && el.querySelector('th') !== null)
+  return el.matches(CLUTTER) || (el.localName === 'table' && hasHeaderCell(el as HTMLTableElement))
 }
+
+/** Only the table's own rows count, not those of a table nested in it. */
+const hasHeaderCell = (table: HTMLTableElement) => Array.from(table.rows ?? []).some((r) => r.querySelector(':scope > th') !== null)
 
 /** The heading's text as it would be read: without edit links, markers and hidden parts. */
 function headingText(heading: Element): string {
@@ -57,21 +61,30 @@ function headingText(heading: Element): string {
 
 const level = (heading: Element) => Number(heading.localName[1])
 
-/** True when `el` is, or holds, a heading that ends a section opened at `depth`. */
-const endsSection = (el: Element, depth: number) =>
-  [...(el.matches(HEADINGS) ? [el] : []), ...el.querySelectorAll(HEADINGS)].some((h) => level(h) <= depth)
+/** True when `node` is, or holds, a heading that ends a section opened at `depth`. */
+function endsSection(node: Node, depth: number): boolean {
+  if (node.nodeType !== 1) return false
+  const el = node as Element
+  return [...(el.matches(HEADINGS) ? [el] : []), ...el.querySelectorAll(HEADINGS)].some((h) => level(h) <= depth)
+}
 
 /**
- * The elements of the reference-type sections under `root`: each such heading (or its div.mw-heading wrapper) and its
- * following siblings, up to the next heading of the same or a higher level. A section never leaves the heading's parent.
+ * The nodes of the reference-type sections under `root`: each such visible heading (or its div.mw-heading wrapper) and
+ * its following siblings, text included, up to the next heading of the same or a higher level. A section never leaves
+ * the heading's parent.
  */
-export function referenceSectionElements(root: Element): Set<Element> {
-  const out = new Set<Element>()
-  for (const heading of root.querySelectorAll(HEADINGS)) {
-    if (!REFERENCE_HEADING.test(headingText(heading))) continue
+export function referenceSectionNodes(root: Element): Set<Node> {
+  const out = new Set<Node>()
+  for (const heading of root.querySelectorAll(SECTION_HEADINGS)) {
     const start = heading.parentElement?.matches('div.mw-heading') ? heading.parentElement : heading
+    if (isHidden(start) || isHidden(heading) || !REFERENCE_HEADING.test(headingText(heading))) continue
     out.add(start)
-    for (let el = start.nextElementSibling; el && !endsSection(el, level(heading)); el = el.nextElementSibling) out.add(el)
+    for (let n = start.nextSibling; n && !endsSection(n, level(heading)); n = n.nextSibling) out.add(n)
   }
   return out
+}
+
+/** The elements among referenceSectionNodes. */
+export function referenceSectionElements(root: Element): Set<Element> {
+  return new Set([...referenceSectionNodes(root)].filter((n): n is Element => n.nodeType === 1))
 }

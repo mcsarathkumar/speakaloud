@@ -1,6 +1,6 @@
 import type { ErrorInfo, SentenceItem } from '../shared/types'
 import { segmentText } from './segment'
-import { isBaseSkipped, isBlockElement, isCitation, isClutter, referenceSectionElements } from './skip-rules'
+import { isBaseSkipped, isBlockElement, isCitation, isClutter, referenceSectionNodes } from './skip-rules'
 
 /** ranges[i] and blocks[i] belong to items[i]; a sentence has one Range per stretch between skipped elements. */
 export interface ReaderDoc { title: string; items: SentenceItem[]; ranges: Range[][]; blocks: Element[] }
@@ -12,14 +12,17 @@ const BLOCKS = 'div, p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dd, 
 interface Piece { node: Text; from: number; to: number; cut: number }
 interface Group { block: Element; pieces: Piece[] }
 
-type Skip = (el: Element) => boolean
+/** `element` skips an element and its subtree; `region` holds the nodes (also bare text) of skipped sections. */
+interface Skip { element(el: Element): boolean; region?: Set<Node> }
 
 /** Page mode leaves out citations, clutter and reference sections; a selection only citations and edit links. */
 function skipRule(root: Node, mode: 'page' | 'selection', opts: ExtractOptions): Skip {
-  if (opts.skipClutter === false) return isBaseSkipped
-  if (mode === 'selection') return (el) => isBaseSkipped(el) || isCitation(el) || el.matches('.mw-editsection')
-  const references = referenceSectionElements(root as Element)
-  return (el) => references.has(el) || isBaseSkipped(el) || isCitation(el) || isClutter(el)
+  if (opts.skipClutter === false) return { element: isBaseSkipped }
+  if (mode === 'selection') return { element: (el) => isBaseSkipped(el) || isCitation(el) || el.matches('.mw-editsection') }
+  return {
+    element: (el) => isBaseSkipped(el) || isCitation(el) || isClutter(el),
+    region: referenceSectionNodes(root as Element),
+  }
 }
 
 const noText = (message: string): { error: ErrorInfo } => ({ error: { kind: 'no-text', message } })
@@ -33,12 +36,13 @@ const noText = (message: string): { error: ErrorInfo } => ({ error: { kind: 'no-
  * br-separated lines become separate sentences. A skipped inline element does not end the run: it only starts a new
  * Range, so no Range covers it. Groups are in document order.
  */
-function collectBlocks(root: Node, doc: Document, isSkipped: Skip, within?: Range): Group[] {
+function collectBlocks(root: Node, doc: Document, skip: Skip, within?: Range): Group[] {
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
+      if (skip.region?.has(n)) { gen++; return NodeFilter.FILTER_REJECT }
       if (n.nodeType !== 1) return NodeFilter.FILTER_ACCEPT
       if ((n as Element).localName === 'br') { gen++; return NodeFilter.FILTER_ACCEPT } // a line break ends the current run
-      if (!isSkipped(n as Element)) return NodeFilter.FILTER_ACCEPT
+      if (!skip.element(n as Element)) return NodeFilter.FILTER_ACCEPT
       if (isBlockElement(n as Element)) gen++ // a skipped block ends the run
       else cut++ // a skipped inline element: the sentence goes on, in another Range
       return NodeFilter.FILTER_REJECT
