@@ -19,7 +19,7 @@ async function lookUp(fixed: number | null): Promise<TargetTab> {
   }
 }
 
-/** Kept current through tab activation, navigation of that tab and the toolbar button (which makes its URL visible). */
+/** Kept current through tab activation, navigation of that tab the toolbar button and a granted permission (both can make its URL visible). */
 export function useTargetTab(): TargetTab {
   const [target, setTarget] = useState<TargetTab>({ id: null })
 
@@ -41,12 +41,14 @@ export function useTargetTab(): TargetTab {
     if (fixed === null) chrome.tabs.onActivated.addListener(refresh)
     chrome.tabs.onUpdated.addListener(updated)
     chrome.action.onClicked.addListener(refresh)
+    chrome.permissions.onAdded.addListener(refresh)
     refresh()
     return () => {
       latest++
       chrome.tabs.onActivated.removeListener(refresh)
       chrome.tabs.onUpdated.removeListener(updated)
       chrome.action.onClicked.removeListener(refresh)
+      chrome.permissions.onAdded.removeListener(refresh)
     }
   }, [])
 

@@ -221,6 +221,60 @@ describe('stale ranges', () => {
   })
 })
 
+describe('showing by itself (all-sites mode)', () => {
+  const words = (n: number) => `<html><body><article><p>${'word '.repeat(n - 1)}end.</p></article></body></html>`
+  let allowed: boolean
+  beforeEach(() => {
+    allowed = true
+    handler = createContentHandler({
+      doc: document, loadOptions, createOverlay: () => { created++; return layer }, mayAutoShow: async () => allowed,
+    })
+  })
+
+  it('shows the layer, with a preview, on a page of at least 150 words, and reads nothing', async () => {
+    load(words(150))
+    await handler.autoShow()
+    expect(layer.show).toHaveBeenCalledTimes(1)
+    expect(layer.setPreview).toHaveBeenCalledTimes(1)
+    expect(layer.setRead).not.toHaveBeenCalled()
+  })
+
+  it('shows nothing on a shorter page, or one with nothing to read', async () => {
+    for (const page of [words(149), '<nav>Menu</nav>']) {
+      load(page)
+      await handler.autoShow()
+    }
+    expect(created).toBe(0)
+  })
+
+  it('shows nothing unless allowed (flag on, top frame), or when that cannot be told', async () => {
+    load(words(200))
+    allowed = false
+    await handler.autoShow()
+    handler = createContentHandler({
+      doc: document, loadOptions, createOverlay: () => { created++; return layer },
+      mayAutoShow: async () => { throw new Error('Extension context invalidated.') },
+    })
+    await expect(handler.autoShow()).resolves.toBeUndefined()
+    expect(created).toBe(0)
+  })
+
+  it('per-tab activation shows a short page regardless', async () => {
+    load(words(5))
+    await handler.autoShow()
+    await call({ type: 'content/show' })
+    expect(layer.show).toHaveBeenCalledTimes(1)
+  })
+
+  it('gives way to a message that arrived while it was deciding', async () => {
+    load(words(200))
+    const auto = handler.autoShow()
+    await call({ type: 'content/hide' })
+    await auto
+    expect(created).toBe(0)
+  })
+})
+
 describe('content script install (src/content/index.ts)', () => {
   type FakeRuntime = { id?: string; onMessage: { addListener: ReturnType<typeof vi.fn> } }
   const fakeChrome = (): { runtime: FakeRuntime } => ({ runtime: { id: 'ext', onMessage: { addListener: vi.fn() } } })
@@ -263,6 +317,21 @@ describe('content script install (src/content/index.ts)', () => {
     vi.stubGlobal('chrome', fresh)
     await inject()
     expect(fresh.runtime.onMessage.addListener).toHaveBeenCalledTimes(1)
+    vi.unstubAllGlobals()
+  })
+
+  it('asks whether to show by itself on injection and on a back/forward cache restore only', async () => {
+    const get = vi.fn(async () => ({}))
+    vi.stubGlobal('chrome', { ...fakeChrome(), storage: { local: { get } } })
+    await inject()
+    expect(get).toHaveBeenCalledWith('allSites')
+    get.mockClear()
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(get).not.toHaveBeenCalled()
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
+    await new Promise((r) => setTimeout(r, 0))
+    expect(get).toHaveBeenCalled()
     vi.unstubAllGlobals()
   })
 })

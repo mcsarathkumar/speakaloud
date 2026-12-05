@@ -1,9 +1,11 @@
-// Content script, injected on demand by the worker (chrome.scripting.executeScript) for 'tab/read'.
+// Content script, injected on demand by the worker (chrome.scripting.executeScript) for 'tab/read' and the toolbar
+// button, and in all-sites mode registered for every page's top frame (src/background/all-sites.ts).
 // Built as a self-contained IIFE (see vite.config.ts). It may be injected more than once into the same page;
 // a run installs the listener only if no live one is there. The flag is a liveness probe bound to the runtime that
 // installed it: after an extension reload or update the page's isolated world (and the flag) survive, but the old
 // listener is dead and the old runtime's id is gone, so the next injection installs a fresh listener.
 import { loadSettings } from '../shared/settings'
+import { loadAllSites } from '../shared/site-settings'
 import { createContentHandler } from './handler'
 import { createOverlay, type Overlay } from './overlay/host'
 
@@ -47,6 +49,14 @@ if (!alive()) {
       })
       return overlay
     },
+    async mayAutoShow() {
+      return window.top === window && (await loadAllSites())
+    },
+  })
+  void handler.autoShow()
+  // Back/forward cache: the layer was dropped when the page was left, and no script is injected on the way back.
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) void handler.autoShow()
   })
   runtime.onMessage.addListener((msg, _sender, sendResponse) => handler.handle(msg, sendResponse))
 }

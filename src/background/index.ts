@@ -7,6 +7,7 @@ import {
 import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
 import { VIEWER_PATH, viewerUrl } from '../sidepanel/pdf-action'
+import { watchAllSites } from './all-sites'
 import { showStateOnBadge } from './badge'
 import { createMenus, createShortcuts } from './shortcuts'
 import {
@@ -424,6 +425,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 chrome.runtime.onInstalled.addListener(() => {
   void createMenus().catch(() => {})
 })
+watchAllSites()
 
 // Read-only hook for the e2e harness (tests/e2e): the worker global is unreachable from web pages. Playwright cannot
 // press extension shortcuts, click the toolbar button or click context-menu items, so the tests call the same handlers through it.

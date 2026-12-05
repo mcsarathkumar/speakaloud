@@ -15,6 +15,7 @@ import { currentPlatform } from '../ui/platform'
 import { applyTheme } from '../ui-kit/theme'
 import { PanelActions } from './PanelActions'
 import { jumpCommand, ReaderList } from './ReaderList'
+import { SiteSettings } from './SiteSettings'
 import { isLoaded, usePlayback } from './use-playback'
 import { useTargetTab } from './use-target-tab'
 
@@ -82,6 +83,7 @@ export function SidePanel() {
       <header class="panel-top">
         {health && <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />}
         <PanelActions tab={tab} send={send} />
+        <SiteSettings tab={tab} />
         {error && <ErrorCard error={error} />}
         {!loaded && (
           <p class="panel-note reader-start" role="status">

@@ -2,6 +2,7 @@
 // listening bar. Without a loaded read the last two work from a preview extraction of the page.
 import type { PageRequest, PlaybackCommand } from '../../shared/messages'
 import type { Settings } from '../../shared/settings'
+import type { SiteSettings } from '../../shared/site-settings'
 import type { PlaybackStatus } from '../../shared/types'
 import type { ReaderDoc } from '../../text/extract'
 import type { createBands } from './bands'
@@ -15,7 +16,11 @@ export interface PageControlsDeps {
   win: Window
   bands: ReturnType<typeof createBands>
   send(msg: PlaybackCommand | PageRequest): void
-  state(): { shown: boolean; loaded: boolean; status: PlaybackStatus; read: ReaderDoc | null; settings: Settings | null }
+  state(): {
+    shown: boolean; loaded: boolean; status: PlaybackStatus; read: ReaderDoc | null; settings: Settings | null
+    /** Null until known: neither the bar nor paragraph play before that. */
+    site: SiteSettings | null
+  }
   /** The user moved the reading from the page: follow it again and drop an old error message. */
   onMove(): void
   /** Play, pause or resume, as the rail's main button. */
@@ -70,7 +75,8 @@ export function createPageControls(deps: PageControlsDeps) {
       drawHover()
     }
     // Also while it stays on one paragraph: the page can shift under the button with no scroll or resize.
-    if (paragraph.move(source(), point) || paragraph.at) deps.onChange()
+    const from = state().site?.paragraphPlay ? source() : null
+    if (paragraph.move(from, point) || paragraph.at) deps.onChange()
     const { shown, settings } = state()
     if (shown && settings && preview.get(settings.skipClutter) !== barDoc) deps.onRedraw()
   }
@@ -117,7 +123,7 @@ export function createPageControls(deps: PageControlsDeps) {
     drawHover,
     /** The listening bar. It is in the page's flow, so call this before measuring any band. */
     updateBar(): void {
-      const { shown, loaded, status, settings } = state()
+      const { shown, loaded, status, settings, site } = state()
       const page = shown && settings ? preview.get(settings.skipClutter) : null
       barDoc = page
       // Nothing to read yet: content may arrive after the layer is shown.
@@ -128,18 +134,19 @@ export function createPageControls(deps: PageControlsDeps) {
           deps.onRedraw()
         }, REBUILD_MS)
       }
+      const offered = site?.listeningBar ? page : null
       bar.update(
-        listenTitle(win.document, page),
-        page && {
-          label: listenLabel(page, settings!.speed, status, loaded),
+        listenTitle(win.document, offered),
+        offered && {
+          label: listenLabel(offered, settings!.speed, status, loaded),
           busy: status === 'loading' || status === 'playing',
-          read: page.blocks,
+          read: offered.blocks,
           onClick: deps.onToggle,
         },
       )
     },
     paragraphButton() {
-      const from = source()
+      const from = state().site?.paragraphPlay ? source() : null
       const at = from && paragraph.at ? playPosition(from, paragraph.at, win) : null
       return at && <ParagraphPlay {...at} onClick={playParagraph} />
     },

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { SidePanel } from '../../src/sidepanel/SidePanel'
 import type { Snapshot } from '../../src/shared/messages'
 import type { PlaybackState, PlaybackStatus, SentenceItem } from '../../src/shared/types'
-import { installChromeFake } from './chrome-fake'
+import { FakeEvent, installChromeFake } from './chrome-fake'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
 export interface Tab { id: number; url?: string }
@@ -67,7 +67,10 @@ export function setupSidePanel(): void {
       }),
       openOptionsPage: vi.fn(async () => {}),
     }
-    c.permissions = { contains: vi.fn(async () => true), request: vi.fn(async () => true) }
+    c.permissions = {
+      contains: vi.fn(async () => true), request: vi.fn(async () => true),
+      onAdded: new FakeEvent(), onRemoved: new FakeEvent(),
+    }
     const tabs = chrome.tabs as unknown as Record<string, unknown>
     tabs.query = vi.fn(async () => [{ ...h.tab }])
     tabs.get = vi.fn(async (id: number) => ({ ...h.tab, id }))

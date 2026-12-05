@@ -253,7 +253,7 @@ describe('SidePanel', () => {
     act(() => button('Speed: 1').click())
     await settle()
     expect(root().querySelector('.rd-speed')).not.toBeNull()
-    expect(root().querySelector('[role="switch"]')).toBeNull()
+    expect(root().querySelector('.rd-speed [role="switch"]')).toBeNull()
   })
 
   it.each([

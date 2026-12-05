@@ -62,8 +62,40 @@ function makeTabs() {
   }
 }
 
+/** executeScript, plus dynamic content script registrations kept as Chrome keeps them (a duplicate id rejects). */
 function makeScripting() {
-  return { executeScript: async (_o: object): Promise<unknown[]> => [] }
+  const scripting = {
+    registered: [] as { id: string; [k: string]: unknown }[],
+    executeScript: async (_o: object): Promise<unknown[]> => [],
+    getRegisteredContentScripts: async (f?: { ids?: string[] }) =>
+      scripting.registered.filter((s) => !f?.ids || f.ids.includes(s.id)),
+    registerContentScripts: async (list: { id: string; [k: string]: unknown }[]) => {
+      for (const s of list) {
+        if (scripting.registered.some((r) => r.id === s.id)) throw new Error(`Duplicate script ID '${s.id}'`)
+        scripting.registered.push(s)
+      }
+    },
+    unregisterContentScripts: async (f: { ids: string[] }) => {
+      scripting.registered = scripting.registered.filter((s) => !f.ids.includes(s.id))
+    },
+  }
+  return scripting
+}
+
+/** chrome.permissions: `granted` holds the origin patterns the user has granted. */
+function makePermissions() {
+  const permissions = {
+    granted: new Set<string>(),
+    contains: async (p: { origins: string[] }) => p.origins.every((o) => permissions.granted.has(o)),
+    request: async (p: { origins: string[] }) => {
+      for (const o of p.origins) permissions.granted.add(o)
+      permissions.onAdded.dispatch({ origins: p.origins })
+      return true
+    },
+    onAdded: new FakeEvent<(p: { origins: string[] }) => unknown>(),
+    onRemoved: new FakeEvent<(p: { origins: string[] }) => unknown>(),
+  }
+  return permissions
 }
 
 type MenuListener = (...args: never[]) => unknown
@@ -119,8 +151,9 @@ function makeSidePanel() {
 }
 
 /**
- * Installs a minimal in-memory chrome.storage (sync, session, onChanged) plus chrome.tabs
- * (sendMessage, get, query, onRemoved, onUpdated, onActivated), chrome.scripting.executeScript, chrome.contextMenus
+ * Installs a minimal in-memory chrome.storage (sync, local, session, onChanged), chrome.permissions plus chrome.tabs
+ * (sendMessage, get, query, onRemoved, onUpdated, onActivated), chrome.scripting (executeScript and content script
+ * registration), chrome.contextMenus
  * (create, removeAll, onClicked), chrome.commands.onCommand, chrome.sidePanel (open, setOptions) and chrome.action
  * (setBadgeText, setTitle, onClicked) on globalThis.
  */
@@ -131,12 +164,14 @@ export function installChromeFake(): { reset(): void } {
   }
   const sync = new FakeArea('sync', emit)
   const session = new FakeArea('session', emit)
+  const local = new FakeArea('local', emit)
   const onChanged = {
     addListener: (l: ChangeListener) => void listeners.add(l),
     removeListener: (l: ChangeListener) => void listeners.delete(l),
   }
   const c = {
-    storage: { sync, session, onChanged },
+    storage: { sync, local, session, onChanged },
+    permissions: makePermissions(),
     tabs: makeTabs(),
     scripting: makeScripting(),
     contextMenus: makeContextMenus(),
@@ -149,6 +184,8 @@ export function installChromeFake(): { reset(): void } {
     reset() {
       sync.data = {}
       session.data = {}
+      local.data = {}
+      c.permissions = makePermissions()
       listeners.clear()
       c.tabs = makeTabs()
       c.scripting = makeScripting()

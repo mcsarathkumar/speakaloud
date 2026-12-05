@@ -14,6 +14,9 @@ body { margin: 0; font: 13px/1.4 var(--os-font); color: var(--os-text); backgrou
 .panel-btn--accent, .panel-btn--accent:hover:not(:disabled) { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
 .panel-link { font: inherit; margin-top: var(--os-space-2); padding: 0; color: var(--os-accent); text-decoration: underline; background: none; border: 0; cursor: pointer; }
 .panel-note { margin: var(--os-space-2) 0 0; color: var(--os-text-muted); }
+.panel-site { margin-top: var(--os-space-2); }
+.panel-site > summary { cursor: pointer; color: var(--os-text-muted); overflow-wrap: anywhere; }
+.panel-site > summary:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; }
 
 .health-banner, .panel-error { padding: var(--os-space-2) var(--os-space-3); border: 1px solid var(--os-border); border-left: 4px solid var(--os-danger); border-radius: var(--os-radius-md); }
 .health-banner { margin-bottom: var(--os-space-3); }

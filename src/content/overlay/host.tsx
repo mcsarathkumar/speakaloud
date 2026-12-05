@@ -18,6 +18,7 @@ import css from './overlay.css?inline'
 import { createPageControls } from './page-controls'
 import type { BuildPreview } from './preview'
 import { Notice, RailDock } from './rail'
+import { watchSite } from './site'
 import { createWordClock, subRanges } from './word'
 
 const HOST = 'openspeech-overlay'
@@ -62,6 +63,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   let detach: (() => void) | null = null
   let untheme = (): void => {}
 
+  const site = watchSite(win.location.origin, () => redraw())
   const ranges = (): Range[] => (current === null ? [] : (read?.ranges[current] ?? []))
   const text = (): string | undefined => (current === null ? undefined : read?.items[current]?.text)
   const loaded = (): boolean => status === 'loading' || status === 'playing' || status === 'paused' || (status === 'error' && total > 0)
@@ -88,7 +90,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
 
   const page = createPageControls({
     win, bands, send,
-    state: () => ({ shown, loaded: loaded(), status, read, settings }),
+    state: () => ({ shown, loaded: loaded(), status, read, settings, site: site.get() }),
     onMove: () => {
       follow.resume()
       dismiss()
@@ -122,12 +124,14 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     const e = follow.paused && following() && loaded() ? view.extent() : null
     render(
       <>
-        <RailDock
-          collapsed={page.crowded()}
-          status={status} loaded={loaded()} speed={(settings ?? DEFAULT_SETTINGS).speed}
-          onToggle={toggle} onPrev={() => move('cmd/prev')} onNext={() => move('cmd/next')}
-          onOpenPanel={() => send({ type: 'page/open-panel' })} onClose={close}
-        />
+        {site.get()?.sidePlayer && (
+          <RailDock
+            collapsed={page.crowded()}
+            status={status} loaded={loaded()} speed={(settings ?? DEFAULT_SETTINGS).speed}
+            onToggle={toggle} onPrev={() => move('cmd/prev')} onNext={() => move('cmd/next')}
+            onOpenPanel={() => send({ type: 'page/open-panel' })} onClose={close}
+          />
+        )}
         {page.paragraphButton()}
         {notice && <Notice message={notice} onDismiss={dismiss} />}
         <ScrollToListening
@@ -224,6 +228,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   } catch {
     apply(DEFAULT_SETTINGS)
   }
+  site.start()
 
   return {
     show,
@@ -282,6 +287,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
       hide()
       unsubscribe()
       unwatch()
+      site.destroy()
       untheme()
       render(null, controls)
       page.destroy()

@@ -31,6 +31,7 @@ beforeEach(async () => {
   c.runtime = {
     onMessage: { addListener: () => {} },
     onInstalled: new FakeEvent(),
+    onStartup: new FakeEvent(),
     onConnect: new FakeEvent(),
     sendMessage: async () => undefined,
     getContexts: async () => [],
@@ -85,5 +86,16 @@ describe('showOnTab', () => {
     await expect(showOnTab(1)).resolves.toBeUndefined()
     executeScript.mockImplementation(async () => { throw new Error('no') })
     await expect(showOnTab(1)).resolves.toBeUndefined()
+  })
+})
+
+describe('all-sites mode', () => {
+  it('the worker syncs the registration on install', async () => {
+    const c = globalThis.chrome
+    await c.permissions.request({ origins: ['<all_urls>'] })
+    await c.storage.local.set({ allSites: true })
+    ;(c.runtime.onInstalled as unknown as { dispatch(d: object): void }).dispatch({ reason: 'update' })
+    await flush()
+    expect((await c.scripting.getRegisteredContentScripts()).map((s) => s.id)).toEqual(['openspeech-all'])
   })
 })

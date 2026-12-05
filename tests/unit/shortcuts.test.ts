@@ -47,6 +47,7 @@ beforeEach(async () => {
   c.runtime = {
     onMessage: { addListener: (_l: Listener) => {} },
     onInstalled,
+    onStartup: new FakeEvent(),
     onConnect: new FakeEvent(),
     sendMessage: vi.fn(async (m: Msg) => {
       sent.push(m)
