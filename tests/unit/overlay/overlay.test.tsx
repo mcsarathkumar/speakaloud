@@ -52,6 +52,7 @@ beforeEach(async () => {
   overlay = createOverlay({ win: window, send: (m) => void sent.push(m) })
   overlay.show()
   overlay.setRead(doc)
+  overlay.onEvent(state('idle', 0)) // over again: the tests start with an extraction in hand and nothing loaded
   await tick()
 })
 afterEach(() => overlay.destroy())
@@ -179,6 +180,20 @@ describe('bands', () => {
     playing()
     expect(bands()).toHaveLength(0)
     expect(scrollIntoView).not.toHaveBeenCalled()
+  })
+
+  it('a late sentence event of the old read does not mark the new one, which starts as loading', () => {
+    playing(0)
+    overlay.setRead(doc)
+    expect(button('Pause')).toBeDefined()
+    overlay.onEvent(sentence(2)) // sent by the old read before the new one reached the audio document
+    expect(bands()).toHaveLength(0)
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    overlay.onEvent(state('loading'))
+    overlay.onEvent(sentence(2))
+    expect(bands()).toHaveLength(0)
+    playing(1)
+    expect(bands()).toHaveLength(1)
   })
 
   it('a new read clears them', () => {

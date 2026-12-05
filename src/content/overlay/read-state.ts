@@ -23,9 +23,12 @@ export const newReadState = (): ReadState =>
 export const isLoaded = ({ status, total }: ReadState): boolean =>
   status === 'loading' || status === 'playing' || status === 'paused' || (status === 'error' && total > 0)
 
-/** A new read's extraction. */
+/**
+ * A new read's extraction. It is loading from here on: what the read before it may still send names sentences of
+ * another document, and no sentence is taken while loading (the audio document says 'playing' before each first one).
+ */
 export function startRead(s: ReadState, read: ReaderDoc): void {
-  Object.assign(s, { read, notice: null, current: null, timing: null })
+  Object.assign(s, { read, status: 'loading', notice: null, current: null, timing: null })
 }
 
 /** The read is over and not ours to control any more. */
@@ -46,6 +49,7 @@ export function applyEvent(s: ReadState, evt: PlaybackEvent): Change {
     return 'word'
   }
   if (evt.type === 'evt/sentence') {
+    if (s.status === 'loading') return null
     s.current = evt.index
     return 'sentence'
   }

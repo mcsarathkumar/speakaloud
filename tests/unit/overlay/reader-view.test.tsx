@@ -323,6 +323,7 @@ describe('focus and following after the view\'s own actions', () => {
     await wait()
     expect(chip()).toBeNull()
     scrolls.length = 0
+    overlay.onEvent(state('playing'))
     overlay.onEvent({ type: 'evt/sentence', index: 2, sourceTabId: 1 })
     await wait()
     expect(scrolls).toHaveLength(1)
