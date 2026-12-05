@@ -9,6 +9,9 @@ const html = readFileSync(resolve(process.cwd(), 'tests/fixtures/article.html'),
 let hl: { show: ReturnType<typeof vi.fn>; clear: ReturnType<typeof vi.fn> }
 let handler: ReturnType<typeof createContentHandler>
 
+const loadOptions = async () => ({})
+const shown = (call: unknown) => (call as Range[]).map(String).join('')
+
 function load(markup: string) {
   document.open()
   document.write(markup)
@@ -28,7 +31,7 @@ async function call(msg: unknown): Promise<{ returned: unknown; reply: unknown }
 beforeEach(() => {
   load(html)
   hl = { show: vi.fn(), clear: vi.fn() }
-  handler = createContentHandler({ doc: document, makeHighlighter: async () => hl as HighlightLike })
+  handler = createContentHandler({ doc: document, loadOptions, makeHighlighter: async () => hl as HighlightLike })
 })
 
 describe('content/extract', () => {
@@ -73,6 +76,32 @@ describe('content/extract', () => {
   })
 })
 
+describe('extraction options and multi-range sentences', () => {
+  const cited = '<html><body><p>A fact<sup class="reference">[1]</sup> here.</p></body></html>'
+  const texts = (reply: unknown) => (reply as { items: { text: string }[] }).items.map((i) => i.text)
+  const make = (opts: () => Promise<{ skipClutter?: boolean }>) =>
+    createContentHandler({ doc: document, loadOptions: opts, makeHighlighter: async () => hl as HighlightLike })
+
+  it('passes the loaded options to extraction', async () => {
+    load(cited)
+    handler = make(async () => ({ skipClutter: false }))
+    expect(texts((await call({ type: 'content/extract', mode: 'page' })).reply)).toEqual(['A fact[1] here.'])
+  })
+
+  it('uses the defaults when the options cannot be loaded', async () => {
+    load(cited)
+    handler = make(async () => { throw new Error('no storage') })
+    expect(texts((await call({ type: 'content/extract', mode: 'page' })).reply)).toEqual(['A fact here.'])
+  })
+
+  it('shows every range of a sentence', async () => {
+    load(cited)
+    await call({ type: 'content/extract', mode: 'page' })
+    await call({ type: 'evt/sentence', index: 0, sourceTabId: 1 })
+    expect((hl.show.mock.calls[0]![0] as Range[]).map(String)).toEqual(['A fact', ' here.'])
+  })
+})
+
 describe('playback events', () => {
   beforeEach(async () => {
     await call({ type: 'content/extract', mode: 'page' })
@@ -81,9 +110,9 @@ describe('playback events', () => {
   it('evt/sentence shows the range of that sentence', async () => {
     expect((await call({ type: 'evt/sentence', index: 1, sourceTabId: 1 })).returned).toBeUndefined()
     expect(hl.show).toHaveBeenCalledTimes(1)
-    expect(String(hl.show.mock.calls[0]![0])).toBe('First paragraph is short.')
+    expect(shown(hl.show.mock.calls[0]![0])).toBe('First paragraph is short.')
     await call({ type: 'evt/sentence', index: 3, sourceTabId: 1 })
-    expect(String(hl.show.mock.calls[1]![0])).toBe('It has a bold phrase inside the sentence that continues on.')
+    expect(shown(hl.show.mock.calls[1]![0])).toBe('It has a bold phrase inside the sentence that continues on.')
   })
 
   it.each(['idle', 'error'])('evt/state %s clears the highlight', async (status) => {
@@ -127,7 +156,7 @@ describe('a failed extraction keeps the current read', () => {
     expect((reply as { error?: unknown }).error).toBeTruthy()
     expect(hl.clear).not.toHaveBeenCalled()
     await call({ type: 'evt/sentence', index: 1, sourceTabId: 1 })
-    expect(String(hl.show.mock.calls.at(-1)![0])).toBe('First paragraph is short.')
+    expect(shown(hl.show.mock.calls.at(-1)![0])).toBe('First paragraph is short.')
   })
 })
 
@@ -179,7 +208,7 @@ describe('content script install (src/content/index.ts)', () => {
 
 describe('stale ranges', () => {
   it('a removed paragraph never makes the handler throw, with the real highlighter too', async () => {
-    handler = createContentHandler({ doc: document, makeHighlighter: async () => new Highlighter(window) })
+    handler = createContentHandler({ doc: document, loadOptions, makeHighlighter: async () => new Highlighter(window) })
     await call({ type: 'content/extract', mode: 'page' })
     for (const p of document.querySelectorAll('article p')) p.remove()
     for (let i = 0; i < 10; i++) {
@@ -198,7 +227,7 @@ describe('stale ranges', () => {
   })
 
   it('events before any extraction and with highlighting disabled are harmless', async () => {
-    handler = createContentHandler({ doc: document, makeHighlighter: async () => null })
+    handler = createContentHandler({ doc: document, loadOptions, makeHighlighter: async () => null })
     expect(() => handler.handle({ type: 'evt/sentence', index: 0, sourceTabId: 1 }, () => {})).not.toThrow()
     await call({ type: 'content/extract', mode: 'page' })
     expect(() => handler.handle({ type: 'evt/sentence', index: 0, sourceTabId: 1 }, () => {})).not.toThrow()

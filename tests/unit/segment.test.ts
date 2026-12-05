@@ -11,7 +11,7 @@ function expectContract(raw: string, opts?: Parameters<typeof segmentText>[1]) {
     expect(s.start).toBeGreaterThanOrEqual(prevEnd)
     expect(s.end).toBeGreaterThan(s.start)
     expect(collapse(raw.slice(s.start, s.end))).toBe(s.text)
-    expect(s.text.length).toBeLessThanOrEqual(opts?.maxLen ?? 300)
+    expect(s.text.length).toBeLessThanOrEqual(opts?.maxLen ?? 400)
     prevEnd = s.end
   }
   return segs
@@ -53,32 +53,43 @@ describe('segmentText', () => {
     expect(texts('こんにちは。元気ですか？', { locale: 'ja' })).toEqual(['こんにちは。', '元気ですか？'])
   })
 
-  it('chunks 5000 chars of unpunctuated words to <=300 and preserves content', () => {
+  it('never ends a sentence at initials that follow a title', () => {
+    expect(texts('Mr. K.C. Palaniswamy, a former member, left. He won.')).toEqual(['Mr. K.C. Palaniswamy, a former member, left.', 'He won.'])
+    expect(texts('We met Dr. A.P.J. Kalam. He spoke.')).toEqual(['We met Dr. A.P.J. Kalam.', 'He spoke.'])
+  })
+
+  it('keeps a 380-character sentence as one segment', () => {
+    const raw = `${'word '.repeat(75)}end.`.padStart(380, 'a')
+    expect(raw).toHaveLength(380)
+    expect(texts(raw)).toHaveLength(1)
+  })
+
+  it('chunks 5000 chars of unpunctuated words to <=400 and preserves content', () => {
     const raw = 'word '.repeat(1000)
     const segs = expectContract(raw)
-    expect(segs.every((s) => s.text.length <= 300)).toBe(true)
+    expect(segs.every((s) => s.text.length <= 400)).toBe(true)
     expect(segs.map((s) => s.text).join(' ')).toBe(collapse(raw))
   })
 
-  it('hard-splits a 400-char token at 300', () => {
-    const raw = 'a'.repeat(400)
+  it('hard-splits a 500-char token at 400', () => {
+    const raw = 'a'.repeat(500)
     const t = texts(raw)
-    expect(t).toEqual(['a'.repeat(300), 'a'.repeat(100)])
+    expect(t).toEqual(['a'.repeat(400), 'a'.repeat(100)])
   })
 
-  it('splits a long sentence at the clause punctuation nearest 300 within the last 100 chars', () => {
-    const a = 'x'.repeat(100) + ' ' + 'y'.repeat(100) // 201 chars
-    const raw = `${a}, ${'w'.repeat(40)}; ${'z '.repeat(60)}end.` // >450, ';' near 245, no punctuation after
-    expect(raw.length).toBeGreaterThan(300)
+  it('splits a long sentence at the clause punctuation nearest 400 within the last 100 chars', () => {
+    const a = 'x'.repeat(150) + ' ' + 'y'.repeat(150) // 301 chars
+    const raw = `${a}, ${'w'.repeat(40)}; ${'z '.repeat(60)}end.` // >450, ';' near 345, no punctuation after
+    expect(raw.length).toBeGreaterThan(400)
     const segs = expectContract(raw)
     expect(segs[0].text.endsWith(';')).toBe(true)
-    expect(segs[0].text.length).toBeLessThanOrEqual(300)
+    expect(segs[0].text.length).toBeLessThanOrEqual(400)
   })
 
   it('prefers a comma in the last 100 chars over earlier ones', () => {
-    const raw = `${'a'.repeat(50)}, ${'b'.repeat(240)}, ${'c'.repeat(150)}`
+    const raw = `${'a'.repeat(50)}, ${'b'.repeat(340)}, ${'c'.repeat(150)}`
     const segs = expectContract(raw)
-    expect(segs[0].text).toBe(`${'a'.repeat(50)}, ${'b'.repeat(240)},`)
+    expect(segs[0].text).toBe(`${'a'.repeat(50)}, ${'b'.repeat(340)},`)
   })
 
   it('keeps raw offsets valid with leading whitespace, newlines and tabs', () => {
@@ -99,10 +110,10 @@ describe('segmentText', () => {
   })
 
   it.each([
-    [0, 300],
-    [NaN, 300],
-    [-3, 300],
-    [Infinity, 300],
+    [0, 400],
+    [NaN, 400],
+    [-3, 400],
+    [Infinity, 400],
     [2.7, 2],
   ])('terminates with valid segments for maxLen %s (effective %s)', (maxLen, effective) => {
     const raw = 'abc def'

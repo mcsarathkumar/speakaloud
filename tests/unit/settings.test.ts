@@ -107,7 +107,7 @@ describe('theme, mute and auto-speed settings', () => {
   it('an old stored object without the new keys loads with their defaults', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, autoPlay: false, clickToListen: true, cursorColor: 'blue' })
+    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, autoPlay: false, clickToListen: true, cursorColor: 'blue', skipClutter: true })
   })
 
   it('drops the removed Auto-Skip setting from an older stored object', async () => {
@@ -163,6 +163,19 @@ describe('cursor colour (cursorColor)', () => {
   it.each(CURSOR_COLORS)('%s is kept and round-trips through saveSettings', async (cursorColor) => {
     await saveSettings({ cursorColor })
     expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, cursorColor })
+  })
+})
+
+describe('skip clutter (skipClutter)', () => {
+  it('defaults to on, also for a wrongly-typed value', () => {
+    expect(DEFAULT_SETTINGS.skipClutter).toBe(true)
+    expect(sanitise({ skipClutter: 'no' }).skipClutter).toBe(true)
+    expect(sanitise({ skipClutter: 0 }).skipClutter).toBe(true)
+  })
+
+  it('round-trips through saveSettings', async () => {
+    await saveSettings({ skipClutter: false })
+    expect(await loadSettings()).toEqual({ ...DEFAULT_SETTINGS, skipClutter: false })
   })
 })
 

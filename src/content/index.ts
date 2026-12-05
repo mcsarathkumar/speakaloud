@@ -29,6 +29,9 @@ if (!alive()) {
   }
   const handler = createContentHandler({
     doc: document,
+    async loadOptions() {
+      return { skipClutter: (await loadSettings()).skipClutter }
+    },
     async makeHighlighter() {
       const s = await loadSettings()
       return s.highlight ? new Highlighter(window, { followScroll: s.followScroll }) : null

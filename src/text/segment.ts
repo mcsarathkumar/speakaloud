@@ -5,10 +5,14 @@ const NEVER_ENDS = new Set(['mr', 'mrs', 'ms', 'dr', 'prof', 'sr', 'jr', 'st', '
 // These can end a sentence, so they only merge when a lowercase word follows.
 const MAYBE_ENDS = new Set(['e.g', 'i.e', 'etc', 'cf', 'al', 'u.s', 'u.k', 'a.m', 'p.m'])
 
+// Initials after a title ("Mr. K.C." before "Palaniswamy") never end a sentence either.
+const TITLED_INITIALS = /\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|St|Gen|Col|Sgt|Rev|Hon)\.\s*(?:\p{Lu}\.\s*)+$/u
+
 const CLAUSE = new Set([',', ';', ':', '—', '”', '’', '»'])
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
 
 function endsInAbbreviation(text: string, nextStartsLower: boolean): boolean {
+  if (TITLED_INITIALS.test(text)) return true
   const m = /(?:^|[^A-Za-z.])((?:[A-Za-z]+\.)*[A-Za-z]+)\.$/.exec(text.trimEnd())
   if (!m) return false
   const word = m[1].toLowerCase()
@@ -47,7 +51,7 @@ function splitLong(raw: string, start: number, end: number, maxLen: number, out:
 }
 
 export function segmentText(raw: string, opts: { locale?: string; maxLen?: number } = {}): Segment[] {
-  const maxLen = Number.isFinite(opts.maxLen) && opts.maxLen! >= 1 ? Math.floor(opts.maxLen!) : 300
+  const maxLen = Number.isFinite(opts.maxLen) && opts.maxLen! >= 1 ? Math.floor(opts.maxLen!) : 400
   if (!raw.trim()) return []
   let seg: Intl.Segmenter
   try {

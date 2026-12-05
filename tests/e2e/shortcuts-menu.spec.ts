@@ -11,8 +11,7 @@ const ARTICLE = [
   'First paragraph is short.',
   'Second one starts here.',
   'It has a bold phrase inside the sentence that continues on.',
-  'List item with',
-  'a button.',
+  'List item with a button.',
   'Quoted paragraph once.',
   'Third paragraph ends it.',
 ]

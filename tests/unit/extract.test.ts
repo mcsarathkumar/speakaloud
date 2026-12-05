@@ -8,6 +8,7 @@ import type { ErrorInfo } from '../../src/shared/types'
 
 const html = readFileSync(resolve(process.cwd(), 'tests/fixtures/article.html'), 'utf8')
 const collapse = (s: string) => s.replace(/\s+/g, ' ').trim()
+const joined = (ranges: Range[]) => collapse(ranges.map(String).join(''))
 const loadFixture = () => { document.documentElement.innerHTML = html.replace(/^<html[^>]*>|<\/html>\s*$/g, '') }
 function ok(r: ReaderDoc | { error: ErrorInfo }): ReaderDoc {
   if ('error' in r) throw new Error('unexpected error: ' + r.error.message)
@@ -31,8 +32,7 @@ describe('extractPage', () => {
       'First paragraph is short.',
       'Second one starts here.',
       'It has a bold phrase inside the sentence that continues on.',
-      'List item with',
-      'a button.',
+      'List item with a button.',
       'Quoted paragraph once.',
       'Third paragraph ends it.',
     ])
@@ -50,14 +50,14 @@ describe('extractPage', () => {
       expect(Object.keys(it).sort()).toEqual(['id', 'paragraph', 'text'])
     })
     const paras = d.items.map((i) => i.paragraph)
-    expect(paras).toEqual([0, 1, 2, 2, 3, 4, 5, 6])
+    expect(paras).toEqual([0, 1, 2, 2, 3, 4, 5])
     expect(() => JSON.stringify(d.items)).not.toThrow()
   })
 
   it('maps each range back to the sentence text, including across <b>', () => {
     const d = ok(extractPage(document))
-    d.ranges.forEach((r, i) => expect(collapse(r.toString())).toBe(d.items[i].text))
-    expect(collapse(d.ranges[3].toString())).toContain('bold phrase')
+    d.ranges.forEach((r, i) => expect(joined(r)).toBe(d.items[i].text))
+    expect(joined(d.ranges[3])).toContain('bold phrase')
   })
 
   it('does not read nested blocks twice', () => {
@@ -80,7 +80,7 @@ describe('extractPage', () => {
 describe('extractPage br and div handling', () => {
   const load = (body: string) => { document.documentElement.innerHTML = '<head></head><body>' + body + '</body>' }
   const texts = (d: ReaderDoc) => d.items.map((i) => i.text)
-  const rangesMatch = (d: ReaderDoc) => d.ranges.forEach((r, i) => expect(collapse(r.toString())).toBe(d.items[i].text))
+  const rangesMatch = (d: ReaderDoc) => d.ranges.forEach((r, i) => expect(joined(r)).toBe(d.items[i].text))
 
   it('treats <br> as a break, never joining words across it', () => {
     load('<p>Hello<br>world. Second<br>line here.</p>')
@@ -145,7 +145,7 @@ describe('extractSelection', () => {
     select(t, 0, t, 'Second one'.length)
     const d = ok(extractSelection(document))
     expect(d.items.map((i) => i.text)).toEqual(['Second one'])
-    expect(collapse(d.ranges[0].toString())).toBe('Second one')
+    expect(joined(d.ranges[0])).toBe('Second one')
   })
 
   it('clips a selection that starts inside <b> and ends in the next text node', () => {
@@ -163,7 +163,7 @@ describe('extractSelection', () => {
     const d = ok(extractSelection(document))
     expect(d.items.map((i) => i.text)).toEqual(['paragraph is short.', 'Second one starts here.'])
     expect(d.items.map((i) => i.paragraph)).toEqual([0, 1])
-    d.ranges.forEach((r, i) => expect(collapse(r.toString())).toBe(d.items[i].text))
+    d.ranges.forEach((r, i) => expect(joined(r)).toBe(d.items[i].text))
   })
 
   it('returns no-text for collapsed or missing selection', () => {
@@ -180,10 +180,10 @@ describe('Highlighter', () => {
 
   it('does not throw for a removed paragraph, undefined, or without CSS highlights', () => {
     const d = ok(extractPage(document))
-    const range = d.ranges[1]
+    const range = d.ranges[1]![0]!
     document.querySelectorAll('article p')[0].remove()
     const h = new Highlighter(window)
-    expect(() => h.show(range)).not.toThrow()
+    expect(() => h.show([range])).not.toThrow()
     expect(() => h.show(undefined)).not.toThrow()
     expect(() => h.clear()).not.toThrow()
   })
@@ -191,10 +191,10 @@ describe('Highlighter', () => {
   it('with fake CSS highlights, survives removal of the shown paragraph', () => {
     const { win, registry, range, p } = fakeWin({ top: 450, bottom: 470, height: 20, width: 5, right: 5 })
     const h = new Highlighter(win, { followScroll: true })
-    h.show(range)
+    h.show([range])
     expect(registry.has('openspeech-reading')).toBe(true)
     p.remove()
-    expect(() => h.show(range)).not.toThrow()
+    expect(() => h.show([range])).not.toThrow()
     expect(() => h.clear()).not.toThrow()
     const entry = registry.get('openspeech-reading') as { r: Range } | undefined
     expect(entry === undefined || entry.r !== range).toBe(true)
@@ -202,7 +202,7 @@ describe('Highlighter', () => {
 
   function fakeWin(rect: Partial<DOMRect>, innerHeight = 1000) {
     const registry = new Map<string, unknown>()
-    class FakeHighlight { constructor(public r: Range) {} }
+    class FakeHighlight { r: Range; all: Range[]; constructor(...all: Range[]) { this.all = all; this.r = all[0]! } }
     const win = Object.create(window, {
       CSS: { value: { highlights: registry } },
       Highlight: { value: FakeHighlight },
@@ -220,7 +220,7 @@ describe('Highlighter', () => {
     const h1 = new Highlighter(win, { followScroll: false })
     new Highlighter(win, { followScroll: false })
     expect(document.querySelectorAll('style#openspeech-highlight-style').length).toBe(1)
-    h1.show(range)
+    h1.show([range])
     expect(registry.has('openspeech-reading')).toBe(true)
     h1.clear()
     expect(registry.has('openspeech-reading')).toBe(false)
@@ -231,13 +231,25 @@ describe('Highlighter', () => {
     let calls = 0
     p.scrollIntoView = () => { calls++ }
     const h = new Highlighter(win, { followScroll: true })
-    h.show(range)
+    h.show([range])
     expect(calls).toBe(1)
     range.getBoundingClientRect = () => ({ top: 450, bottom: 470, height: 20, width: 5, left: 0, right: 5 }) as DOMRect
-    h.show(range)
+    h.show([range])
     expect(calls).toBe(1)
     range.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0, width: 0, left: 0, right: 0 }) as DOMRect
-    h.show(range)
+    h.show([range])
     expect(calls).toBe(1)
+  })
+
+  it('highlights every range of a sentence, leaving out collapsed and removed ones', () => {
+    const { win, registry, range } = fakeWin({})
+    const second = document.createRange()
+    second.selectNodeContents(document.querySelectorAll('article p')[1]!)
+    const empty = document.createRange()
+    const h = new Highlighter(win, { followScroll: false })
+    h.show([range, empty, second])
+    expect((registry.get('openspeech-reading') as { all: Range[] }).all).toEqual([range, second])
+    h.show([empty])
+    expect(registry.has('openspeech-reading')).toBe(false)
   })
 })

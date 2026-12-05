@@ -2,12 +2,14 @@
 // Page text leaves the page only as the reply to 'content/extract' (to the extension's own worker).
 import type { ContentRequest, ContentResult, PlaybackEvent } from '../shared/messages'
 import type { SentenceItem } from '../shared/types'
-import { extractPage, extractSelection } from '../text/extract'
+import { extractPage, extractSelection, type ExtractOptions } from '../text/extract'
 
-export interface HighlightLike { show(range: Range | undefined): void; clear(): void }
+export interface HighlightLike { show(ranges: Range[] | undefined): void; clear(): void }
 
 export interface ContentDeps {
   doc: Document
+  /** Called before each extraction; the defaults apply when it fails. */
+  loadOptions(): Promise<ExtractOptions>
   /** Called once per extraction; null when highlighting is turned off in the settings. */
   makeHighlighter(): Promise<HighlightLike | null>
 }
@@ -16,7 +18,7 @@ type Reply = (r: ContentResult) => void
 
 export function createContentHandler(deps: ContentDeps) {
   let items: SentenceItem[] = []
-  let ranges = new Map<number, Range>() // by item id, from the last extraction
+  let ranges = new Map<number, Range[]>() // by item id, from the last extraction
   let highlighter: HighlightLike | null = null
 
   const safely = (fn: () => void) => {
@@ -24,7 +26,11 @@ export function createContentHandler(deps: ContentDeps) {
   }
 
   async function extract(mode: ContentRequest['mode'], reply: Reply): Promise<void> {
-    const doc = mode === 'selection' ? extractSelection(deps.doc) : extractPage(deps.doc)
+    let options: ExtractOptions = {}
+    try {
+      options = await deps.loadOptions()
+    } catch { /* the defaults */ }
+    const doc = (mode === 'selection' ? extractSelection : extractPage)(deps.doc, options)
     if ('error' in doc) {
       // Nothing new to read (e.g. "Read selection" with nothing selected): a read of this page that is playing
       // keeps its items, ranges and highlight.

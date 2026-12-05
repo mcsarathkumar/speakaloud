@@ -21,6 +21,8 @@ export interface Settings {
   clickToListen: boolean
   /** The reading band's colour (viewer only, likewise). */
   cursorColor: CursorColor
+  /** Web page reading leaves out citations, references, infoboxes and the like (extraction only, likewise). */
+  skipClutter: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -35,6 +37,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoPlay: false,
   clickToListen: true,
   cursorColor: 'blue',
+  skipClutter: true,
 }
 
 const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
@@ -65,6 +68,7 @@ export function sanitise(raw: unknown): Settings {
     autoPlay: typeof r.autoPlay === 'boolean' ? r.autoPlay : d.autoPlay,
     clickToListen: typeof r.clickToListen === 'boolean' ? r.clickToListen : d.clickToListen,
     cursorColor: CURSOR_COLORS.includes(r.cursorColor as CursorColor) ? (r.cursorColor as CursorColor) : d.cursorColor,
+    skipClutter: typeof r.skipClutter === 'boolean' ? r.skipClutter : d.skipClutter,
   }
 }
 

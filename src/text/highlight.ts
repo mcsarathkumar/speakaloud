@@ -29,15 +29,17 @@ export class Highlighter {
     } catch { /* styling is best effort */ }
   }
 
-  show(range: Range | undefined): void {
+  /** Highlights all the ranges of one sentence; ranges whose text left the page are left out. */
+  show(ranges: Range[] | undefined): void {
     try {
       if (!this.registry || !this.HighlightCls) return
-      if (!range || range.collapsed || !range.startContainer.isConnected || !range.endContainer.isConnected) {
+      const live = (ranges ?? []).filter((r) => !r.collapsed && r.startContainer.isConnected && r.endContainer.isConnected)
+      if (!live.length) {
         this.clear()
         return
       }
-      this.registry.set(NAME, new this.HighlightCls(range))
-      if (this.opts.followScroll) this.follow(range)
+      this.registry.set(NAME, new this.HighlightCls(...live))
+      if (this.opts.followScroll) this.follow(live[0]!, live[live.length - 1]!)
     } catch { /* never break playback over highlighting */ }
   }
 
@@ -45,12 +47,13 @@ export class Highlighter {
     try { this.registry?.delete(NAME) } catch { /* ignore */ }
   }
 
-  private follow(range: Range): void {
-    const r = range.getBoundingClientRect()
-    if (!r.top && !r.bottom && !r.left && !r.right) return // no layout
+  private follow(first: Range, last: Range): void {
+    const a = first.getBoundingClientRect()
+    const b = last === first ? a : last.getBoundingClientRect()
+    if (![a, b].some((r) => r.top || r.bottom || r.left || r.right)) return // no layout
     const vh = this.win.innerHeight
-    if (r.top >= vh * 0.2 && r.bottom <= vh * 0.8) return
-    const el = range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement
+    if (a.top >= vh * 0.2 && b.bottom <= vh * 0.8) return
+    const el = first.startContainer.nodeType === 1 ? (first.startContainer as Element) : first.startContainer.parentElement
     el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
   }
 }

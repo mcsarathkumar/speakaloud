@@ -1,23 +1,26 @@
 import type { ErrorInfo, SentenceItem } from '../shared/types'
 import { segmentText } from './segment'
+import { isBaseSkipped, isBlockElement, isCitation, isClutter, referenceSectionElements } from './skip-rules'
 
-export interface ReaderDoc { title: string; items: SentenceItem[]; ranges: Range[] } // ranges[i] belongs to items[i]
+/** ranges[i] and blocks[i] belong to items[i]; a sentence has one Range per stretch between skipped elements. */
+export interface ReaderDoc { title: string; items: SentenceItem[]; ranges: Range[][]; blocks: Element[] }
+export interface ExtractOptions { skipClutter?: boolean } // default true
 
 const BLOCKS = 'div, p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dd, td'
-const SKIP = 'nav, aside, footer, form, script, style, noscript, pre, button, select, textarea, [aria-hidden="true"], ' +
-  '[role="navigation"], [role="banner"], [role="complementary"], [role="contentinfo"], [role="search"]'
 
-/** A slice [from, to) of a text node that belongs to the readable text. */
-interface Piece { node: Text; from: number; to: number }
+/** A slice [from, to) of a text node that belongs to the readable text. `cut` changes after a skipped inline element. */
+interface Piece { node: Text; from: number; to: number; cut: number }
+interface Group { block: Element; pieces: Piece[] }
 
-function isHidden(el: Element): boolean {
-  if (typeof el.checkVisibility === 'function') return !el.checkVisibility({ visibilityProperty: true })
-  if (el.hasAttribute('hidden')) return true
-  const cs = el.ownerDocument.defaultView?.getComputedStyle(el)
-  return cs?.display === 'none' || cs?.visibility === 'hidden'
+type Skip = (el: Element) => boolean
+
+/** Page mode leaves out citations, clutter and reference sections; a selection only citations and edit links. */
+function skipRule(root: Node, mode: 'page' | 'selection', opts: ExtractOptions): Skip {
+  if (opts.skipClutter === false) return isBaseSkipped
+  if (mode === 'selection') return (el) => isBaseSkipped(el) || isCitation(el) || el.matches('.mw-editsection')
+  const references = referenceSectionElements(root as Element)
+  return (el) => references.has(el) || isBaseSkipped(el) || isCitation(el) || isClutter(el)
 }
-
-const isSkipped = (el: Element) => el.matches(SKIP) || isHidden(el)
 
 const noText = (message: string): { error: ErrorInfo } => ({ error: { kind: 'no-text', message } })
 
@@ -26,24 +29,27 @@ const noText = (message: string): { error: ErrorInfo } => ({ error: { kind: 'no-
  * Blocks are p, li, h1-h6, blockquote, figcaption, dd, td and also div (so div-only pages are not
  * silently empty). Nested blocks (<li><p>, <blockquote><p>, <div><div>) are never read twice: every
  * text node belongs only to its nearest block ancestor, so an outer block only keeps its own direct
- * text. <br> is a run boundary (like a skipped element), so words are never joined across it and
- * br-separated lines become separate sentences. Groups are in document order.
+ * text. <br> is a run boundary (like a skipped block element), so words are never joined across it and
+ * br-separated lines become separate sentences. A skipped inline element does not end the run: it only starts a new
+ * Range, so no Range covers it. Groups are in document order.
  */
-function collectBlocks(root: Node, doc: Document, within?: Range): Piece[][] {
+function collectBlocks(root: Node, doc: Document, isSkipped: Skip, within?: Range): Group[] {
   const walker = doc.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
     acceptNode: (n) => {
       if (n.nodeType !== 1) return NodeFilter.FILTER_ACCEPT
       if ((n as Element).localName === 'br') { gen++; return NodeFilter.FILTER_ACCEPT } // a line break ends the current run
       if (!isSkipped(n as Element)) return NodeFilter.FILTER_ACCEPT
-      gen++ // a skipped element interrupts the block's text: later text must not share a Range with earlier text
+      if (isBlockElement(n as Element)) gen++ // a skipped block ends the run
+      else cut++ // a skipped inline element: the sentence goes on, in another Range
       return NodeFilter.FILTER_REJECT
     },
   })
-  // A group is a run of pieces that is contiguous in the document, so one Range per sentence never covers skipped
-  // or nested-block text. `gen` bumps at every interruption (skipped element, or switching to another block).
+  // A group is a run of one block's text. `gen` bumps at every interruption that ends a sentence (<br>, skipped block,
+  // or switching to another block); `cut` bumps where only the Range must break.
   let gen = 0
+  let cut = 0
   let lastBlock: Element | undefined
-  const out: Piece[][] = []
+  const out: Group[] = []
   const current = new Map<Element, { gen: number; pieces: Piece[] }>()
   const consider = (node: Text) => {
     let from = 0
@@ -67,58 +73,67 @@ function collectBlocks(root: Node, doc: Document, within?: Range): Piece[][] {
     if (!g || g.gen !== gen) {
       g = { gen, pieces: [] }
       current.set(block, g)
-      out.push(g.pieces)
+      out.push({ block, pieces: g.pieces })
     }
-    g.pieces.push({ node, from, to })
+    g.pieces.push({ node, from, to, cut })
   }
   if (root.nodeType === 3) consider(root as Text)
   else for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeType === 3) consider(n as Text)
   return out
 }
 
-/** Map a [start, end) offset in the concatenated piece text to a DOM Range. */
-function toRange(doc: Document, pieces: Piece[], start: number, end: number): Range {
-  const range = doc.createRange()
+/** Map a [start, end) offset in the concatenated piece text to DOM Ranges, one per stretch without a skipped element. */
+function toRanges(doc: Document, pieces: Piece[], start: number, end: number): Range[] {
+  const ranges: Range[] = []
   let pos = 0
-  let gotStart = false
+  let cut: number | undefined
   for (const p of pieces) {
     const len = p.to - p.from
-    if (!gotStart && start < pos + len) { range.setStart(p.node, p.from + start - pos); gotStart = true }
-    if (gotStart && end <= pos + len) { range.setEnd(p.node, p.from + end - pos); break } // end at a boundary stays in the earlier node
+    if (start < pos + len && end > pos) { // a boundary offset stays in the earlier node
+      if (p.cut !== cut) {
+        const range = doc.createRange()
+        range.setStart(p.node, p.from + Math.max(0, start - pos))
+        ranges.push(range)
+        cut = p.cut
+      }
+      ranges[ranges.length - 1]!.setEnd(p.node, p.from + Math.min(len, end - pos))
+    }
     pos += len
   }
-  return range
+  return ranges.filter((r) => /\S/.test(r.toString())) // only whitespace between two skipped elements: nothing to show
 }
 
-function build(doc: Document, groups: Piece[][]): ReaderDoc | { error: ErrorInfo } {
+function build(doc: Document, groups: Group[]): ReaderDoc {
   const locale = doc.documentElement.lang || undefined
   const items: SentenceItem[] = []
-  const ranges: Range[] = []
+  const ranges: Range[][] = []
+  const blocks: Element[] = []
   let paragraph = 0
-  for (const pieces of groups) {
+  for (const { block, pieces } of groups) {
     const raw = pieces.map((p) => p.node.data.slice(p.from, p.to)).join('')
     const segs = segmentText(raw, { locale })
     if (!segs.length) continue
     for (const s of segs) {
       items.push({ id: items.length, text: s.text, paragraph })
-      ranges.push(toRange(doc, pieces, s.start, s.end))
+      ranges.push(toRanges(doc, pieces, s.start, s.end))
+      blocks.push(block)
     }
     paragraph++
   }
-  return { title: doc.title, items, ranges }
+  return { title: doc.title, items, ranges, blocks }
 }
 
-export function extractPage(doc: Document): ReaderDoc | { error: ErrorInfo } {
+export function extractPage(doc: Document, opts: ExtractOptions = {}): ReaderDoc | { error: ErrorInfo } {
   const root = doc.querySelector('article') ?? doc.querySelector('main, [role="main"]') ?? doc.body
-  const result = root ? build(doc, collectBlocks(root, doc)) : { title: doc.title, items: [], ranges: [] }
-  return 'error' in result || result.items.length ? result : noText('Nothing to read on this page.')
+  const result = root ? build(doc, collectBlocks(root, doc, skipRule(root, 'page', opts))) : undefined
+  return result?.items.length ? result : noText('Nothing to read on this page.')
 }
 
-export function extractSelection(doc: Document): ReaderDoc | { error: ErrorInfo } {
+export function extractSelection(doc: Document, opts: ExtractOptions = {}): ReaderDoc | { error: ErrorInfo } {
   const sel = doc.getSelection()
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return noText('Select some text first.')
   const range = sel.getRangeAt(0)
   const c = range.commonAncestorContainer
-  const result = build(doc, collectBlocks(c, doc, range))
-  return 'error' in result || result.items.length ? result : noText('Select some text first.')
+  const result = build(doc, collectBlocks(c, doc, skipRule(c, 'selection', opts), range))
+  return result.items.length ? result : noText('Select some text first.')
 }
