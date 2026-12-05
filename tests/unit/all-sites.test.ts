@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { syncAllSites, watchAllSites } from '../../src/background/all-sites'
 import { CONTENT_SCRIPT } from '../../src/background/tabs'
-import { saveAllSites, saveSite } from '../../src/shared/site-settings'
+import { loadAllSites, saveAllSites, saveSite } from '../../src/shared/site-settings'
 import { FakeEvent, installChromeFake } from '../support/chrome-fake'
 
 const fake = installChromeFake()
@@ -17,7 +17,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((r) =
 const grant = () => void perms().granted.add('<all_urls>')
 
 const SCRIPT = {
-  id: 'openspeech-all', js: [CONTENT_SCRIPT], matches: ['<all_urls>'], runAt: 'document_idle', allFrames: false,
+  id: 'openspeech-all', js: [CONTENT_SCRIPT], matches: ['http://*/*', 'https://*/*'], runAt: 'document_idle', allFrames: false,
 }
 
 beforeEach(() => {
@@ -88,6 +88,30 @@ describe('watchAllSites', () => {
     expect(registered()).toEqual([])
     fire()
     await flush()
+    expect(registered()).toEqual([SCRIPT])
+  })
+
+  it('a removed <all_urls> turns the flag off, so a later grant (e.g. for a PDF) does not turn the mode on', async () => {
+    grant()
+    await saveAllSites(true)
+    watchAllSites()
+    perms().granted.clear()
+    perms().onRemoved.dispatch()
+    await flush()
+    expect(await loadAllSites()).toBe(false)
+    grant()
+    perms().onAdded.dispatch()
+    await flush()
+    expect(registered()).toEqual([])
+  })
+
+  it('removing another permission keeps the mode while <all_urls> is held', async () => {
+    grant()
+    await saveAllSites(true)
+    watchAllSites()
+    perms().onRemoved.dispatch()
+    await flush()
+    expect(await loadAllSites()).toBe(true)
     expect(registered()).toEqual([SCRIPT])
   })
 

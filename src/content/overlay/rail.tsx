@@ -5,6 +5,7 @@ import { useEffect, useState } from 'preact/hooks'
 import { Icon } from '../../ui-kit/icons'
 import { IconButton } from '../../ui-kit/components/IconButton'
 import type { PlaybackStatus } from '../../shared/types'
+import { byUser } from './by-user'
 
 export interface RailProps {
   status: PlaybackStatus
@@ -25,17 +26,17 @@ export function Rail(p: RailProps): JSX.Element {
   return (
     <div class="os-rail" role="toolbar" aria-label="openspeech reader" aria-orientation="vertical">
       <span class="os-rail__main" data-busy={p.status === 'loading'}>
-        <IconButton icon={busy ? 'pause' : 'play'} label={busy ? 'Pause' : 'Play'} variant="accent" onClick={p.onToggle} />
+        <IconButton icon={busy ? 'pause' : 'play'} label={busy ? 'Pause' : 'Play'} variant="accent" onClick={byUser(p.onToggle)} />
       </span>
-      <IconButton icon="skip-back" label="Previous sentence" disabled={!p.loaded} onClick={p.onPrev} />
-      <IconButton icon="skip-forward" label="Next sentence" disabled={!p.loaded} onClick={p.onNext} />
+      <IconButton icon="skip-back" label="Previous sentence" disabled={!p.loaded} onClick={byUser(p.onPrev)} />
+      <IconButton icon="skip-forward" label="Next sentence" disabled={!p.loaded} onClick={byUser(p.onNext)} />
       <span class="os-rail__rule" />
-      <button type="button" class="os-rail__speed" aria-label={`Speed: ${speed}`} title="Speed" onClick={p.onOpenPanel}>
+      <button type="button" class="os-rail__speed" aria-label={`Speed: ${speed}`} title="Speed" onClick={byUser(p.onOpenPanel)}>
         {speed}
       </button>
-      <IconButton icon="settings" label="Settings" onClick={p.onOpenPanel} />
+      <IconButton icon="settings" label="Settings" onClick={byUser(p.onOpenPanel)} />
       <span class="os-rail__rule" />
-      <IconButton icon="x" label="Close" onClick={p.onClose} />
+      <IconButton icon="x" label="Close" onClick={byUser(p.onClose)} />
     </div>
   )
 }
@@ -51,7 +52,7 @@ export function RailDock({ collapsed, ...rail }: RailProps & { collapsed: boolea
   return (
     <>
       {open && <Rail {...rail} />}
-      <button type="button" class="os-rail-toggle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" class="os-rail-toggle" aria-label={label} title={label} aria-expanded={open} onClick={byUser(() => setOpen(!open))}>
         <Icon name={open ? 'chevron-down' : 'ellipsis'} size={20} />
       </button>
     </>
@@ -62,7 +63,7 @@ export function Notice(p: { message: string; onDismiss(): void }): JSX.Element {
   return (
     <div class="os-notice">
       <span role="alert">{p.message}</span>
-      <IconButton icon="x" label="Dismiss" size="sm" onClick={p.onDismiss} />
+      <IconButton icon="x" label="Dismiss" size="sm" onClick={byUser(p.onDismiss)} />
     </div>
   )
 }

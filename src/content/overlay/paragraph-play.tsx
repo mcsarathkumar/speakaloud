@@ -3,6 +3,7 @@ import type { JSX } from 'preact'
 import { BLOCKS, type ReaderDoc } from '../../text/extract'
 import { Icon } from '../../ui-kit/icons'
 import { rectsOf } from './bands'
+import { byUser } from './by-user'
 import type { PagePoint } from './pointer'
 
 const SIZE = 28
@@ -113,7 +114,7 @@ export function ParagraphPlay(p: { left: number; top: number; onClick(): void })
   return (
     <button
       type="button" class="os-para-play" aria-label="Play from this paragraph" title="Play from this paragraph"
-      style={{ left: `${p.left}px`, top: `${p.top}px` }} onClick={p.onClick}
+      style={{ left: `${p.left}px`, top: `${p.top}px` }} onClick={byUser(p.onClick)}
     >
       <Icon name="play" size={14} />
     </button>

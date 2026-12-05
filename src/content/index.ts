@@ -6,8 +6,9 @@
 // listener is dead and the old runtime's id is gone, so the next injection installs a fresh listener.
 import { loadSettings } from '../shared/settings'
 import { loadAllSites } from '../shared/site-settings'
-import { createContentHandler } from './handler'
+import { createContentHandler, mayShowByItself } from './handler'
 import { createOverlay, type Overlay } from './overlay/host'
+import { isTrusted } from './overlay/is-trusted'
 
 const FLAG = '__openspeechContent'
 const g = globalThis as { [FLAG]?: unknown }
@@ -35,9 +36,10 @@ if (!alive()) {
     async loadOptions() {
       return { skipClutter: (await loadSettings()).skipClutter }
     },
-    createOverlay() {
+    createOverlay(onClose) {
       overlay = createOverlay({
         win: window,
+        onClose,
         // Called inside the click: 'page/open-panel' needs the user gesture to reach the worker with it.
         send(msg) {
           try {
@@ -49,14 +51,12 @@ if (!alive()) {
       })
       return overlay
     },
-    async mayAutoShow() {
-      return window.top === window && (await loadAllSites())
-    },
+    mayAutoShow: () => mayShowByItself(window, loadAllSites),
   })
   void handler.autoShow()
   // Back/forward cache: the layer was dropped when the page was left, and no script is injected on the way back.
   window.addEventListener('pageshow', (e) => {
-    if (e.persisted) void handler.autoShow()
+    if (isTrusted(e) && e.persisted) void handler.autoShow()
   })
   runtime.onMessage.addListener((msg, _sender, sendResponse) => handler.handle(msg, sendResponse))
 }

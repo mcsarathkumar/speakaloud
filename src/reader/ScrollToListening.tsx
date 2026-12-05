@@ -6,7 +6,7 @@ import { Icon } from '../ui-kit/icons'
 
 /** `direction`: where the sentence is from here (the arrow points that way); down by default. */
 export function ScrollToListening(p: {
-  visible: boolean; onClick(): void; direction?: 'up' | 'down'; word?: string
+  visible: boolean; onClick(event: Event): void; direction?: 'up' | 'down'; word?: string
 }): JSX.Element | null {
   if (!p.visible) return null
   return (

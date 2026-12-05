@@ -1,10 +1,14 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createContentHandler } from '../../src/content/handler'
+import { createContentHandler, mayShowByItself } from '../../src/content/handler'
 import { createOverlay, type Overlay } from '../../src/content/overlay/host'
 import type { ReaderDoc } from '../../src/text/extract'
 import { installChromeFake } from '../support/chrome-fake'
+
+/** Stands in for a user's event where a test needs one (jsdom's own are all untrusted). */
+const real = vi.hoisted(() => ({ trust: false }))
+vi.mock('../../src/content/overlay/is-trusted', () => ({ isTrusted: (e: Event) => real.trust || e.isTrusted }))
 
 const html = readFileSync(resolve(process.cwd(), 'tests/fixtures/article.html'), 'utf8')
 
@@ -266,6 +270,74 @@ describe('showing by itself (all-sites mode)', () => {
     expect(layer.show).toHaveBeenCalledTimes(1)
   })
 
+  it('does not even extract a page with clearly too little text', async () => {
+    load(`<html><body><p>${'a'.repeat(299)}</p></body></html>`)
+    const walk = vi.spyOn(document, 'createTreeWalker')
+    await handler.autoShow()
+    expect(walk).not.toHaveBeenCalled()
+    walk.mockRestore()
+    expect(created).toBe(0)
+  })
+
+  it('the short-text bound lets through text without spaces, left to the word count', async () => {
+    load(`<html><body><article><p>${'これは長い文章です。'.repeat(160)}</p></article></body></html>`)
+    const walk = vi.spyOn(document, 'createTreeWalker')
+    await handler.autoShow()
+    expect(walk).toHaveBeenCalled()
+    walk.mockRestore()
+    expect(layer.show).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands its extraction to the preview instead of extracting twice; later previews are fresh', async () => {
+    load(words(200))
+    await handler.autoShow()
+    const build = layer.setPreview.mock.calls[0]![0]
+    const walk = vi.spyOn(document, 'createTreeWalker')
+    expect(build({ skipClutter: true })!.items.length).toBeGreaterThan(0)
+    expect(walk).not.toHaveBeenCalled()
+    build({ skipClutter: true })
+    expect(walk).toHaveBeenCalled()
+    walk.mockRestore()
+  })
+
+  it('extracts again when the preview wants other options than the check used', async () => {
+    load(words(200))
+    await handler.autoShow()
+    const walk = vi.spyOn(document, 'createTreeWalker')
+    layer.setPreview.mock.calls[0]![0]({ skipClutter: false })
+    expect(walk).toHaveBeenCalled()
+    walk.mockRestore()
+  })
+
+  it('a layer the user closed stays closed for this document; the toolbar button still shows it', async () => {
+    load(words(200))
+    let close = (): void => {}
+    handler = createContentHandler({
+      doc: document, loadOptions, mayAutoShow: async () => true,
+      createOverlay: (onClose) => { close = onClose; return layer },
+    })
+    await handler.autoShow()
+    close()
+    await handler.autoShow() // a back/forward cache restore
+    expect(layer.show).toHaveBeenCalledTimes(1)
+    await call({ type: 'content/show' })
+    expect(layer.show).toHaveBeenCalledTimes(2)
+    await handler.autoShow()
+    expect(layer.show).toHaveBeenCalledTimes(2)
+  })
+
+  it('may only show by itself in a top frame with the flag on', async () => {
+    const top = {} as { top: unknown }
+    top.top = top
+    const frame = { top }
+    const on = vi.fn(async () => true)
+    expect(await mayShowByItself(top, on)).toBe(true)
+    expect(await mayShowByItself(top, async () => false)).toBe(false)
+    on.mockClear()
+    expect(await mayShowByItself(frame, on)).toBe(false)
+    expect(on).not.toHaveBeenCalled()
+  })
+
   it('gives way to a message that arrived while it was deciding', async () => {
     load(words(200))
     const auto = handler.autoShow()
@@ -329,9 +401,14 @@ describe('content script install (src/content/index.ts)', () => {
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))
     await new Promise((r) => setTimeout(r, 0))
     expect(get).not.toHaveBeenCalled()
+    window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })) // the page's own
+    await new Promise((r) => setTimeout(r, 0))
+    expect(get).not.toHaveBeenCalled()
+    real.trust = true
     window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))
     await new Promise((r) => setTimeout(r, 0))
     expect(get).toHaveBeenCalled()
+    real.trust = false
     vi.unstubAllGlobals()
   })
 })

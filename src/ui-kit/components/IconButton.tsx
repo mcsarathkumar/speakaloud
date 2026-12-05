@@ -4,7 +4,7 @@ import { Icon, type IconName } from '../icons'
 export interface IconButtonProps {
   icon: IconName
   label: string
-  onClick(): void
+  onClick(event: Event): void
   disabled?: boolean
   pressed?: boolean
   /** A button that opens something: aria-haspopup, with `expanded` for whether it is open. */
@@ -30,7 +30,7 @@ export function IconButton(p: IconButtonProps): JSX.Element {
       aria-haspopup={p.hasPopup}
       aria-expanded={p.expanded}
       disabled={p.disabled}
-      onClick={() => { if (!p.disabled) p.onClick() }}
+      onClick={(e) => { if (!p.disabled) p.onClick(e) }}
     >
       <Icon name={p.icon} size={ICON_PX[size]} />
     </button>

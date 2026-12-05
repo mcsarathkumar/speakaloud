@@ -6,6 +6,9 @@ import type { PlaybackState } from '../../../src/shared/types'
 import { extractPage, type ReaderDoc } from '../../../src/text/extract'
 import { installChromeFake } from '../../support/chrome-fake'
 
+// jsdom's events are all untrusted: here they stand for the user's (see trust.test.tsx).
+vi.mock('../../../src/content/overlay/is-trusted', () => ({ isTrusted: () => true }))
+
 const fake = installChromeFake()
 let overlay: Overlay
 let sent: unknown[]
@@ -265,6 +268,22 @@ describe('follow-scroll', () => {
     press('Delta, scroll to listening')
     expect(scrollIntoView).toHaveBeenCalledTimes(1)
     expect(button(/scroll to listening/)).toBeUndefined()
+  })
+})
+
+describe('the rail\'s Close', () => {
+  it('tells whoever made the layer; hiding it otherwise does not', () => {
+    const onClose = vi.fn()
+    overlay.destroy()
+    overlay = createOverlay({ win: window, send: () => {}, onClose })
+    overlay.show()
+    overlay.hide()
+    expect(onClose).not.toHaveBeenCalled()
+    overlay.show()
+    return tick().then(() => {
+      press('Close')
+      expect(onClose).toHaveBeenCalledTimes(1)
+    })
   })
 })
 

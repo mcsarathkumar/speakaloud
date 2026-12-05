@@ -6,6 +6,7 @@ import type { PlaybackStatus } from '../../shared/types'
 import type { ReaderDoc } from '../../text/extract'
 import { Icon } from '../../ui-kit/icons'
 import { applyTheme, type ThemeSetting } from '../../ui-kit/theme'
+import { byUser } from './by-user'
 import css from './overlay.css?inline'
 
 const HOST = 'openspeech-listen'
@@ -107,7 +108,7 @@ export function createListenBar(win: Window) {
         <button
           type="button" class="os-listen"
           // The page may have put its title in something clickable: this click is ours alone.
-          onClick={(e) => { e.preventDefault(); e.stopPropagation(); view.onClick() }}
+          onClick={(e) => { e.preventDefault(); e.stopPropagation(); byUser(view.onClick)(e) }}
         >
           <Icon name={view.busy ? 'pause' : 'play'} size={16} />
           <span>{view.label}</span>

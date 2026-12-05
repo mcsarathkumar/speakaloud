@@ -5,6 +5,7 @@ import { isPlainClick } from '../../pdf/sentence-map'
 import type { ReaderDoc } from '../../text/extract'
 import { isOwnHost } from '../../text/skip-rules'
 import { rectsOf } from './bands'
+import { isTrusted } from './is-trusted'
 
 /** A click in one of these belongs to the page. */
 const INTERACTIVE = 'a, button, input, select, textarea, summary, label, video, audio, [contenteditable], ' +
@@ -126,6 +127,7 @@ export function attachPointer(win: Window, deps: PointerDeps): { cancel(): void;
     deps.onPoint(null)
   }
   const onClick = (e: Event): void => {
+    if (!isTrusted(e)) return // page script: no jump, and the user's waiting one stays
     cancel() // a second click within the delay: neither jumps
     const click = e as MouseEvent
     if (!isPlainClick(click, win.getSelection())) return

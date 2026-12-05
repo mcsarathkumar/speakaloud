@@ -79,6 +79,17 @@ test('listening bar, click to jump, links left alone, paragraph play and close',
   expect(box.y).toBeGreaterThanOrEqual(title.y + title.height)
   expect((await page.locator('article').boundingBox())!.y).toBeGreaterThanOrEqual(box.y + box.height)
 
+  // The page itself cannot start a read by clicking our buttons.
+  await page.evaluate(() => {
+    const press = (host: string, selector: string) =>
+      document.querySelector(host)!.shadowRoot!.querySelector<HTMLElement>(selector)!.click()
+    press('openspeech-listen', 'button')
+    press('openspeech-overlay', 'button[aria-label="Play"]')
+  })
+  await page.waitForTimeout(1000)
+  expect(inputs()).toEqual([])
+  expect(await readItems()).toBeUndefined()
+
   await bar(page).click()
   await expect.poll(() => inputs()[0], { timeout: 5000 }).toBe(ITEMS[0])
   await expect.poll(() => highlightText(page)).toBe(ITEMS[0])

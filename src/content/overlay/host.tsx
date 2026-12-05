@@ -13,6 +13,7 @@ import type { PlaybackStatus } from '../../shared/types'
 import type { ReaderDoc } from '../../text/extract'
 import { applyTheme } from '../../ui-kit/theme'
 import { createBands } from './bands'
+import { byUser } from './by-user'
 import { createSentenceFollow } from './follow-sentence'
 import css from './overlay.css?inline'
 import { createPageControls } from './page-controls'
@@ -33,7 +34,8 @@ export interface Overlay {
   destroy(): void
 }
 
-export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | PageRequest): void }): Overlay {
+/** `onClose`: the user closed the layer with the rail's Close. */
+export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | PageRequest): void; onClose?(): void }): Overlay {
   const { win, send } = deps
   const doc = win.document
   // A content script from before an extension reload leaves its (dead) host behind.
@@ -117,6 +119,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   function close(): void {
     if (loaded()) send({ type: 'cmd/stop' })
     hide()
+    deps.onClose?.()
   }
 
   function renderControls(): void {
@@ -136,7 +139,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
         {notice && <Notice message={notice} onDismiss={dismiss} />}
         <ScrollToListening
           visible={!!e} direction={e && e.top < 0 ? 'up' : 'down'} word={sentence ? firstWord(sentence) : undefined}
-          onClick={() => { follow.resume(); view.scrollTo() }}
+          onClick={byUser(() => { follow.resume(); view.scrollTo() })}
         />
       </>,
       controls,
@@ -208,7 +211,8 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     notice = null
     hide()
   }
-  win.addEventListener('pagehide', forget)
+  const onPageHide = byUser(forget)
+  win.addEventListener('pagehide', onPageHide)
 
   function apply(s: Settings): void {
     const first = settings === null
@@ -283,7 +287,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
       }
     },
     destroy() {
-      win.removeEventListener('pagehide', forget)
+      win.removeEventListener('pagehide', onPageHide)
       hide()
       unsubscribe()
       unwatch()

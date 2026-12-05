@@ -6,6 +6,9 @@ import type { PlaybackState } from '../../../src/shared/types'
 import { extractPage } from '../../../src/text/extract'
 import { installChromeFake } from '../../support/chrome-fake'
 
+// jsdom's events are all untrusted: here they stand for the user's (see trust.test.tsx).
+vi.mock('../../../src/content/overlay/is-trusted', () => ({ isTrusted: () => true }))
+
 const fake = installChromeFake()
 let overlay: Overlay
 let sent: unknown[]
