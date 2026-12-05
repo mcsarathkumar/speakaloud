@@ -288,6 +288,18 @@ describe('showing by itself (all-sites mode)', () => {
     expect(layer.show).toHaveBeenCalledTimes(1)
   })
 
+  it('does not even copy a page Readability does not take for an article, however many words it has', async () => {
+    load(`<html><body>${'<div><button>Open</button> Inbox row with a few words</div>'.repeat(60)}</body></html>`)
+    const copy = vi.spyOn(document, 'cloneNode')
+    const walk = vi.spyOn(document, 'createTreeWalker')
+    await handler.autoShow()
+    expect(copy).not.toHaveBeenCalled()
+    expect(walk).not.toHaveBeenCalled()
+    copy.mockRestore()
+    walk.mockRestore()
+    expect(created).toBe(0)
+  })
+
   it('does not even extract a page with clearly too little text', async () => {
     load(`<html><body><p>${'a'.repeat(299)}</p></body></html>`)
     const walk = vi.spyOn(document, 'createTreeWalker')

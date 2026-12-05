@@ -71,3 +71,37 @@ describe('how often the preview is extracted', () => {
     expect(build).toHaveBeenCalledTimes(4)
   })
 })
+
+describe('a slow extraction', () => {
+  /** Each build takes `took` ms of the fake clock and is stale at once. */
+  const slow = (took: number) => vi.fn(() => {
+    time += took
+    return docOf(document.createElement('p'))
+  })
+
+  it('is repeated by itself only after 20 times as long as it took', () => {
+    const build = slow(500)
+    const preview = createPreview(() => time)
+    preview.set(build)
+    preview.get(true)
+    expect(preview.gap()).toBe(10_000)
+    time += 9999
+    preview.get(true)
+    expect(build).toHaveBeenCalledTimes(1)
+    time += 1
+    preview.get(true)
+    expect(build).toHaveBeenCalledTimes(2)
+  })
+
+  it('a quick one keeps the usual interval, and a click does not wait', () => {
+    const build = slow(500)
+    const preview = createPreview(() => time)
+    preview.set(build)
+    preview.get(true)
+    preview.fresh(true)
+    expect(build).toHaveBeenCalledTimes(2)
+    build.mockImplementation(() => docOf(document.createElement('p')))
+    preview.fresh(true)
+    expect(preview.gap()).toBe(REBUILD_MS)
+  })
+})

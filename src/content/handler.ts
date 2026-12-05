@@ -1,5 +1,6 @@
 // Content-script message handling, free of chrome.* so it can be unit tested with jsdom.
 // Page text leaves the page only as the reply to 'content/extract' (to the extension's own worker).
+import { isProbablyReaderable } from '@mozilla/readability'
 import { wordsRemaining } from '../reader/math'
 import type { ContentResult, ExtractMode, PlaybackEvent } from '../shared/messages'
 import { extractPage, extractSelection, type ExtractOptions, type ReaderDoc } from '../text/extract'
@@ -77,6 +78,8 @@ export function createContentHandler(deps: ContentDeps) {
     try {
       if (closed || !(await deps.mayAutoShow?.())) return
       if ((deps.doc.body?.textContent?.length ?? 0) < AUTO_SHOW_CHARS) return
+      // A cheap look first: extraction copies the whole page, which is too much to do on every web app.
+      if (!isProbablyReaderable(deps.doc)) return
       const used = await options()
       if (asked !== before || closed) return
       const doc = extractPage(deps.doc, used)

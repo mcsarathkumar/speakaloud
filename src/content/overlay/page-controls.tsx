@@ -9,7 +9,7 @@ import type { createBands } from './bands'
 import { createListenBar, listenLabel, listenTitle } from './listen-bar'
 import { createParagraphHover, firstItem, ParagraphPlay, playPosition } from './paragraph-play'
 import { attachPointer, itemAtPoint, pageHandles, type PagePoint } from './pointer'
-import { createPreview, REBUILD_MS, type BuildPreview } from './preview'
+import { createPreview, type BuildPreview } from './preview'
 import { createRailSpace } from './rail-space'
 
 export interface PageControlsDeps {
@@ -159,7 +159,7 @@ export function createPageControls(deps: PageControlsDeps) {
           retry = null
           retries++
           deps.onRedraw()
-        }, REBUILD_MS)
+        }, preview.gap()) // no sooner: the preview would not be built again
       }
       const offered = site?.listeningBar ? page : null
       bar.update(
