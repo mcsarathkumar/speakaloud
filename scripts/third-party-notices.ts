@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path'
 
 /** Runtime dependencies bundled into dist/ (package.json "dependencies"). */
-export const BUNDLED = ['lucide-preact', 'pdfjs-dist', 'preact']
+export const BUNDLED = ['@mozilla/readability', 'lucide-preact', 'pdfjs-dist', 'preact']
 
 export function writeThirdPartyNotices(o: { root: string; outDir: string; packages?: string[] }): void {
   const packages = o.packages ?? BUNDLED
@@ -17,9 +17,9 @@ export function writeThirdPartyNotices(o: { root: string; outDir: string; packag
     if (!existsSync(pkgFile)) throw new Error(`third-party notices: ${name} is not installed (${pkgFile} missing)`)
     const pkg = JSON.parse(readFileSync(pkgFile, 'utf8')) as { version?: string; license?: string }
     if (!pkg.version || !pkg.license) throw new Error(`third-party notices: ${name} has no version or license in package.json`)
-    const licenseFile = path.join(dir, 'LICENSE')
-    if (!existsSync(licenseFile)) throw new Error(`third-party notices: ${name} has no LICENSE file (${licenseFile})`)
-    const target = `licenses/${name}-LICENSE.txt`
+    const licenseFile = ['LICENSE', 'LICENSE.md'].map((f) => path.join(dir, f)).find((f) => existsSync(f))
+    if (!licenseFile) throw new Error(`third-party notices: ${name} has no LICENSE or LICENSE.md file (${dir})`)
+    const target = `licenses/${name.replace('/', '-')}-LICENSE.txt` // a scoped name must not make a subfolder
     copyFileSync(licenseFile, path.join(o.outDir, target))
     sections.push(`${name} ${pkg.version}\nLicense: ${pkg.license}\nLicense text: ${target}\n`)
   }

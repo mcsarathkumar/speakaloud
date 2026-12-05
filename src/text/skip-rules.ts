@@ -24,7 +24,7 @@ function isHidden(el: Element): boolean {
 }
 
 /** Our own on-page hosts (<openspeech-…>): never read, whatever the settings. */
-const isOwnHost = (el: Element) => el.localName.startsWith('openspeech-')
+export const isOwnHost = (el: Element) => el.localName.startsWith('openspeech-')
 
 /** Never read: page furniture, hidden elements and our own hosts. */
 export const isBaseSkipped = (el: Element): boolean => isOwnHost(el) || el.matches(BASE_SKIP) || isHidden(el)

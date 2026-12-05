@@ -1,4 +1,5 @@
 import type { ErrorInfo, SentenceItem } from '../shared/types'
+import { articleElements } from './article-root'
 import { segmentText } from './segment'
 import { isBaseSkipped, isBlockElement, isCitation, isClutter, referenceSectionNodes } from './skip-rules'
 
@@ -127,10 +128,31 @@ function build(doc: Document, groups: Group[]): ReaderDoc {
   return { title: doc.title, items, ranges, blocks }
 }
 
+const textLength = (groups: Group[]) =>
+  groups.reduce((sum, g) => sum + g.pieces.reduce((n, p) => n + p.node.data.slice(p.from, p.to).replace(/\s/g, '').length, 0), 0)
+
+/**
+ * Only the blocks that are, or hold, an element of the Readability article, and the page's first h1. All of them when
+ * there is no article, or it would keep less than half of the text.
+ */
+function articleOnly(doc: Document, groups: Group[]): Group[] {
+  const kept = articleElements(doc)
+  if (!kept) return groups
+  const holders = new Set<Element>()
+  for (const element of kept) {
+    for (let el: Element | null = element; el && !holders.has(el); el = el.parentElement) holders.add(el)
+  }
+  const title = doc.querySelector('h1')
+  const article = groups.filter((g) => holders.has(g.block) || title?.contains(g.block))
+  return textLength(article) * 2 < textLength(groups) ? groups : article
+}
+
 export function extractPage(doc: Document, opts: ExtractOptions = {}): ReaderDoc | { error: ErrorInfo } {
   const root = doc.querySelector('article') ?? doc.querySelector('main, [role="main"]') ?? doc.body
-  const result = root ? build(doc, collectBlocks(root, doc, skipRule(root, 'page', opts))) : undefined
-  return result?.items.length ? result : noText('Nothing to read on this page.')
+  let groups = root ? collectBlocks(root, doc, skipRule(root, 'page', opts)) : []
+  if (opts.skipClutter !== false && groups.length) groups = articleOnly(doc, groups)
+  const result = build(doc, groups)
+  return result.items.length ? result : noText('Nothing to read on this page.')
 }
 
 export function extractSelection(doc: Document, opts: ExtractOptions = {}): ReaderDoc | { error: ErrorInfo } {

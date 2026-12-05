@@ -26,8 +26,10 @@ function fakeRoot(pkgs: Record<string, { version: string; license: string; text?
 }
 
 describe('writeThirdPartyNotices', () => {
-  it('ships every bundled runtime dependency: lucide-preact, pdfjs-dist and preact', () => {
-    expect(BUNDLED).toEqual(['lucide-preact', 'pdfjs-dist', 'preact'])
+  it('ships every bundled runtime dependency', () => {
+    const pkg = JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8')) as { dependencies: Record<string, string> }
+    expect(BUNDLED).toEqual(Object.keys(pkg.dependencies).sort())
+    expect(BUNDLED).toContain('@mozilla/readability')
   })
 
   it('copies each LICENSE into licenses/ and lists name, version, license id and path', () => {
@@ -62,6 +64,18 @@ describe('writeThirdPartyNotices', () => {
     expect(readFileSync(path.join(a, 'THIRD_PARTY_NOTICES.txt'))).toEqual(readFileSync(path.join(b, 'THIRD_PARTY_NOTICES.txt')))
   })
 
+  it('takes a LICENSE.md and flattens a scoped package name', () => {
+    const root = fakeRoot({ '@scope/alpha': { version: '1.0.0', license: 'Apache-2.0' } })
+    writeFileSync(path.join(root, 'node_modules/@scope/alpha/LICENSE.md'), 'SCOPED TEXT')
+    const out = path.join(root, 'out')
+    mkdirSync(out)
+    writeThirdPartyNotices({ root, outDir: out, packages: ['@scope/alpha'] })
+    expect(readFileSync(path.join(out, 'licenses/@scope-alpha-LICENSE.txt'), 'utf8')).toBe('SCOPED TEXT')
+    const notices = readFileSync(path.join(out, 'THIRD_PARTY_NOTICES.txt'), 'utf8')
+    expect(notices).toContain('@scope/alpha 1.0.0')
+    expect(notices).toContain('licenses/@scope-alpha-LICENSE.txt')
+  })
+
   it('throws, naming the package, when a license file is missing', () => {
     const root = fakeRoot({ alpha: { version: '1.0.0', license: 'MIT' } })
     const out = path.join(root, 'out')
@@ -80,10 +94,11 @@ describe('writeThirdPartyNotices', () => {
 // Checks the real build output; skipped when dist/ has not been built (run `npm run build` first).
 describe.skipIf(!existsSync(path.join(DIST, 'manifest.json')))('built dist/', () => {
   it('ships the third-party licenses and notices', () => {
-    for (const f of ['licenses/lucide-preact-LICENSE.txt', 'licenses/pdfjs-dist-LICENSE.txt', 'licenses/preact-LICENSE.txt', 'THIRD_PARTY_NOTICES.txt']) {
+    for (const f of ['licenses/@mozilla-readability-LICENSE.txt', 'licenses/lucide-preact-LICENSE.txt', 'licenses/pdfjs-dist-LICENSE.txt', 'licenses/preact-LICENSE.txt', 'THIRD_PARTY_NOTICES.txt']) {
       expect(existsSync(path.join(DIST, f)), `dist/${f} is missing: rebuild with \`npm run build\``).toBe(true)
     }
     const notices = readFileSync(path.join(DIST, 'THIRD_PARTY_NOTICES.txt'), 'utf8')
+    expect(notices).toMatch(/@mozilla\/readability \d+\.\d+\.\d+/)
     expect(notices).toMatch(/pdfjs-dist \d+\.\d+\.\d+/)
     expect(notices).toContain('License: Apache-2.0')
     expect(notices).toMatch(/lucide-preact \d+\.\d+\.\d+/)
