@@ -22,6 +22,25 @@ export function listenLabel(page: ReaderDoc, speed: number, status: PlaybackStat
   return `Listen · ${minutes} min`
 }
 
+/** Whether `el` puts its children beside each other: a flex row, or a grid not known to be a single column. */
+function inRows(style: CSSStyleDeclaration): boolean {
+  if (style.display === 'flex' || style.display === 'inline-flex') return !style.flexDirection.startsWith('column')
+  if (style.display !== 'grid' && style.display !== 'inline-grid') return false
+  return !/^[\d.]+px$/.test(style.gridTemplateColumns.trim())
+}
+
+/**
+ * What the bar goes after: the title, or the link around it, or the title row holding it (a bar inside a row would
+ * squeeze in beside the title). Never <body> itself.
+ */
+function titleAnchor(win: Window, title: Element): Element {
+  let anchor = title.closest('a') ?? title
+  for (let p = anchor.parentElement; p && p !== win.document.body && inRows(win.getComputedStyle(p)); p = p.parentElement) {
+    anchor = p
+  }
+  return anchor
+}
+
 export interface BarView { label: string; busy: boolean; onClick(): void }
 
 export function createListenBar(win: Window) {
@@ -40,10 +59,10 @@ export function createListenBar(win: Window) {
   let untheme = (): void => {}
 
   return {
-    /** Puts the bar after `title` (after the link around it, if any), or takes it out of the page when null. */
+    /** Puts the bar under `title` (see titleAnchor), or takes it out of the page when null. */
     update(title: Element | null, view: BarView | null): void {
       if (!title || !view) return host.remove()
-      const anchor = title.closest('a') ?? title
+      const anchor = titleAnchor(win, title)
       if (anchor.nextSibling !== host) anchor.after(host)
       render(
         <button

@@ -17,7 +17,7 @@ import { createSentenceFollow } from './follow-sentence'
 import css from './overlay.css?inline'
 import { createPageControls } from './page-controls'
 import type { BuildPreview } from './preview'
-import { Notice, Rail } from './rail'
+import { Notice, RailDock } from './rail'
 import { createWordClock, subRanges } from './word'
 
 const HOST = 'openspeech-overlay'
@@ -95,6 +95,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     },
     onToggle: () => toggle(),
     onChange: () => renderControls(),
+    onRedraw: () => redraw(),
   })
 
   function toggle(): void {
@@ -121,7 +122,8 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     const e = follow.paused && following() && loaded() ? view.extent() : null
     render(
       <>
-        <Rail
+        <RailDock
+          collapsed={page.crowded()}
           status={status} loaded={loaded()} speed={(settings ?? DEFAULT_SETTINGS).speed}
           onToggle={toggle} onPrev={() => move('cmd/prev')} onNext={() => move('cmd/next')}
           onOpenPanel={() => send({ type: 'page/open-panel' })} onClose={close}
@@ -159,6 +161,11 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     })
   }
   const scrollOptions = { capture: true, passive: true }
+  /** A new width (the side panel opening) also decides whether the rail still has room, with or without a read. */
+  const onResize = (): void => {
+    remeasure()
+    if (current === null && !page.active()) renderControls()
+  }
 
   function show(): void {
     if (!host.isConnected) doc.documentElement.append(host)
@@ -167,7 +174,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     detach = follow.attach()
     page.attach()
     win.addEventListener('scroll', remeasure, scrollOptions)
-    win.addEventListener('resize', remeasure)
+    win.addEventListener('resize', onResize)
     redraw()
   }
 
@@ -177,7 +184,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     detach = null
     page.detach()
     win.removeEventListener('scroll', remeasure, scrollOptions)
-    win.removeEventListener('resize', remeasure)
+    win.removeEventListener('resize', onResize)
     if (frame !== null) win.cancelAnimationFrame(frame)
     frame = null
     follow.resume()

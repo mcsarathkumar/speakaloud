@@ -180,6 +180,8 @@ describe('click to jump', () => {
     '<a href="#y">x</a>', '<button>x</button>', '<input>', '<select></select>', '<textarea></textarea>',
     '<details><summary>x</summary></details>', '<label>x</label>', '<video></video>', '<audio></audio>',
     '<span contenteditable="true">x</span>', '<span role="button">x</span>', '<span role="link">x</span>',
+    '<span role="tab">x</span>', '<span role="menuitem">x</span>', '<span role="checkbox">x</span>',
+    '<span role="switch">x</span>', '<span role="option">x</span>', '<span onclick="void 0">x</span>',
   ])('not inside %s', async (markup) => {
     const box = document.createElement('span')
     box.innerHTML = markup
@@ -189,6 +191,31 @@ describe('click to jump', () => {
     target.append(inner)
     await clickGamma(undefined, inner)
     expect(sent).toEqual([])
+  })
+
+  it('not when the page removed what was clicked, uncovering text the user did not click', async () => {
+    const cover = document.createElement('div')
+    document.body.append(cover) // e.g. a dropdown lying over the paragraph
+    cover.addEventListener('click', () => cover.remove())
+    await clickGamma(undefined, cover)
+    expect(cover.isConnected).toBe(false)
+    expect(sent).toEqual([])
+  })
+
+  it('not on something outside the sentence\'s block, even if it stays', async () => {
+    const cover = document.createElement('div')
+    document.body.append(cover)
+    await clickGamma(undefined, cover)
+    expect(sent).toEqual([])
+  })
+
+  it('an onclick on <body> or <html> (an old touch workaround) does not switch click-to-jump off', async () => {
+    document.body.setAttribute('onclick', '')
+    document.documentElement.setAttribute('onclick', '')
+    await clickGamma()
+    document.body.removeAttribute('onclick')
+    document.documentElement.removeAttribute('onclick')
+    expect(sent).toEqual([{ type: 'cmd/jump', index: 2 }])
   })
 
   it('not when the page prevented it', async () => {

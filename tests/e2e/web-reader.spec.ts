@@ -144,3 +144,35 @@ test('paragraph play with nothing loaded reads the page from that paragraph', as
   await expect.poll(() => highlightSize(page)).toBe(0)
   expect(errors).toEqual([])
 })
+
+test('a narrow window folds the rail into one button; a flex title row keeps its shape', async () => {
+  h = await launchWithExtension()
+  const page = await h.context.newPage()
+  await page.setViewportSize({ width: 420, height: 720 })
+  const url = h.pageUrl('wiki-like.html')
+  await page.goto(url)
+  await page.addStyleTag({ content: '.page { padding: 8px !important } header { display: flex } .infobox { display: none }' })
+  await h.sw.evaluate(async (u) => {
+    const tab = (await chrome.tabs.query({})).find((t) => t.url === u)!
+    const hook = (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech
+    hook.onActionClicked({ id: tab.id!, url: u })
+  }, url)
+
+  const show = page.getByRole('button', { name: 'Show player controls' })
+  await expect(show).toBeVisible()
+  await expect(rail(page)).toHaveCount(0)
+  const header = (await page.locator('header').boundingBox())!
+  expect((await bar(page).boundingBox())!.y).toBeGreaterThanOrEqual(header.y + header.height)
+
+  await show.click()
+  await expect(rail(page)).toBeVisible()
+  const whole = (await rail(page).boundingBox())!
+  const toggle = page.getByRole('button', { name: 'Hide player controls' })
+  expect(whole.y + whole.height).toBeLessThanOrEqual((await toggle.boundingBox())!.y)
+  await toggle.click()
+  await expect(rail(page)).toHaveCount(0)
+
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await expect(rail(page)).toBeVisible()
+  await expect(page.locator('.os-rail-toggle')).toHaveCount(0)
+})

@@ -1,5 +1,8 @@
-// The control rail at the right edge of the page, and the message beside it when a read failed. Props-driven.
+// The control rail at the right edge of the page (folded into one button when it would cover text), and the message
+// beside it when a read failed. Props-driven.
 import type { JSX } from 'preact'
+import { useEffect, useState } from 'preact/hooks'
+import { Icon } from '../../ui-kit/icons'
 import { IconButton } from '../../ui-kit/components/IconButton'
 import type { PlaybackStatus } from '../../shared/types'
 
@@ -34,6 +37,24 @@ export function Rail(p: RailProps): JSX.Element {
       <span class="os-rail__rule" />
       <IconButton icon="x" label="Close" onClick={p.onClose} />
     </div>
+  )
+}
+
+/** The rail, or, `collapsed`, a button at the bottom right that opens and closes it. */
+export function RailDock({ collapsed, ...rail }: RailProps & { collapsed: boolean }): JSX.Element {
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!collapsed) setOpen(false)
+  }, [collapsed])
+  if (!collapsed) return <Rail {...rail} />
+  const label = open ? 'Hide player controls' : 'Show player controls'
+  return (
+    <>
+      {open && <Rail {...rail} />}
+      <button type="button" class="os-rail-toggle" aria-label={label} title={label} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name={open ? 'chevron-down' : 'ellipsis'} size={20} />
+      </button>
+    </>
   )
 }
 

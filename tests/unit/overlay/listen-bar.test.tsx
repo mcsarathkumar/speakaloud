@@ -110,6 +110,81 @@ describe('the listening bar', () => {
     expect(bar()).not.toBeNull()
   })
 
+  const beside = () => bar()!.previousElementSibling!.id
+
+  it.each(['flex', 'inline-flex', 'grid', 'inline-grid'])('goes after a %s title row, not into it', async (display) => {
+    await mount(`<div id="row" style="display: ${display}"><h1>Title</h1><button>Languages</button></div><p>Body.</p>`)
+    expect(beside()).toBe('row')
+  })
+
+  it('climbs out of nested rows', async () => {
+    await mount('<div id="outer" style="display: flex"><div style="display: grid"><h1>Title</h1></div><span>x</span></div><p>Body.</p>')
+    expect(beside()).toBe('outer')
+  })
+
+  it('stops at <body>, whatever its display', async () => {
+    document.body.style.display = 'flex'
+    await mount('<h1 id="t">Title</h1><p>Body.</p>')
+    expect(beside()).toBe('t')
+    expect(bar()!.parentElement).toBe(document.body)
+    document.body.style.display = ''
+  })
+
+  it.each([
+    ['a flex column', 'display: flex; flex-direction: column'],
+    ['a one-column grid', 'display: grid; grid-template-columns: 600px'],
+  ])('stays under the title in %s, which is no title row (climbing would put it after the text)', async (_n, style) => {
+    await mount(`<main style="${style}"><h1 id="t">Title</h1><p>Body.</p></main>`)
+    expect(beside()).toBe('t')
+  })
+
+  it('appears when content arrives after content/show, without any user action', async () => {
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div id="app"></div>'
+    sent = []
+    overlay = createOverlay({ win: window, send: (m) => void sent.push(m) })
+    overlay.show()
+    overlay.setPreview(build)
+    await vi.advanceTimersByTimeAsync(100)
+    document.querySelector('#app')!.innerHTML = PAGE
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(bar()).toBeNull()
+    expect(build).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1500)
+    expect(button().textContent).toBe('Listen · 3 min')
+    vi.useRealTimers()
+  })
+
+  it('gives up retrying a page that stays empty, and the pointer can still bring it later', async () => {
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div id="app"></div>'
+    overlay = createOverlay({ win: window, send: () => {} })
+    overlay.show()
+    overlay.setPreview(build)
+    await vi.advanceTimersByTimeAsync(120_000)
+    const tries = build.mock.calls.length
+    expect(tries).toBeGreaterThan(1)
+    expect(tries).toBeLessThanOrEqual(6)
+    document.querySelector('#app')!.innerHTML = PAGE
+    document.querySelector('p')!.dispatchEvent(new MouseEvent('pointermove', { bubbles: true }))
+    await vi.advanceTimersByTimeAsync(100)
+    expect(button().textContent).toBe('Listen · 3 min')
+    vi.useRealTimers()
+  })
+
+  it('stops retrying once the layer is hidden', async () => {
+    vi.useFakeTimers()
+    document.body.innerHTML = '<div></div>'
+    overlay = createOverlay({ win: window, send: () => {} })
+    overlay.show()
+    overlay.setPreview(build)
+    await vi.advanceTimersByTimeAsync(100)
+    overlay.hide()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(build).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
+  })
+
   it('takes the theme setting', async () => {
     await mount()
     await saveSettings({ theme: 'dark' })

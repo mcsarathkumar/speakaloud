@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOverlay, type Overlay } from '../../../src/content/overlay/host'
 import type { PlaybackEvent } from '../../../src/shared/messages'
 import { saveSettings } from '../../../src/shared/settings'
@@ -44,7 +44,10 @@ beforeEach(async () => {
   document.documentElement.querySelectorAll('openspeech-overlay, openspeech-listen').forEach((e) => e.remove())
   await mount()
 })
-afterEach(() => overlay.destroy())
+afterEach(() => {
+  overlay.destroy()
+  vi.restoreAllMocks()
+})
 
 describe('paragraph play', () => {
   it('hovering a paragraph shows one button left of its first line', async () => {
@@ -142,6 +145,8 @@ describe('paragraph play', () => {
   it('a preview whose blocks left the page is rebuilt on next use', async () => {
     await move(para(1), at(2, 3))
     document.body.innerHTML = PAGE // the page re-rendered: every block is new
+    const later = Date.now() + 5000 // automatic rebuilds are spaced out
+    vi.spyOn(Date, 'now').mockReturnValue(later)
     await move(para(1), at(2, 3))
     expect(play()).not.toBeNull()
     play()!.click()

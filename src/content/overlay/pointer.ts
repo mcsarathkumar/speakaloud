@@ -8,7 +8,9 @@ import { rectsOf } from './bands'
 
 /** A click in one of these belongs to the page. */
 const INTERACTIVE = 'a, button, input, select, textarea, summary, label, video, audio, [contenteditable], ' +
-  '[role="button"], [role="link"]'
+  '[role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], ' +
+  // Not on <body> or <html>: an empty onclick there is an old touch workaround, and would cover the whole page.
+  '[role="option"], [onclick]:not(body, html)'
 /** How far outside a text box the point may be: between the letters' box and the line's edge. */
 const SLACK_X = 2
 const SLACK_Y = 4
@@ -119,11 +121,13 @@ export function attachPointer(win: Window, deps: PointerDeps): { cancel(): void;
     cancel() // a second click within the delay: neither jumps
     const click = e as MouseEvent
     if (!isPlainClick(click, win.getSelection())) return
-    const at = describe(click.composedPath(), click.clientX, click.clientY)
+    const path = click.composedPath() // as the click happened: the page may have removed the target since
+    const at = describe(path, click.clientX, click.clientY)
     if (at.own || at.interactive) return
     const doc = deps.clickable()
     const index = doc && itemAtPoint(doc, at.x, at.y, win)
-    if (index === null) return
+    // The text must be what was clicked, not what a page handler uncovered by removing a menu or an overlay.
+    if (index === null || !path.includes(doc!.blocks[index]!)) return
     pending = setTimeout(() => {
       pending = null
       // Since the click: the page may have prevented it later, text got selected, or the read ended or changed.

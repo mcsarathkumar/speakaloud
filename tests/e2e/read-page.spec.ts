@@ -170,7 +170,8 @@ test.describe('the on-page layer', () => {
     await page.addStyleTag({
       content: 'html { font-size: 40px } * { box-sizing: content-box !important } ' +
         'openspeech-overlay { display: none !important; opacity: 0 !important; transform: scale(0) !important } ' +
-        'button { display: none !important } body > article { padding-bottom: 300vh }',
+        // The margin keeps the large text out of the rail's strip (the rail folds away rather than cover text).
+        'button { display: none !important } body > article { padding-bottom: 300vh; margin-right: 120px }',
     })
     await h.sw.evaluate(
       ([id, url]) => (globalThis as unknown as { __openspeech: ClickHook }).__openspeech.onActionClicked({ id, url }),

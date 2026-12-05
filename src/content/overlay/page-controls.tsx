@@ -8,7 +8,8 @@ import type { createBands } from './bands'
 import { createListenBar, listenLabel, listenTitle } from './listen-bar'
 import { createParagraphHover, firstItem, ParagraphPlay, playPosition } from './paragraph-play'
 import { attachPointer, itemAtPoint, type PagePoint } from './pointer'
-import { createPreview, type BuildPreview } from './preview'
+import { createPreview, REBUILD_MS, type BuildPreview } from './preview'
+import { createRailSpace } from './rail-space'
 
 export interface PageControlsDeps {
   win: Window
@@ -21,7 +22,12 @@ export interface PageControlsDeps {
   onToggle(): void
   /** The paragraph button appeared, moved or went: render again. */
   onChange(): void
+  /** The preview changed, so the listening bar may: redraw everything. */
+  onRedraw(): void
 }
+
+/** How often a page with nothing to read yet is looked at again without the user doing anything. */
+const RETRIES = 5
 
 export function createPageControls(deps: PageControlsDeps) {
   const { win, bands, send, state } = deps
@@ -30,6 +36,15 @@ export function createPageControls(deps: PageControlsDeps) {
   const paragraph = createParagraphHover(win)
   let pointer: ReturnType<typeof attachPointer> | null = null
   let hovered: number | null = null // the sentence tinted under the pointer
+  const crowded = createRailSpace(win)
+  let building = false // there is a way to build the preview
+  let barDoc: ReaderDoc | null = null // the preview the listening bar was last updated from
+  let retry: number | null = null
+  let retries = 0
+  const stopRetry = (): void => {
+    if (retry !== null) win.clearTimeout(retry)
+    retry = null
+  }
 
   /** The read that is loaded, else what reading the page would read; nothing until the settings are known. */
   const source = (): ReaderDoc | null => {
@@ -55,6 +70,8 @@ export function createPageControls(deps: PageControlsDeps) {
     }
     // Also while it stays on one paragraph: the page can shift under the button with no scroll or resize.
     if (paragraph.move(source(), point) || paragraph.at) deps.onChange()
+    const { shown, settings } = state()
+    if (shown && settings && preview.get(settings.skipClutter) !== barDoc) deps.onRedraw()
   }
   function jump(index: number): void {
     deps.onMove()
@@ -74,6 +91,7 @@ export function createPageControls(deps: PageControlsDeps) {
 
   return {
     attach(): void {
+      retries = 0
       pointer = attachPointer(win, { clickable, onJump: jump, onPoint })
     },
     detach(): void {
@@ -81,9 +99,12 @@ export function createPageControls(deps: PageControlsDeps) {
       pointer = null
       hovered = null
       paragraph.clear()
+      stopRetry()
     },
     setPreview(build: BuildPreview): void {
       preview.set(build)
+      building = true
+      retries = 0
     },
     /** A new read: what was hovered or about to be jumped to belongs to the old one. */
     reset(): void {
@@ -97,6 +118,15 @@ export function createPageControls(deps: PageControlsDeps) {
     updateBar(): void {
       const { shown, loaded, status, settings } = state()
       const page = shown && settings ? preview.get(settings.skipClutter) : null
+      barDoc = page
+      // Nothing to read yet: content may arrive after the layer is shown.
+      if (building && shown && settings && !page && retry === null && retries < RETRIES) {
+        retry = win.setTimeout(() => {
+          retry = null
+          retries++
+          deps.onRedraw()
+        }, REBUILD_MS)
+      }
       bar.update(
         listenTitle(win.document, page),
         page && {
@@ -111,7 +141,12 @@ export function createPageControls(deps: PageControlsDeps) {
       const at = from && paragraph.at ? playPosition(from, paragraph.at, win) : null
       return at && <ParagraphPlay {...at} onClick={playParagraph} />
     },
+    /** The rail would cover the text being read (or readable). */
+    crowded: (): boolean => crowded(source()),
     theme: bar.theme,
-    destroy: bar.destroy,
+    destroy(): void {
+      stopRetry()
+      bar.destroy()
+    },
   }
 }

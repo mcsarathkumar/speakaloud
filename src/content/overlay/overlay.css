@@ -52,6 +52,13 @@
   display: flex; flex-direction: column; align-items: center; gap: 4px; width: 48px; padding: 6px 0;
   background: var(--os-surface); border: 1px solid var(--os-border); border-radius: 24px; box-shadow: var(--os-shadow);
 }
+/* No room for the rail beside the text: one button in the corner, which opens the rail above itself. */
+.os-rail-toggle {
+  position: fixed; z-index: 2147483647; right: 12px; bottom: 12px; display: inline-flex; align-items: center;
+  justify-content: center; width: 40px; height: 40px; padding: 0; color: var(--os-accent-contrast);
+  background: var(--os-accent); border: 0; border-radius: 50%; box-shadow: var(--os-shadow);
+}
+.os-rail:has(+ .os-rail-toggle) { bottom: 60px; max-height: calc(100% - 68px); }
 /* Why a read failed: a card to the left of the rail. */
 .os-notice {
   position: fixed; z-index: 2147483647; right: 68px; top: 0; bottom: 0; margin: auto 0; height: max-content;
