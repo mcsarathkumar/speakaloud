@@ -259,8 +259,11 @@ test.describe('reader UI', () => {
     expect(problems).toEqual([])
   })
 
-  test('auto speed: +0.05 per 650 words through the saved settings, the audio follows, no double count, capped', async () => {
-    test.setTimeout(120_000)
+  // Headless Chrome never has audible output, so it closes the offscreen document ~30 s after creating it, also
+  // mid-read (offscreen-closed.spec.ts covers that, the read then shows paused). Each read below therefore runs in its
+  // own launch, with its own document: one read of long.pdf plus a re-read takes well under 30 s.
+  test('auto speed: +0.05 per 650 words through the saved settings, the audio follows, no double count', async () => {
+    test.setTimeout(90_000)
     h = await launchWithExtension({ audioMs: 120 })
     await h.setSettings({ autoSpeed: true, speed: 1 })
     const { page, problems } = await openViewer('long.pdf')
@@ -281,9 +284,14 @@ test.describe('reader UI', () => {
     expect(await watch()).toBe(1.1) // 1,400 words: two boundaries (a double count would give 1.15)
     expect([...seen].sort()).toEqual([1, 1.05, 1.1])
     await expect.poll(async () => (await audio()).playbackRate).toBe(1.1)
+    expect(problems).toEqual([])
+  })
 
-    // The cap: from 2.45 the first boundary gives 2.5 and the second changes nothing.
-    await h.setSettings({ speed: 2.45 })
+  test('auto speed is capped: from 2.45 the first boundary gives 2.5 and the second changes nothing', async () => {
+    test.setTimeout(90_000)
+    h = await launchWithExtension({ audioMs: 120 })
+    await h.setSettings({ autoSpeed: true, speed: 2.45 })
+    const { page, problems } = await openViewer('long.pdf')
     await expect(speedChip(page)).toHaveAccessibleName('Speed: 2.45')
     await page.locator('.os-page[data-page="1"]').evaluate((e) => e.scrollIntoView({ block: 'start' }))
     await mainButton(page).click()

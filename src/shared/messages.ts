@@ -34,3 +34,8 @@ export type PlaybackEvent =
 export type ContentRequest = { type: 'content/extract'; mode: 'page' | 'selection' }
 export type ContentResult = { items: SentenceItem[]; error?: ErrorInfo }
 export interface Snapshot { state: PlaybackState; items: SentenceItem[]; sourceTabId: number | null }
+/**
+ * Name of the port the offscreen document keeps open to the worker. Chrome closing the document disconnects it, which
+ * tells the worker that a read reported as playing has stopped (see reportClosedRead in src/background/index.ts).
+ */
+export const OFFSCREEN_PORT = 'offscreen'

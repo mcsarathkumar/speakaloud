@@ -70,6 +70,7 @@ beforeEach(async () => {
   c.runtime = {
     onMessage: { addListener: (l: Listener) => void listeners.push(l) },
     onInstalled: new FakeEvent(),
+    onConnect: new FakeEvent(),
     sendMessage: vi.fn(async (m: { type: string }) => {
       sent.push(m)
       if (!offscreenOpen) throw new Error('Could not establish connection. Receiving end does not exist.')
@@ -162,13 +163,15 @@ describe('worker command routing', () => {
     expect(sent).toEqual([])
   })
 
-  it('cmd/stop without a document clears the persisted snapshot', async () => {
+  it('cmd/stop without a document clears the persisted snapshot and reports idle (no command to a document)', async () => {
     await chrome.storage.session.set({ snapshot: { items, index: 1, sourceTabId: 5 } })
     dispatch({ type: 'cmd/stop' })
     await flush()
     expect(await snapshot()).toBeUndefined()
     expect(createDocument).not.toHaveBeenCalled()
-    expect(sent).toEqual([])
+    expect(sent).toEqual([
+      { type: 'evt/state', state: { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }, sourceTabId: 5 },
+    ])
   })
 
   it.each(['cmd/stop', 'cmd/pause'])('delivers %s that arrives while the document is being created', async (type) => {
@@ -242,7 +245,7 @@ describe('snapshot persistence', () => {
     dispatch({ type: 'evt/state', state: state('playing', 1), sourceTabId: 4 })
     dispatch({ type: 'evt/state', state: state('paused', 2), sourceTabId: 4 })
     await flush()
-    expect(await snapshot()).toEqual({ items, index: 2, sourceTabId: 4 })
+    expect(await snapshot()).toEqual({ items, index: 2, sourceTabId: 4, status: 'paused' })
     dispatch({ type: 'evt/state', state: state('idle', 0), sourceTabId: 4 })
     await flush()
     expect(await snapshot()).toBeUndefined()
@@ -284,7 +287,7 @@ describe('snapshot persistence', () => {
     dispatch({ type: 'evt/doc', items, sourceTabId: 4 }) // cmd/read { paused: true, startIndex: 2 } of the viewer
     dispatch({ type: 'evt/state', state: state('paused', 2), sourceTabId: 4 })
     await flush()
-    expect(await snapshot()).toEqual({ items, index: 2, sourceTabId: 4 })
+    expect(await snapshot()).toEqual({ items, index: 2, sourceTabId: 4, status: 'paused' })
   })
 
   it('a new evt/doc replaces the previous document', async () => {
@@ -730,7 +733,7 @@ describe('playback events from senders other than the offscreen document', () =>
     dispatch({ type: 'evt/state', state: { status: 'paused', index: 1, total: 3, voice: 'v', speed: 1 }, sourceTabId: 9 }, OFFSCREEN_SENDER)
     await flush()
     expect(tabSent.map((t) => t.tabId)).toEqual([9, 9])
-    expect(await snapshot()).toEqual({ items, index: 1, sourceTabId: 9 })
+    expect(await snapshot()).toEqual({ items, index: 1, sourceTabId: 9, status: 'paused' })
     dispatch(foreign[1]!, { ...OFFSCREEN_SENDER, url: OFFSCREEN_SENDER.url + '#x' })
     await flush()
     expect(await snapshot()).toEqual({ items: items.slice(0, 1), index: 0, sourceTabId: 9 })
@@ -757,7 +760,7 @@ describe('restoring a paused read into a recreated document', () => {
     expect(sent.map((m) => m.type)).toEqual(['cmd/restore', 'cmd/configure', 'cmd/resume'])
     expect(sent[0]).toEqual({ type: 'cmd/restore', ...stored })
     expect(sent[1]).toMatchObject({ voice: settings.voice ?? 'default', speed: settings.speed ?? 1 })
-    expect(await snapshot()).toEqual(stored)
+    expect(await snapshot()).toEqual({ ...stored, status: 'paused' })
     const d = dispatch({ type: 'cmd/get-snapshot' }, { id: 'ext', url: 'chrome-extension://ext/src/popup/index.html' })
     expect(await d.response).toMatchObject({ state: { status: 'paused', index: 2, total: 3 }, items, sourceTabId: 5 })
   })
@@ -773,7 +776,7 @@ describe('restoring a paused read into a recreated document', () => {
 
   it('a genuine idle (end of document) after the restore still clears the snapshot', async () => {
     await closeAndResume({ voice: 'alba', speed: 2 })
-    expect(await snapshot()).toEqual(stored)
+    expect(await snapshot()).toEqual({ ...stored, status: 'paused' })
     dispatch({ type: 'evt/state', state: { status: 'idle', index: 0, total: 3, voice: 'alba', speed: 2 }, sourceTabId: 5 })
     await flush()
     expect(await snapshot()).toBeUndefined()

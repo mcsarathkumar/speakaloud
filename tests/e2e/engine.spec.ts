@@ -120,7 +120,7 @@ async function readPauseAndClose(page: Page): Promise<{ index: number; callsBefo
   expect(before.state.status).toBe('paused')
   const index = before.state.index
   const stored = await h.sw.evaluate(async () => (await chrome.storage.session.get('snapshot')).snapshot)
-  expect(stored).toEqual({ items, index, sourceTabId: 0 })
+  expect(stored).toEqual({ items, index, sourceTabId: 0, status: 'paused' })
   await h.sw.evaluate(() => chrome.offscreen.closeDocument())
   await expect.poll(hasOffscreen).toBe(false)
   return { index, callsBefore: h.mock.calls.length }

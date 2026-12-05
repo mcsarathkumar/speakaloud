@@ -1,6 +1,6 @@
 // Offscreen audio document. Uses chrome.runtime ONLY (offscreen documents get no other chrome.* API):
 // settings arrive via 'cmd/configure', a recreated document is rehydrated via 'cmd/restore'.
-import type { PlaybackCommand, PlaybackEvent, Snapshot } from '../shared/messages'
+import { OFFSCREEN_PORT, type PlaybackCommand, type PlaybackEvent, type Snapshot } from '../shared/messages'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { SentenceItem } from '../shared/types'
 import { OllamaClient } from '../ollama/client'
@@ -90,6 +90,19 @@ chrome.runtime.onMessage.addListener((msg: { type?: unknown }, _sender, sendResp
   handle(msg as PlaybackCommand, sendResponse)
   return undefined // get-snapshot is answered synchronously
 })
+
+/**
+ * Keep a port open to the worker: when Chrome closes this document (~30 s without audible audio, e.g. muted), the
+ * port disconnects and the worker reports the read as paused. The worker being stopped disconnects it too: reconnect.
+ */
+function watchedByWorker(): void {
+  try {
+    chrome.runtime.connect({ name: OFFSCREEN_PORT }).onDisconnect.addListener(watchedByWorker)
+  } catch {
+    /* extension context invalidated */
+  }
+}
+watchedByWorker()
 
 // Read-only hook for the e2e harness. The offscreen document is reachable only from the extension itself.
 ;(globalThis as { __openspeech?: unknown }).__openspeech = {

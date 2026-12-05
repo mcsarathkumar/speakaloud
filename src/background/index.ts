@@ -1,22 +1,21 @@
 // Service worker: offscreen lifecycle, config push, snapshot persistence and tab routing
 // (content script injection, tab/read, event relay to the source tab, source tab lifecycle).
-import type {
-  ContentResult, PlaybackCommand, PlaybackEvent, ReadMode, Snapshot, TabRequest, ViewerReadReply, ViewerRequest,
+import {
+  OFFSCREEN_PORT, type ContentResult, type PlaybackCommand, type PlaybackEvent, type ReadMode, type Snapshot,
+  type TabRequest, type ViewerReadReply, type ViewerRequest,
 } from '../shared/messages'
 import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
-import type { PlaybackState, SentenceItem } from '../shared/types'
+import type { PlaybackState } from '../shared/types'
 import { VIEWER_PATH, viewerUrl } from '../popup/pdf-action'
 import { showStateOnBadge } from './badge'
 import { createMenus, createShortcuts } from './shortcuts'
+import {
+  clearRead, endStoredRead, pauseStoredRead, readSnapshot, snapshotFromStorage, SOURCE_URL_KEY, writeSnapshot,
+  type StoredSnapshot,
+} from './stored-read'
 import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
 
 export const OFFSCREEN_PATH = 'src/offscreen/offscreen.html'
-const SNAPSHOT_KEY = 'snapshot'
-/** URL of the tab last read ({tabId, url}), to tell a same-document #hash change from a navigation. */
-const SOURCE_URL_KEY = 'sourceUrl'
-
-/** What survives the offscreen document being closed (Chrome closes it ~30 s after audio stops). */
-export interface StoredSnapshot { items: SentenceItem[]; index: number; sourceTabId: number | null }
 
 // Commands that must never bring up a document that is not there.
 const NO_CREATE = new Set<PlaybackCommand['type']>([
@@ -65,11 +64,6 @@ async function configure(): Promise<void> {
   await sendConfigure(await loadSettings())
 }
 
-export async function readSnapshot(): Promise<StoredSnapshot | undefined> {
-  const got = await chrome.storage.session.get(SNAPSHOT_KEY)
-  return got[SNAPSHOT_KEY] as StoredSnapshot | undefined
-}
-
 let creating: Promise<boolean> | null = null
 /**
  * True while a new document is being restored and configured. A fresh document's controller is idle with the
@@ -105,15 +99,14 @@ export function ensureOffscreen(): Promise<boolean> {
   return creating
 }
 
-/** The read is over: drop its snapshot and the URL of the tab it came from (nothing of it stays stored). */
-function clearRead(): Promise<void> {
-  return chrome.storage.session.remove([SNAPSHOT_KEY, SOURCE_URL_KEY])
-}
-
 // Snapshot writes are serialised so evt/doc → evt/state ordering is preserved.
 let writes: Promise<void> = Promise.resolve()
-function persist(fn: () => Promise<void>): void {
+function serial(fn: () => Promise<void>): Promise<void> {
   writes = writes.then(fn).catch(() => {})
+  return writes
+}
+function persist(fn: () => Promise<void>): void {
+  void serial(fn)
 }
 
 function onEvent(evt: PlaybackEvent): void {
@@ -125,7 +118,7 @@ function onEvent(evt: PlaybackEvent): void {
       // A read started by another source (e.g. the PDF viewer sends cmd/read itself) replaces the previous one:
       // the tab that was being read drops its highlight.
       const prev = (await readSnapshot())?.sourceTabId
-      await chrome.storage.session.set({ [SNAPSHOT_KEY]: snap })
+      await writeSnapshot(snap)
       if (prev != null && prev !== evt.sourceTabId) await clearTab(prev, await loadSettings())
     })
   } else if (evt.type === 'evt/state') {
@@ -136,21 +129,37 @@ function onEvent(evt: PlaybackEvent): void {
       if (status === 'idle') return clearRead()
       const snap = await readSnapshot()
       if (!snap) return
-      await chrome.storage.session.set({ [SNAPSHOT_KEY]: { ...snap, index, sourceTabId: evt.sourceTabId } })
+      await writeSnapshot({ ...snap, index, status, sourceTabId: evt.sourceTabId })
     })
   }
 }
 
-async function snapshotFromStorage(): Promise<Snapshot> {
-  const [snap, s] = await Promise.all([readSnapshot(), loadSettings()])
-  const items = snap?.items ?? []
-  return {
-    state: snap && items.length > 0
-      ? { status: 'paused', index: snap.index, total: items.length, voice: s.voice, speed: s.speed }
-      : { status: 'idle', index: 0, total: 0, voice: s.voice, speed: s.speed },
-    items,
-    sourceTabId: snap?.sourceTabId ?? null,
-  }
+/** Broadcast a state that did not come from the document to every UI page and the source tab (as onEvent relays). */
+async function report(state: PlaybackState, sourceTabId: number | null): Promise<void> {
+  const evt: PlaybackEvent = { type: 'evt/state', state, sourceTabId }
+  relayToTab(evt)
+  await broadcast(evt)
+}
+
+/**
+ * Chrome closes the AUDIO_PLAYBACK document ~30 s after its audio stops being audible, also mid-read: while muted, or
+ * always in headless Chrome. With no document (checked inside the write chain, after any pending evt/state), a read
+ * the UIs last heard as loading/playing is reported paused at the stored sentence; Resume restores it there.
+ */
+function reportClosedRead(): Promise<void> {
+  return serial(async () => {
+    if (creating || (await hasOffscreen())) return
+    const r = await pauseStoredRead()
+    if (r) await report(r.state, r.sourceTabId)
+  })
+}
+
+/** Stop with no document: drop the stored read and tell the UIs and the source tab it is over (idle). */
+function stopClosedRead(): Promise<void> {
+  return serial(async () => {
+    const r = await endStoredRead()
+    if (r) await report(r.state, r.sourceTabId)
+  })
 }
 
 /**
@@ -184,7 +193,8 @@ async function onCommand(cmd: PlaybackCommand, reply: (r: Snapshot) => void): Pr
     }
     const open = await hasOffscreen()
     if (cmd.type === 'cmd/get-snapshot') reply(open ? await relaySnapshot() : await snapshotFromStorage())
-    else if (cmd.type === 'cmd/stop' && !open) persist(clearRead)
+    else if (cmd.type === 'cmd/stop' && !open) await stopClosedRead()
+    else if (cmd.type === 'cmd/pause' && !open) await reportClosedRead()
     return // otherwise the document received the broadcast and handles it
   }
   // The broadcast reached the document only if it already existed; otherwise deliver it now.
@@ -304,6 +314,12 @@ chrome.runtime.onMessage.addListener((msg: { type?: unknown }, sender, sendRespo
   if (type.startsWith('tab/')) onTabRequest(msg as TabRequest)
   else if (type.startsWith('evt/') && fromOffscreen(sender)) onEvent(msg as PlaybackEvent)
   return undefined
+})
+
+// The document keeps a port open to the worker (src/offscreen/main.ts); it disconnects when Chrome closes the document.
+chrome.runtime.onConnect.addListener((port) => {
+  if (port.name !== OFFSCREEN_PORT || !fromOffscreen(port.sender)) return
+  port.onDisconnect.addListener(() => void reportClosedRead())
 })
 
 // Closing the tab being read ends the reading.

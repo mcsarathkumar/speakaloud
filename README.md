@@ -304,8 +304,10 @@ Limits of the PDF reader:
 - Ollama's speech endpoint supports only speed 1, so speed is applied in the browser (`playbackRate` with pitch
   preserved).
 - The first request after Ollama has been idle can take a few seconds while the model loads.
-- Chrome closes the extension's audio (offscreen) document about 30 seconds after playback stops. A paused read is
-  restored automatically. On resume, the paused sentence is synthesized again and plays from its beginning.
+- Chrome closes the extension's audio (offscreen) document about 30 seconds after playback stops being audible. A
+  paused read is restored automatically. Muted playback counts as silence: about 30 s after you mute mid-read, the read
+  pauses at the sentence it was on (every player shows it paused). On resume, the paused sentence is synthesized again
+  and plays from its beginning.
 - The default `chrome-extension://*` value of `OLLAMA_ORIGINS` admits all extensions (see the safer variant above).
 - Only the top frame of a page is read. Text inside iframes and shadow DOM is not.
 - In incognito windows the extension works only if you allow it there (**Allow in Incognito** on its details page in

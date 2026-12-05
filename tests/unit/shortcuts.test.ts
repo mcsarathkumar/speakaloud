@@ -47,6 +47,7 @@ beforeEach(async () => {
   c.runtime = {
     onMessage: { addListener: (_l: Listener) => {} },
     onInstalled,
+    onConnect: new FakeEvent(),
     sendMessage: vi.fn(async (m: Msg) => {
       sent.push(m)
       if (!offscreenOpen) throw new Error('Could not establish connection. Receiving end does not exist.')

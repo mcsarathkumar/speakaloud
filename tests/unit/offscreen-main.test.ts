@@ -1,10 +1,12 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
+import { FakeEvent } from '../support/chrome-fake'
 import { makeWav } from '../support/mock-ollama'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
 type AudioState = { muted: boolean; playbackRate: number; state: { status: string; voice: string; speed: number } }
 
 let listener: Listener
+const ports: { name: string; onDisconnect: FakeEvent<() => void> }[] = []
 let audio: HTMLAudioElement // the engine's element
 const audioState = () =>
   (globalThis as unknown as { __openspeech: { audioState(): AudioState } }).__openspeech.audioState()
@@ -17,6 +19,11 @@ beforeAll(async () => {
     runtime: {
       onMessage: { addListener: (l: Listener) => void (listener = l) },
       sendMessage: vi.fn(async () => undefined),
+      connect: vi.fn(({ name }: { name: string }) => {
+        const port = { name, onDisconnect: new FakeEvent<() => void>() }
+        ports.push(port)
+        return port
+      }),
     },
   })
   // jsdom implements no media playback and no object URLs; capture the element the engine creates.
@@ -29,6 +36,14 @@ beforeAll(async () => {
   await import('../../src/offscreen/main')
   audio = create.mock.results.map((r) => r.value as HTMLElement).find((el) => el instanceof HTMLAudioElement) as HTMLAudioElement
   create.mockRestore()
+})
+
+describe('the port the worker watches', () => {
+  it('is opened on load, and reopened when the worker is stopped (the worker sees Chrome closing the document)', () => {
+    expect(ports.map((p) => p.name)).toEqual(['offscreen'])
+    ports[0]!.onDisconnect.dispatch()
+    expect(ports.map((p) => p.name)).toEqual(['offscreen', 'offscreen'])
+  })
 })
 
 describe('offscreen cmd/configure', () => {
