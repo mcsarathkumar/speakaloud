@@ -219,6 +219,20 @@ test.describe('the on-page layer', () => {
 })
 
 test.describe('nothing to read', () => {
+  test('a rail Play with nothing to read says so beside the rail, and it can be dismissed', async () => {
+    h = await launchWithExtension()
+    const { page, tabId } = await openFixture('empty.html')
+    await h.sw.evaluate(
+      ([id, url]) => (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech.onActionClicked({ id, url }),
+      [tabId, page.url()] as const,
+    )
+    await page.getByRole('toolbar', { name: 'openspeech reader' }).getByRole('button', { name: 'Play' }).dblclick()
+    await expect(page.getByRole('alert')).toHaveText('Nothing to read on this page.')
+    await page.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    expect(h.mock.calls).toEqual([])
+  })
+
   test('a nav-only page shows the no-text error and reads nothing', async () => {
     h = await launchWithExtension()
     const { tabId } = await openFixture('empty.html')

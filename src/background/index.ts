@@ -263,12 +263,15 @@ async function readViewer(tabId: number, mode: ReadMode): Promise<void> {
   await broadcast({ type: 'evt/state', state: errorState(await loadSettings(), error), sourceTabId: tabId })
 }
 
-async function readTab(tabId: number, mode: ReadMode, startIndex?: number): Promise<void> {
+async function readTab(tabId: number, mode: ReadMode, from?: { startIndex?: number }): Promise<void> {
   if (isViewer(await tabUrl(tabId))) return readViewer(tabId, mode)
   const [result, s] = await Promise.all([extract(tabId, mode), loadSettings()])
   if (result.error || result.items.length === 0) {
     const error = result.error ?? { kind: 'no-text' as const, message: 'Nothing to read on this page.' }
-    await broadcast({ type: 'evt/state', state: errorState(s, error), sourceTabId: tabId })
+    const failed: PlaybackEvent = { type: 'evt/state', state: errorState(s, error), sourceTabId: tabId }
+    await broadcast(failed)
+    // Asked from the page (`from`): its rail shows why. Not when this tab's own read is loaded: it keeps its highlight.
+    if (from && (await readSnapshot())?.sourceTabId !== tabId) relayToTab(failed)
     return
   }
   // The read below replaces whatever was playing; the tab that was being read must drop its highlight.
@@ -276,8 +279,9 @@ async function readTab(tabId: number, mode: ReadMode, startIndex?: number): Prom
   if (prev != null && prev !== tabId) await clearTab(prev, s)
   const url = await tabUrl(tabId)
   if (url) await chrome.storage.session.set({ [SOURCE_URL_KEY]: { tabId, url } })
-  const from = startIndex !== undefined && Number.isInteger(startIndex) && startIndex >= 0 ? { startIndex } : {}
-  await deliver({ type: 'cmd/read', items: result.items, sourceTabId: tabId, ...from })
+  const startIndex = from?.startIndex
+  const at = startIndex !== undefined && Number.isInteger(startIndex) && startIndex >= 0 ? { startIndex } : {}
+  await deliver({ type: 'cmd/read', items: result.items, sourceTabId: tabId, ...at })
 }
 
 /**
@@ -300,11 +304,20 @@ function onTabRequest(req: TabRequest): void {
   else if (req.type === 'tab/open-pdf') void openPdf(req.tabId).catch(() => {})
 }
 
+/** Tabs whose page/read is still being served: a double click on the rail's Play starts one read. */
+const pageReads = new Set<number>()
+
+function pageRead(tabId: number, startIndex: number | undefined): void {
+  if (pageReads.has(tabId)) return
+  pageReads.add(tabId)
+  void readTab(tabId, 'page', { startIndex }).catch(() => {}).finally(() => pageReads.delete(tabId))
+}
+
 /** The on-page layer's requests, about the tab that sent them; ignored from anything that is not in a tab. */
 function onPageRequest(req: PageRequest, sender: chrome.runtime.MessageSender | undefined): void {
   const tabId = sender?.tab?.id
   if (tabId === undefined || tabId < 0) return
-  if (req.type === 'page/read') void readTab(tabId, 'page', req.startIndex).catch(() => {})
+  if (req.type === 'page/read') pageRead(tabId, req.startIndex)
   else if (req.type === 'page/open-panel') openPanel(tabId)
 }
 

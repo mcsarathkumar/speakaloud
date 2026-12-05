@@ -13,7 +13,7 @@ import type { ReaderDoc } from '../../text/extract'
 import { applyTheme } from '../../ui-kit/theme'
 import { createBands, liveRanges, rectsOf } from './bands'
 import css from './overlay.css?inline'
-import { Rail } from './rail'
+import { Notice, Rail } from './rail'
 import { createWordClock, subRanges } from './word'
 
 const HOST = 'openspeech-overlay'
@@ -49,6 +49,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   let current: number | null = null // the sentence being read (evt/sentence)
   let timing: Timing | null = null
   let word: { from: number; to: number } | null = null
+  let notice: string | null = null // why the last read failed
   let settings: Settings | null = null // nothing is drawn or scrolled until it is known
   let shown = false
   let frame: number | null = null
@@ -59,6 +60,8 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   const text = (): string | undefined => (current === null ? undefined : read?.items[current]?.text)
   const loaded = (): boolean => status === 'loading' || status === 'playing' || status === 'paused' || (status === 'error' && total > 0)
   const highlighting = (): boolean => shown && !!settings?.highlight
+  /** The PDF viewer's rule: following needs both settings. */
+  const following = (): boolean => !!settings?.followScroll && settings.highlight
 
   const drawWord = (): void => {
     bands.draw('word', word && highlighting() ? subRanges(ranges(), text() ?? '', word.from, word.to) : [])
@@ -94,7 +97,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
 
   /** A new sentence: keep it in the comfortable middle of the window, unless the user scrolled away. */
   const followSentence = (): void => {
-    if (!shown || !settings?.followScroll || !follow.next()) return
+    if (!shown || !following() || !follow.next()) return
     const e = extent()
     if (e && (e.top < win.innerHeight * 0.2 || e.bottom > win.innerHeight * 0.8)) scrollToSentence()
   }
@@ -102,7 +105,12 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   function toggle(): void {
     if (status === 'loading' || status === 'playing') return send({ type: 'cmd/pause' })
     follow.resume()
+    dismiss()
     send(loaded() ? { type: 'cmd/resume' } : { type: 'page/read' })
+  }
+  function dismiss(): void {
+    notice = null
+    renderControls()
   }
   function move(type: 'cmd/prev' | 'cmd/next'): void {
     follow.resume()
@@ -115,7 +123,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
 
   function renderControls(): void {
     const sentence = text()
-    const e = follow.paused && settings?.followScroll && loaded() ? extent() : null
+    const e = follow.paused && following() && loaded() ? extent() : null
     render(
       <>
         <Rail
@@ -123,6 +131,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
           onToggle={toggle} onPrev={() => move('cmd/prev')} onNext={() => move('cmd/next')}
           onOpenPanel={() => send({ type: 'page/open-panel' })} onClose={close}
         />
+        {notice && <Notice message={notice} onDismiss={dismiss} />}
         <ScrollToListening
           visible={!!e} direction={e && e.top < 0 ? 'up' : 'down'} word={sentence ? firstWord(sentence) : undefined}
           onClick={() => { follow.resume(); scrollToSentence() }}
@@ -139,7 +148,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   }
 
   const remeasure = (): void => {
-    if (frame !== null) return
+    if (current === null || frame !== null) return // nothing drawn, nothing to measure
     frame = win.requestAnimationFrame(() => {
       frame = null
       if (!host.isConnected) return
@@ -174,7 +183,19 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     host.remove()
   }
 
-  const unsubscribe = follow.subscribe(renderControls)
+  const unsubscribe = follow.subscribe(() => { if (current !== null) renderControls() })
+
+  // A page kept in the back/forward cache comes back as it was left, but its read is over (the worker stops it on
+  // navigation) and another tab may be reading by then: forget it all, or the rail would control that read.
+  function forget(): void {
+    status = 'idle'
+    total = 0
+    current = null
+    timing = null
+    notice = null
+    hide()
+  }
+  win.addEventListener('pagehide', forget)
 
   function apply(s: Settings): void {
     const first = settings === null
@@ -199,6 +220,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     hide,
     setRead(next) {
       read = next
+      notice = null
       current = null
       timing = null
       follow.resume()
@@ -216,6 +238,13 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
         measureInView()
         redraw()
       } else if (evt.type === 'evt/state' && evt.state) {
+        if (evt.state.status === 'error') {
+          notice = evt.state.error?.message ?? null
+          // No sentences: a read that never started. Whatever is loaded here (and its bands) stays.
+          if (!evt.state.total) return renderControls()
+        } else if (evt.state.status !== 'idle' || status === 'error') {
+          notice = null // a new read, or the failed one was stopped
+        }
         status = evt.state.status
         total = evt.state.total
         if (status === 'loading') timing = null
@@ -228,10 +257,13 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
         redraw()
       } else if (evt.type === 'evt/doc') {
         timing = null
+        notice = null
         updateWord()
+        renderControls()
       }
     },
     destroy() {
+      win.removeEventListener('pagehide', forget)
       hide()
       unsubscribe()
       unwatch()

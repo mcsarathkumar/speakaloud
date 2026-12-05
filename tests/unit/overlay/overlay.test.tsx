@@ -267,3 +267,87 @@ describe('follow-scroll', () => {
     expect(button(/scroll to listening/)).toBeUndefined()
   })
 })
+
+describe('leaving the page (back/forward cache)', () => {
+  it('pagehide hides the layer and forgets the read: restored, it is idle and controls no other tab', () => {
+    playing()
+    window.dispatchEvent(new Event('pagehide'))
+    expect(host()).toBeNull()
+    overlay.show()
+    expect(bands()).toHaveLength(0)
+    expect(button('Pause')).toBeUndefined()
+    expect(button('Next sentence')!.disabled).toBe(true)
+    press('Close')
+    expect(sent).toEqual([])
+  })
+})
+
+describe('a failed read', () => {
+  const failed = (message: string, total = 0): PlaybackEvent => ({
+    type: 'evt/state', sourceTabId: 1,
+    state: { status: 'error', index: 0, total, voice: 'v', speed: 1, error: { kind: 'no-text', message } },
+  })
+  const alert = () => root().querySelector('[role="alert"]')
+
+  it('shows its message by the rail until dismissed; Play stays', () => {
+    overlay.onEvent(failed('Nothing to read on this page.'))
+    expect(alert()!.textContent).toBe('Nothing to read on this page.')
+    expect(button('Play')).toBeDefined()
+    press('Dismiss')
+    expect(alert()).toBeNull()
+  })
+
+  it.each<[string, () => void]>([
+    ['a new extraction', () => overlay.setRead(doc)],
+    ['a new document', () => overlay.onEvent({ type: 'evt/doc', items: doc.items, sourceTabId: 1 })],
+    ['a loading state', () => overlay.onEvent(state('loading'))],
+    ['pressing Play again', () => press('Play')],
+  ])('the message is cleared by %s', (_n, next) => {
+    overlay.onEvent(failed('Nope.'))
+    next()
+    expect(alert()).toBeNull()
+  })
+
+  it('one that never started (no sentences) leaves a playing read and its bands alone', () => {
+    playing()
+    overlay.onEvent(failed('Select some text first.'))
+    expect(bands()).toHaveLength(1)
+    expect(button('Pause')).toBeDefined()
+    expect(alert()!.textContent).toBe('Select some text first.')
+  })
+
+  it('mid-read: shows the message, and stopping the read removes it', () => {
+    playing()
+    overlay.onEvent(failed('Synthesis failed.', 3))
+    expect(alert()!.textContent).toBe('Synthesis failed.')
+    overlay.onEvent(state('idle'))
+    expect(alert()).toBeNull()
+  })
+})
+
+describe('with highlight off and followScroll on', () => {
+  it('neither scrolls to the sentence nor offers the chip', async () => {
+    await saveSettings({ highlight: false, followScroll: true })
+    await tick()
+    top = 2000
+    playing()
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('wheel'))
+    window.dispatchEvent(new Event('scroll'))
+    await tick()
+    expect(button(/scroll to listening/)).toBeUndefined()
+  })
+})
+
+describe('with no current sentence', () => {
+  it('a scroll or resize schedules no frame (no band work, no re-render)', () => {
+    const raf = vi.spyOn(window, 'requestAnimationFrame')
+    window.dispatchEvent(new Event('scroll'))
+    window.dispatchEvent(new Event('resize'))
+    expect(raf).not.toHaveBeenCalled()
+    playing()
+    window.dispatchEvent(new Event('resize'))
+    expect(raf).toHaveBeenCalledTimes(1)
+    raf.mockRestore()
+  })
+})

@@ -624,6 +624,58 @@ describe('page/* from the content script', () => {
     expect(calls).toEqual(['open:7'])
   })
 
+  it('a double page/read starts one read; once it is done the tab can ask again', async () => {
+    dispatch({ type: 'page/read' }, PAGE_SENDER)
+    dispatch({ type: 'page/read' }, PAGE_SENDER)
+    await flush()
+    expect(tabSent.filter((t) => t.msg.type === 'content/extract')).toHaveLength(1)
+    expect(sent.filter((m) => m.type === 'cmd/read')).toHaveLength(1)
+    dispatch({ type: 'page/read' }, PAGE_SENDER)
+    await flush()
+    expect(sent.filter((m) => m.type === 'cmd/read')).toHaveLength(2)
+  })
+
+  it('one tab being read for does not hold up another', async () => {
+    dispatch({ type: 'page/read' }, PAGE_SENDER)
+    dispatch({ type: 'page/read' }, { ...PAGE_SENDER, tab: { id: 9 } })
+    await flush()
+    expect(tabSent.filter((t) => t.msg.type === 'content/extract').map((t) => t.tabId)).toEqual([7, 9])
+  })
+
+  describe('a failed page/read', () => {
+    const error = { kind: 'no-text', message: 'Nothing to read on this page.' }
+    const stateMessages = () => tabSent.filter((t) => t.msg.type === 'evt/state')
+    beforeEach(() => {
+      ;(chrome.tabs as unknown as Record<string, unknown>).sendMessage = vi.fn(async (tabId: number, msg: { type: string }) => {
+        tabSent.push({ tabId, msg })
+        return msg.type === 'content/extract' ? { items: [], error } : undefined
+      })
+    })
+
+    it('is told to the tab that asked, as well as to the UI pages', async () => {
+      await chrome.storage.session.set({ snapshot: { items, index: 0, sourceTabId: 3 } })
+      dispatch({ type: 'page/read' }, PAGE_SENDER)
+      await flush()
+      const evt = expect.objectContaining({ type: 'evt/state', sourceTabId: 7, state: expect.objectContaining({ status: 'error', total: 0, error }) })
+      expect(stateMessages()).toEqual([{ tabId: 7, msg: evt }])
+      expect(sent).toEqual([evt])
+    })
+
+    it('is not sent to the tab whose read is loaded (it would take its highlight)', async () => {
+      await chrome.storage.session.set({ snapshot: { items, index: 0, sourceTabId: 7 } })
+      dispatch({ type: 'page/read' }, PAGE_SENDER)
+      await flush()
+      expect(stateMessages()).toEqual([])
+      expect(sent.map((m) => m.type)).toEqual(['evt/state'])
+    })
+
+    it('a failed tab/read (side panel, shortcut) is not sent to the tab', async () => {
+      dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
+      await flush()
+      expect(stateMessages()).toEqual([])
+    })
+  })
+
   it.each(['page/read', 'page/open-panel'])('%s without sender.tab is ignored', async (type) => {
     dispatch({ type }, { id: 'ext', url: 'chrome-extension://ext/src/sidepanel/index.html' })
     await flush()

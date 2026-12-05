@@ -1,4 +1,4 @@
-// The control rail at the right edge of the page. Props-driven.
+// The control rail at the right edge of the page, and the message beside it when a read failed. Props-driven.
 import type { JSX } from 'preact'
 import { IconButton } from '../../ui-kit/components/IconButton'
 import type { PlaybackStatus } from '../../shared/types'
@@ -33,6 +33,15 @@ export function Rail(p: RailProps): JSX.Element {
       <IconButton icon="settings" label="Settings" onClick={p.onOpenPanel} />
       <span class="os-rail__rule" />
       <IconButton icon="x" label="Close" onClick={p.onClose} />
+    </div>
+  )
+}
+
+export function Notice(p: { message: string; onDismiss(): void }): JSX.Element {
+  return (
+    <div class="os-notice">
+      <span role="alert">{p.message}</span>
+      <IconButton icon="x" label="Dismiss" size="sm" onClick={p.onDismiss} />
     </div>
   )
 }
