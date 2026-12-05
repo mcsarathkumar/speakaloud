@@ -1,28 +1,32 @@
 // The on-page layer of a web page: sentence band, word box, follow-scroll, the control rail, hover tint,
-// click-to-jump and paragraph play, all inside the shadow root of one <openspeech-overlay> appended to <html>, and the
-// listening bar under the title. It knows its tab's read from the events the worker relays; it changes no setting and
+// click-to-jump, paragraph play and the reader view, all inside the shadow root of one <openspeech-overlay> appended to
+// <html>, and the listening bar under the title. It knows its tab's read from the events the worker relays; it changes no setting and
 // no element of the page.
 import { render } from 'preact'
 import { FollowScroll } from '../../pdf/follow-scroll'
 import { firstWord } from '../../reader/math'
 import { ScrollToListening } from '../../reader/ScrollToListening'
-import type { Timing } from '../../reader/word-timing'
 import type { PageRequest, PlaybackCommand, PlaybackEvent } from '../../shared/messages'
-import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings } from '../../shared/settings'
-import type { PlaybackStatus } from '../../shared/types'
+import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings'
 import type { ReaderDoc } from '../../text/extract'
 import { applyTheme } from '../../ui-kit/theme'
 import { createBands } from './bands'
 import { byUser } from './by-user'
 import { createSentenceFollow } from './follow-sentence'
+import { createHighlight } from './highlight'
 import css from './overlay.css?inline'
 import { createPageControls } from './page-controls'
 import type { BuildPreview } from './preview'
 import { Notice, RailDock } from './rail'
+import { applyEvent, forgetRead, isLoaded, newReadState, startRead } from './read-state'
+import { createReaderControl } from './reader-control'
+import { ReaderView } from './reader-view'
 import { watchSite } from './site'
-import { createWordClock, subRanges } from './word'
+import { watchSettings } from './watch-settings'
 
 const HOST = 'openspeech-overlay'
+/** Narrower than this, the rail would cover the reader view's text (overlay.css gives it room from here up). */
+const READER_NARROW = 600
 
 export interface Overlay {
   show(): void
@@ -52,13 +56,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   shadow.append(style, root)
 
   const follow = new FollowScroll(win)
-  let read: ReaderDoc | null = null
-  let status: PlaybackStatus = 'idle'
-  let total = 0
-  let current: number | null = null // the sentence being read (evt/sentence)
-  let timing: Timing | null = null
-  let word: { from: number; to: number } | null = null
-  let notice: string | null = null // why the last read failed
+  const state = newReadState()
   let settings: Settings | null = null // nothing is drawn or scrolled until it is known
   let shown = false
   let frame: number | null = null
@@ -66,35 +64,30 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   let untheme = (): void => {}
 
   const site = watchSite(win.location.origin, () => redraw())
-  const ranges = (): Range[] => (current === null ? [] : (read?.ranges[current] ?? []))
-  const text = (): string | undefined => (current === null ? undefined : read?.items[current]?.text)
-  const loaded = (): boolean => status === 'loading' || status === 'playing' || status === 'paused' || (status === 'error' && total > 0)
+  const loaded = (): boolean => isLoaded(state)
   const highlighting = (): boolean => shown && !!settings?.highlight
   /** The PDF viewer's rule: following needs both settings. */
   const following = (): boolean => !!settings?.followScroll && settings.highlight
-
-  const drawWord = (): void => {
-    bands.draw('word', word && highlighting() ? subRanges(ranges(), text() ?? '', word.from, word.to) : [])
-  }
-  const clock = createWordClock({
-    now: () => Date.now(),
-    // The loop ends once the host has left the page (a stale script, or the page dropped it).
-    raf: (cb) => win.requestAnimationFrame(() => { if (host.isConnected) cb() }),
-    cancelRaf: (id) => win.cancelAnimationFrame(id),
-    draw: (w) => { word = w; drawWord() },
+  const marks = createHighlight({
+    win, host, bands, state,
+    enabled: highlighting,
+    onPage: () => highlighting() && !reader.isOpen(),
+    onWord: () => { if (reader.isOpen()) renderControls() },
   })
-  const updateWord = (): void => clock.update({ enabled: highlighting(), index: current, status, timing, text: text() })
+  const { ranges, text, updateWord } = marks
 
   const view = createSentenceFollow(win, follow, ranges)
   const followSentence = (): void => {
-    if (shown && following()) view.keep()
+    if (shown && following() && !reader.isOpen()) view.keep()
   }
 
   const page = createPageControls({
     win, bands, send,
-    state: () => ({ shown, loaded: loaded(), status, read, settings, site: site.get() }),
+    state: () => ({
+      shown, loaded: loaded(), status: state.status, read: state.read, settings, site: site.get(), reading: reader.isOpen(),
+    }),
     onMove: () => {
-      follow.resume()
+      resumeFollow()
       dismiss()
     },
     onToggle: () => toggle(),
@@ -102,18 +95,37 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     onRedraw: () => redraw(),
   })
 
-  function toggle(): void {
-    if (status === 'loading' || status === 'playing') return send({ type: 'cmd/pause' })
+  const reader = createReaderControl({
+    win, host, shadow, following,
+    clickable: () => !!settings?.clickToListen,
+    onPick: page.playSentence,
+    onChange: () => {
+      if (reader.isOpen()) page.detach()
+      else if (shown) {
+        page.attach()
+        follow.resume() // the wheel was the view's, not a scroll of the page
+      }
+      redraw()
+    },
+    onFollowState: () => renderControls(),
+  })
+
+  function resumeFollow(): void {
     follow.resume()
+    reader.resume()
+  }
+  function toggle(): void {
+    if (state.status === 'loading' || state.status === 'playing') return send({ type: 'cmd/pause' })
+    resumeFollow()
     dismiss()
     send(loaded() ? { type: 'cmd/resume' } : { type: 'page/read' })
   }
   function dismiss(): void {
-    notice = null
+    state.notice = null
     renderControls()
   }
   function move(type: 'cmd/prev' | 'cmd/next'): void {
-    follow.resume()
+    resumeFollow()
     send({ type })
   }
   function close(): void {
@@ -122,21 +134,39 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     deps.onClose?.()
   }
 
+  function readerView() {
+    const sentence = text()
+    const direction = loaded() ? reader.away() : null
+    return (
+      <ReaderView
+        doc={page.source()} lang={doc.documentElement.lang}
+        current={highlighting() ? state.current : null} word={marks.word()}
+        clickable={!!settings?.clickToListen}
+        away={direction && { direction, word: sentence ? firstWord(sentence) : undefined }}
+        onPick={reader.pick} onFollow={reader.scrollToCurrent} onClose={() => reader.close()}
+      />
+    )
+  }
+
   function renderControls(): void {
     const sentence = text()
-    const e = follow.paused && following() && loaded() ? view.extent() : null
+    const reading = reader.isOpen()
+    const e = !reading && follow.paused && following() && loaded() ? view.extent() : null
     render(
       <>
+        {/* First, so that the rail and the message stay above it. */}
+        {reading ? readerView() : null}
         {site.get()?.sidePlayer && (
           <RailDock
-            collapsed={page.crowded()}
-            status={status} loaded={loaded()} speed={(settings ?? DEFAULT_SETTINGS).speed}
+            collapsed={reading ? win.innerWidth < READER_NARROW : page.crowded()}
+            status={state.status} loaded={loaded()} speed={(settings ?? DEFAULT_SETTINGS).speed}
+            reading={reading} onReader={reader.toggle}
             onToggle={toggle} onPrev={() => move('cmd/prev')} onNext={() => move('cmd/next')}
             onOpenPanel={() => send({ type: 'page/open-panel' })} onClose={close}
           />
         )}
         {page.paragraphButton()}
-        {notice && <Notice message={notice} onDismiss={dismiss} />}
+        {state.notice && <Notice message={state.notice} onDismiss={dismiss} />}
         <ScrollToListening
           visible={!!e} direction={e && e.top < 0 ? 'up' : 'down'} word={sentence ? firstWord(sentence) : undefined}
           onClick={byUser(() => { follow.resume(); view.scrollTo() })}
@@ -149,19 +179,18 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   function redraw(): void {
     page.updateBar() // first: inserting it moves the text the bands are measured from
     page.drawHover()
-    bands.draw('reading', highlighting() ? ranges() : [])
+    marks.draw()
     updateWord()
     renderControls()
   }
 
   const remeasure = (): void => {
     // Nothing drawn, nothing to measure.
-    if ((current === null && !page.active()) || frame !== null) return
+    if ((state.current === null && !page.active()) || frame !== null) return
     frame = win.requestAnimationFrame(() => {
       frame = null
       if (!host.isConnected) return
-      bands.draw('reading', highlighting() ? ranges() : [])
-      drawWord()
+      marks.draw()
       page.drawHover()
       view.measureInView()
       renderControls()
@@ -171,7 +200,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   /** A new width (the side panel opening) also decides whether the rail still has room, with or without a read. */
   const onResize = (): void => {
     remeasure()
-    if (current === null && !page.active()) renderControls()
+    if (state.current === null && !page.active()) renderControls()
   }
 
   function show(): void {
@@ -185,7 +214,9 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     redraw()
   }
 
-  function hide(): void {
+  /** `restore`: see the reader view's close. */
+  function hide(restore = true): void {
+    reader.close(restore)
     shown = false
     detach?.()
     detach = null
@@ -199,17 +230,13 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     host.remove()
   }
 
-  const unsubscribe = follow.subscribe(() => { if (current !== null) renderControls() })
+  const unsubscribe = follow.subscribe(() => { if (state.current !== null) renderControls() })
 
   // A page kept in the back/forward cache comes back as it was left, but its read is over (the worker stops it on
   // navigation) and another tab may be reading by then: forget it all, or the rail would control that read.
   function forget(): void {
-    status = 'idle'
-    total = 0
-    current = null
-    timing = null
-    notice = null
-    hide()
+    forgetRead(state)
+    hide(false)
   }
   const onPageHide = byUser(forget)
   win.addEventListener('pagehide', onPageHide)
@@ -224,25 +251,15 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     redraw()
     if (first) followSentence()
   }
-  let unwatch = (): void => {}
-  try {
-    let changed = false
-    unwatch = onSettingsChanged((s) => { changed = true; apply(s) })
-    loadSettings().then((s) => { if (!changed) apply(s) }).catch(() => apply(DEFAULT_SETTINGS))
-  } catch {
-    apply(DEFAULT_SETTINGS)
-  }
+  const unwatch = watchSettings(apply)
   site.start()
 
   return {
     show,
-    hide,
+    hide: () => hide(),
     setRead(next) {
       page.reset()
-      read = next
-      notice = null
-      current = null
-      timing = null
+      startRead(state, next)
       follow.resume()
       redraw()
     },
@@ -252,38 +269,23 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     },
     onEvent(evt) {
       if (shown && !host.isConnected) doc.documentElement.append(host) // the page replaced its content
-      if (evt.type === 'evt/timing') {
-        const { type: _type, sourceTabId: _source, ...t } = evt
-        timing = t
+      const change = applyEvent(state, evt)
+      if (change === 'word') updateWord()
+      else if (change === 'controls') renderControls()
+      else if (change === 'doc') {
         updateWord()
-      } else if (evt.type === 'evt/sentence') {
-        current = evt.index
+        renderControls()
+      } else if (change === 'sentence') {
         followSentence()
         view.measureInView()
         redraw()
-      } else if (evt.type === 'evt/state' && evt.state) {
-        if (evt.state.status === 'error') {
-          notice = evt.state.error?.message ?? null
-          // No sentences: a read that never started. Whatever is loaded here (and its bands) stays.
-          if (!evt.state.total) return renderControls()
-        } else if (evt.state.status !== 'idle' || status === 'error') {
-          notice = null // a new read, or the failed one was stopped
-        }
-        status = evt.state.status
-        total = evt.state.total
-        if (status === 'loading') timing = null
-        if (status === 'idle' || status === 'error') {
-          current = null
-          timing = null
-          follow.resume()
+        reader.sentence() // after drawing: it looks for the sentence just marked
+      } else if (change) {
+        if (change === 'stopped') {
+          resumeFollow()
           follow.setInView(true)
         }
         redraw()
-      } else if (evt.type === 'evt/doc') {
-        timing = null
-        notice = null
-        updateWord()
-        renderControls()
       }
     },
     destroy() {

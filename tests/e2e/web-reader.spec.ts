@@ -1,4 +1,5 @@
-// Reading from the page itself: the listening bar, click-to-jump and paragraph play on an encyclopedia-like fixture.
+// Reading from the page itself: the listening bar, click-to-jump, paragraph play and the reader view on an
+// encyclopedia-like fixture.
 import { expect, test, type Page } from '@playwright/test'
 import { highlightSize, highlightText } from './bands'
 import { launchWithExtension } from './fixtures'
@@ -156,6 +157,99 @@ test('paragraph play with nothing loaded reads the page from that paragraph', as
   expect(errors).toEqual([])
 })
 
+test('reader view: reads from a clicked sentence, keeps the page still and untouched, Esc returns', async () => {
+  const { page, errors } = await open()
+  await expect(rail(page)).toBeVisible()
+  await page.evaluate(() => {
+    scrollTo(0, 220)
+    const w = window as unknown as { keys: string[] }
+    w.keys = []
+    for (const type of ['keydown', 'keyup']) document.addEventListener(type, (e) => w.keys.push((e as KeyboardEvent).key))
+  })
+  const scrollY = () => page.evaluate(() => window.scrollY)
+  const markup = () => page.evaluate(() => [document.documentElement.getAttributeNames(), document.body.outerHTML.replace(/<openspeech-listen[^]*?<\/openspeech-listen>/, '')])
+  const y = await scrollY()
+  expect(y).toBe(220)
+  const before = await markup()
+
+  const open_ = rail(page).getByRole('button', { name: 'Reader view' })
+  const view = page.getByRole('dialog', { name: 'Reader view' })
+  const sentence = (text: string) => view.locator('.os-reader__sentence', { hasText: text })
+  await open_.click()
+  await expect(view).toBeVisible()
+  await expect(view).toBeFocused()
+  await expect(open_).toHaveAttribute('aria-pressed', 'true')
+  await expect(view.locator('.os-reader__sentence')).toHaveText(ITEMS)
+  await expect(bar(page)).toBeHidden()
+  const size = page.viewportSize()!
+  expect(await view.boundingBox()).toMatchObject({ x: 0, y: 0, width: size.width, height: size.height })
+
+  // Nothing is read yet: a click on a sentence reads the page from there.
+  await sentence(ITEMS[8]!).click()
+  await expect.poll(() => inputs()[0], { timeout: 5000 }).toBe(ITEMS[8])
+  await expect(view.locator('[data-current]')).toHaveText(ITEMS[8]!)
+  await expect(view.locator('.os-reader__word')).toHaveCount(1)
+  expect(await highlightSize(page)).toBe(0) // nothing is drawn over the page meanwhile
+
+  // And while it is loaded, a click jumps.
+  await sentence(ITEMS[2]!).click()
+  await expect(view.locator('[data-current]')).toHaveText(ITEMS[2]!)
+  await rail(page).getByRole('button', { name: 'Pause' }).click() // so the reading stays on this sentence
+  await expect(rail(page).getByRole('button', { name: 'Play' })).toBeVisible()
+
+  // The page behind stays where it is, whatever is scrolled or typed over the view or the rail.
+  const still = async () => {
+    await page.waitForTimeout(400)
+    expect(await scrollY()).toBe(y)
+  }
+  await page.mouse.move(size.width / 2, size.height / 2)
+  for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 900) // past the view's own end
+  await expect.poll(() => view.evaluate((el) => el.scrollTop)).toBeGreaterThan(0)
+  await still()
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, -900)
+  await still()
+  await view.focus()
+  for (const key of ['End', 'PageDown', 'PageDown', 'ArrowDown', ' ', 'Home', 'ArrowUp', 'PageUp', 'j']) await page.keyboard.press(key)
+  await still()
+  const play = rail(page).getByRole('button', { name: 'Play' })
+  await play.hover()
+  await page.mouse.wheel(0, 900)
+  await play.focus()
+  await page.keyboard.press('PageDown')
+  await page.keyboard.press('End')
+  await still()
+
+  // The page cannot work the view: neither its synthetic Esc nor its synthetic clicks.
+  const synthesized = inputs().length
+  await page.evaluate(() => {
+    const root = document.querySelector('openspeech-overlay')!.shadowRoot!
+    root.querySelector('.os-reader')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
+    root.querySelector<HTMLElement>('button[aria-label="Close reader view"]')!.click()
+    root.querySelector<HTMLElement>('button[aria-label="Reader view"]')!.click()
+    root.querySelectorAll<HTMLElement>('.os-reader__sentence')[11]!.click()
+  })
+  await page.waitForTimeout(800)
+  await expect(view).toBeVisible()
+  expect(inputs().length).toBe(synthesized)
+  await page.evaluate(() => { (window as unknown as { keys: string[] }).keys.length = 0 })
+
+  await view.focus()
+  await page.keyboard.press('Escape')
+  await expect(view).toHaveCount(0)
+  expect(await page.evaluate(() => (window as unknown as { keys: string[] }).keys)).toEqual([])
+  expect(await scrollY()).toBe(y)
+  await expect(open_).toBeFocused()
+  await expect(bar(page)).toBeVisible()
+  await expect.poll(() => highlightText(page)).toContain(ITEMS[2]) // the band's padding also takes in "[" after it
+  expect(await markup()).toEqual(before)
+
+  // The page scrolls again.
+  await page.mouse.move(size.width / 2, size.height / 2)
+  await page.mouse.wheel(0, 300)
+  await expect.poll(scrollY).toBeGreaterThan(y)
+  expect(errors).toEqual([])
+})
+
 test('a narrow window folds the rail into one button; a flex title row keeps its shape', async () => {
   h = await launchWithExtension()
   const page = await h.context.newPage()
@@ -182,6 +276,18 @@ test('a narrow window folds the rail into one button; a flex title row keeps its
   expect(whole.y + whole.height).toBeLessThanOrEqual((await toggle.boundingBox())!.y)
   await toggle.click()
   await expect(rail(page)).toHaveCount(0)
+
+  // The reader view is reached through the folded rail, which closes again; its text stays clear of the button's side.
+  await show.click()
+  await rail(page).getByRole('button', { name: 'Reader view' }).click()
+  const view = page.getByRole('dialog', { name: 'Reader view' })
+  await expect(view).toBeVisible()
+  await expect(rail(page)).toHaveCount(0)
+  await expect(show).toBeVisible()
+  expect(await view.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Close reader view' }).click()
+  await expect(view).toHaveCount(0)
+  await expect(show).toBeFocused()
 
   await page.setViewportSize({ width: 1280, height: 720 })
   await expect(rail(page)).toBeVisible()

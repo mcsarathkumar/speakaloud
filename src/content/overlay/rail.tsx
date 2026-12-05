@@ -12,6 +12,9 @@ export interface RailProps {
   /** A read is loaded: playing, paused, loading, or stopped by an error mid-read. */
   loaded: boolean
   speed: number
+  /** The reader view is open. */
+  reading: boolean
+  onReader(): void
   onToggle(): void
   onPrev(): void
   onNext(): void
@@ -31,6 +34,7 @@ export function Rail(p: RailProps): JSX.Element {
       <IconButton icon="skip-back" label="Previous sentence" disabled={!p.loaded} onClick={byUser(p.onPrev)} />
       <IconButton icon="skip-forward" label="Next sentence" disabled={!p.loaded} onClick={byUser(p.onNext)} />
       <span class="os-rail__rule" />
+      <IconButton icon="book-open" label="Reader view" pressed={p.reading} onClick={byUser(p.onReader)} />
       <button type="button" class="os-rail__speed" aria-label={`Speed: ${speed}`} title="Speed" onClick={byUser(p.onOpenPanel)}>
         {speed}
       </button>
@@ -44,9 +48,10 @@ export function Rail(p: RailProps): JSX.Element {
 /** The rail, or, `collapsed`, a button at the bottom right that opens and closes it. */
 export function RailDock({ collapsed, ...rail }: RailProps & { collapsed: boolean }): JSX.Element {
   const [open, setOpen] = useState(false)
+  // Room again, or the reader view just opened: the folded rail starts closed next time.
   useEffect(() => {
-    if (!collapsed) setOpen(false)
-  }, [collapsed])
+    if (!collapsed || rail.reading) setOpen(false)
+  }, [collapsed, rail.reading])
   if (!collapsed) return <Rail {...rail} />
   const label = open ? 'Hide player controls' : 'Show player controls'
   return (

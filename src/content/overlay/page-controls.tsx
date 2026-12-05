@@ -20,6 +20,8 @@ export interface PageControlsDeps {
     shown: boolean; loaded: boolean; status: PlaybackStatus; read: ReaderDoc | null; settings: Settings | null
     /** Null until known: neither the bar nor paragraph play before that. */
     site: SiteSettings | null
+    /** The reader view is over the page (the pointer is then detached): the listening bar is hidden. */
+    reading: boolean
   }
   /** The user moved the reading from the page: follow it again and drop an old error message. */
   onMove(): void
@@ -29,6 +31,13 @@ export interface PageControlsDeps {
   onChange(): void
   /** The preview changed, so the listening bar may: redraw everything. */
   onRedraw(): void
+}
+
+/** Where sentence `index` of `from` is in `to`: the same text in the same block, counted the same way. */
+function sameSentence(from: ReaderDoc, index: number, to: ReaderDoc): number | null {
+  const matches = (doc: ReaderDoc): number[] => doc.items.flatMap((item, i) =>
+    doc.blocks[i] === from.blocks[index] && item.text === from.items[index]!.text ? [i] : [])
+  return matches(to)[matches(from).indexOf(index)] ?? null
 }
 
 /** How often a page with nothing to read yet is looked at again without the user doing anything. */
@@ -95,8 +104,25 @@ export function createPageControls(deps: PageControlsDeps) {
     deps.onMove()
     send({ type: 'page/read', startIndex: index })
   }
+  /** Reads from sentence `index` of `from`, the document the reader view is showing. */
+  function playSentence(from: ReaderDoc, index: number): void {
+    const { loaded, read, settings } = state()
+    if (loaded) {
+      if (from === read) jump(index)
+      return
+    }
+    // As in playParagraph: the index must be of the page as it is now.
+    const fresh = settings && preview.fresh(settings.skipClutter)
+    const at = fresh ? sameSentence(from, index, fresh) : null
+    if (at === null) return
+    deps.onMove()
+    send({ type: 'page/read', startIndex: at })
+  }
 
   return {
+    /** The read that is loaded, else what reading the page would read. */
+    source,
+    playSentence,
     attach(): void {
       retries = 0
       pointer = attachPointer(win, { clickable, onJump: jump, onPoint })
@@ -123,7 +149,8 @@ export function createPageControls(deps: PageControlsDeps) {
     drawHover,
     /** The listening bar. It is in the page's flow, so call this before measuring any band. */
     updateBar(): void {
-      const { shown, loaded, status, settings, site } = state()
+      const { shown, loaded, status, settings, site, reading } = state()
+      bar.hidden(reading)
       const page = shown && settings ? preview.get(settings.skipClutter) : null
       barDoc = page
       // Nothing to read yet: content may arrive after the layer is shown.

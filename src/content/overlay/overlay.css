@@ -17,12 +17,16 @@
   --os-shadow: 0 1px 3px rgba(20, 22, 28, 0.14), 0 8px 24px rgba(20, 22, 28, 0.16);
   --os-band: rgba(60, 120, 245, 0.2);
   --os-word: rgba(60, 120, 245, 0.34);
+  --os-paper: #fcfbf8;
+  --os-ink: #23242a;
   color-scheme: light;
   color: var(--os-text);
   font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
 .os-root[data-theme="dark"] {
   --os-surface: #1f232c;
+  --os-paper: #14161b;
+  --os-ink: #d9dce3;
   --os-text: #f2f4f8;
   --os-text-muted: #aab2c0;
   --os-border: #3a4150;
@@ -50,6 +54,7 @@
   position: fixed; z-index: 2147483647; right: 12px; top: 0; bottom: 0; margin: auto 0; height: max-content;
   max-height: calc(100% - 8px); overflow-y: auto; scrollbar-width: none; /* a very short window scrolls the rail */
   display: flex; flex-direction: column; align-items: center; gap: 4px; width: 48px; padding: 6px 0;
+  overscroll-behavior: contain;
   background: var(--os-surface); border: 1px solid var(--os-border); border-radius: 24px; box-shadow: var(--os-shadow);
 }
 /* No room for the rail beside the text: one button in the corner, which opens the rail above itself. */
@@ -82,6 +87,7 @@ button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; 
 .os-iconbtn:disabled { opacity: 0.4; cursor: default; }
 .os-iconbtn--accent, .os-iconbtn--accent:hover:not(:disabled) { color: var(--os-accent-contrast); background: var(--os-accent); }
 .os-iconbtn--accent:hover:not(:disabled) { filter: brightness(1.1); }
+.os-iconbtn[aria-pressed="true"] { color: var(--os-accent); background: var(--os-hover); box-shadow: inset 0 0 0 1.5px var(--os-accent); }
 .os-rail__speed { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .os-rail__main { position: relative; display: inline-flex; }
@@ -114,6 +120,60 @@ button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; 
 }
 .rd-scroll-to__word { max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-scroll-to[data-direction="up"] svg { transform: rotate(180deg); }
+
+/* The reader view: the article over the whole window, scrolling by itself. The rail (same z-index, later) stays above.
+   The page behind never scrolls: overscroll stops here, and the content is always a little taller than the view, so
+   that there is always a scroll of its own to stop at. */
+.os-reader {
+  position: fixed; z-index: 2147483647; inset: 0; overflow: hidden auto; overscroll-behavior: contain; outline: none;
+  color: var(--os-ink); background: var(--os-paper); text-align: start;
+}
+.os-reader__page { min-height: calc(100% + 1px); }
+.os-reader__top {
+  position: sticky; top: 0; z-index: 1; display: flex; padding: 12px 16px;
+  background: linear-gradient(var(--os-paper) 78%, transparent); /* text fades out under it */
+}
+.os-reader__close {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px 0 11px; font-weight: 600;
+  color: var(--os-text-muted); background: var(--os-surface); border: 1px solid var(--os-border); border-radius: 999px;
+}
+.os-reader__close:hover { color: var(--os-text); background: var(--os-hover); }
+/* A comfortable measure (about 68 characters), centred; the sides leave room for the rail. */
+.os-reader__article {
+  box-sizing: content-box; max-width: 34em; margin: 0 auto; padding: 20px 72px 40vh; overflow-wrap: break-word;
+  font: 19px/1.7 ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Charter, Georgia, Cambria, serif;
+}
+.os-reader__article :is(h1, h2, h3, h4, h5, h6) { margin: 1.6em 0 0.6em; font-weight: 700; line-height: 1.25; text-wrap: balance; }
+.os-reader__article h1 { margin-top: 0; font-size: 34px; letter-spacing: -0.01em; }
+.os-reader__article h2 { font-size: 25px; }
+.os-reader__article h3 { font-size: 21px; }
+.os-reader__article :is(h4, h5, h6) { font-size: 19px; }
+.os-reader__article p { margin: 0 0 1.1em; }
+.os-reader__article :is(ul, ol) { margin: 0 0 1.1em; padding-inline-start: 1.4em; }
+.os-reader__article li { margin: 0 0 0.4em; }
+.os-reader__article li::marker { color: var(--os-text-muted); }
+.os-reader__article blockquote {
+  margin: 0 0 1.1em; padding-inline-start: 1em; border-inline-start: 3px solid var(--os-border);
+  color: var(--os-text-muted); font-style: italic;
+}
+.os-reader__article blockquote p { margin-bottom: 0.5em; }
+.os-reader__article .os-reader__caption { font-size: 15px; color: var(--os-text-muted); }
+.os-reader__empty { color: var(--os-text-muted); text-align: center; }
+/* Padding drawn by a shadow, so that marking a sentence or word moves no text. */
+.os-reader__sentence, .os-reader__word { border-radius: 3px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.os-reader[data-clickable="true"] .os-reader__sentence { cursor: pointer; }
+.os-reader[data-clickable="true"] .os-reader__sentence:hover { background: var(--os-hover); box-shadow: 0 0 0 2px var(--os-hover); }
+.os-reader .os-reader__sentence[data-current] { background: var(--os-band); box-shadow: 0 0 0 2px var(--os-band); }
+.os-reader__word { background: var(--os-word); box-shadow: 0 0 0 1px var(--os-word); }
+/* Too narrow for the rail beside the text (it folds into the corner button). */
+@media (max-width: 599px) {
+  /* A strip that does not scroll, for the corner button: it never sits on the text. */
+  .os-reader { border-bottom: 64px solid var(--os-paper); }
+  .os-reader__top { padding: 8px 10px; }
+  .os-reader__article { padding: 12px 20px 40vh; font-size: 18px; }
+  .os-reader__article h1 { font-size: 28px; }
+  .os-reader__article h2 { font-size: 22px; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .os-rail__main[data-busy="true"]::after { animation: none; }

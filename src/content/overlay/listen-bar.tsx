@@ -118,6 +118,10 @@ export function createListenBar(win: Window) {
       // Better no bar than one under the text: the rail and paragraph play are still there.
       if (belowText(host, title, view.read)) host.remove()
     },
+    /** Out of sight and out of reach, keeping its place: removing it would move the page. */
+    hidden(hidden: boolean): void {
+      root.style.visibility = hidden ? 'hidden' : ''
+    },
     theme(setting: ThemeSetting): void {
       untheme()
       untheme = applyTheme(root, setting, win)
