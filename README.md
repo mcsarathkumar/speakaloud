@@ -5,12 +5,14 @@ No accounts, no telemetry. The extension talks only to the Ollama (or proxy) add
 
 ## What it does
 
-- Reads the current page (the main article text) or just your selection.
+- Reads the current web page (the main article text) or just your selection.
 - Reads PDFs in its own viewer (PDF.js, bundled), from the web or from disk.
-- Playback controls: play/pause, stop, next/previous sentence, next/previous paragraph.
+- A side panel player: play/pause, next/previous sentence, voice, speed, mute, and a clickable list of sentences.
+- Controls on the web page itself: a control rail, a **Listen** bar under the title, play from a paragraph, click a
+  sentence to jump there, and a reader view.
 - Voices come from your Ollama `phonon` model. Speed runs from 0.5× to 3× with pitch preserved.
-- Highlights the sentence being read and scrolls to follow it (both can be turned off).
-- Popup, side panel (with a clickable sentence list), context menus, keyboard shortcuts and an options page.
+- Highlights the sentence and (estimated) word being read and scrolls to follow (both can be turned off).
+- Context menus, keyboard shortcuts and an options page.
 - A setup check that says what is wrong (Ollama not running, model missing, origin blocked) and how to fix it.
 
 ## Requirements
@@ -123,26 +125,95 @@ listened to, so keep that directory private.
 
 ## Usage
 
-- **Popup** (toolbar icon): **Read page**, **Read selection**, transport buttons, voice and speed. It also has
-  **Open reader panel** for the side panel.
+**Start:** open a page and click the toolbar button. The **side panel** opens and the page gets its on-page controls.
+Nothing is read until you press Play (in the panel, the rail or the **Listen** bar).
+
+### Side panel
+
+- At the bottom, the player: mute, voice, previous sentence, play/pause, next sentence, speed and close. Close stops
+  the read; the player stays. A thin line along its top shows how far the read is.
+- Above it, the list of sentences. Click one to jump there (while a read is loaded).
+- **Read selection** reads the text you selected. Play reads the whole page.
+- The gear opens the options page.
+- **Settings for <site>** (a collapsed section) holds the per-site switches and **Show on every site** (below).
+- The panel works on the window's active tab. After switching to a tab you have not used the extension on, click the
+  toolbar button there first, or the panel says the page cannot be read. (Not needed while Chrome access to all sites
+  is granted.)
+
+### On the web page
+
+The controls appear when you click the toolbar button, when a page is read (Play, Alt+A, the right-click menu), or by
+themselves in all-sites mode (below). They are drawn over the page; only the Listen bar takes space in it.
+
+- **Control rail** (right edge): play/pause, previous and next sentence, reader view, speed and settings (both open
+  the side panel), and close. Close stops this tab's read and removes the on-page controls; the toolbar button brings
+  them back. When the page's text would sit under the rail (a narrow window, or the side panel open), the rail folds
+  into a round button at the bottom right.
+- **Listen bar** under the page's first heading: **Listen · N min**, then **Pause** or **Resume**. It is shown only
+  when that heading is part of what would be read and the page's layout leaves room for it above the text.
+- **Play from this paragraph:** point at a paragraph and a small play button appears beside it.
+- **Click to jump:** while a read is loaded, point at a sentence to tint it and click to read from there. Links,
+  buttons, form fields and other clickable parts of the page behave as usual, and double-click and drag still select.
+  **Click to Listen** (the PDF reader's Settings menu) turns this off for web pages too.
+- **Highlight and follow:** the sentence being read gets a band, with a darker box on the word being spoken (an
+  estimate, as in the PDF reader). The page scrolls to follow. Scroll away and following pauses; a "scroll to
+  listening" chip, or the rail's Play, Previous or Next, brings it back. With the highlight off, nothing is scrolled.
+- **Reader view** (book button on the rail): the title and the text being read, or what would be read, over the whole
+  window, with headings, lists and quotations kept. The current sentence and word are marked, and a click on a
+  sentence reads from there. Images, links and other formatting are left out. Press Escape or **Close reader view**.
+
+The theme (System, Light, Dark) and cursor colour chosen in the PDF reader's Settings menu apply to these controls too.
+
+### What web page reading skips
+
+Reading takes the page's `<article>` (else its main content, else the whole body), plus the first heading. Navigation,
+sidebars, footers, forms, buttons, menus, code blocks (`pre`) and hidden text are never read.
+
+With **Skip citations, references and infoboxes** on (the options page; on by default) a page read also leaves out
+citation markers, infoboxes, navigation boxes and maintenance notices, tables that have header cells, figure and table
+captions, sections headed References, Notes, Footnotes, Citations, Bibliography, Further reading, External links or
+See also, and text that Mozilla Readability does not count as part of the article. (If that last step would drop more
+than half of the text, it is not applied.) Turn the switch off to hear those too. A selection read leaves out only
+citation markers and Wikipedia's edit links, besides what is never read. A change applies from the next read.
+
+### Per-site settings
+
+Open **Settings for <site>** in the side panel. **Side player** (the rail), **Listening bar** and **Paragraph play**
+are on by default, apply at once and are remembered for that site. They are offered for `http` and `https` pages.
+The reader view is opened from the rail only, so with **Side player** off a site has no reader view.
+
+### Show on every site
+
+Off by default. Turning it on makes Chrome ask for access to all sites; decline and nothing changes. When on, the
+on-page controls appear by themselves on web pages with at least about 150 words, in pages you open or reload from then
+on. Nothing is read until you press Play. The check runs once, when the page has loaded. After you close the
+rail, the controls do not come back by themselves until the page is loaded again.
+
+Turning it off keeps the access you granted (the PDF reader may use it), and tabs that already show the controls keep
+them until reloaded. Removing the access in Chrome also turns the mode off.
+
+### Other ways to read
+
 - **Context menu**: right-click a selection, then **Read selection aloud**. Right-click a page, then
   **Read this page aloud**.
 - **Keyboard**: `Alt+A` plays and pauses. It reads the selection if there is one, otherwise the page.
   `Alt+Shift+.` and `Alt+Shift+,` go to the next and previous sentence. Change them at `chrome://extensions/shortcuts`.
-- **Side panel**: the same controls plus the list of sentences. Click one to jump to it.
 - **After an error mid-read** (for example Ollama restarted, or one sentence could not be synthesized): **Retry** (or
   `Alt+A`) tries the failed sentence again, and next/previous or a click in the sentence list skip past it.
-- **Errors with no popup open** (after `Alt+A` or a context-menu read) show as **!** on the toolbar button. Hover it
-  for the message, or open the popup for the fix. The badge clears when reading starts again.
-- **PDFs**: on a tab showing a `.pdf`, the popup offers **Read this PDF**, which opens it in the extension's viewer
-  (for other pages it offers **Open current tab in PDF reader**). For a website's PDF, Chrome asks once for access to
+- **Errors with the side panel closed** (after `Alt+A` or a context-menu read) show as **!** on the toolbar button.
+  Hover it for the message, or open the panel. The badge clears when reading starts again.
+
+### PDFs
+
+- On a tab showing a `.pdf`, the side panel offers **Read this PDF**, which opens it in the extension's viewer (for
+  other web pages it offers **Open current tab in PDF reader**). For a website's PDF, Chrome asks once for access to
   that site: the viewer has to download the file. In the viewer, press Play in the player at the bottom.
 - **Local PDFs** (`file://`): Chrome needs two things before the extension can read a file from your computer, and
   both are required:
   1. **Allow access to file URLs** turned on for openspeech_phonon (its details page in `chrome://extensions`).
      Without it the viewer says so and links to that page; turn it on, then reload the viewer tab.
-  2. Access to local files granted to the extension. Click **Read this PDF** in the popup and Chrome asks to allow
-     access to your local files: accept. (If you open the viewer some other way, it shows
+  2. Access to local files granted to the extension. Click **Read this PDF** in the side panel and Chrome asks to
+     allow access to your local files: accept. (If you open the viewer some other way, it shows
      **Allow access to local files**, which asks the same and reloads the tab.)
 
   If both are on and the PDF still does not open, the viewer says the file could not be read (it may have been moved,
@@ -150,7 +221,11 @@ listened to, so keep that directory private.
   driven by the automated tests (Playwright cannot click Chrome's permission dialog), so they are covered by step 9 of
   the manual checklist ([docs/MANUAL-TESTING.md](docs/MANUAL-TESTING.md)) instead.
 - **Scanned PDFs** have no text layer and are not read. There is no OCR in v1.
-- **Options page**: Ollama address, voice (with **Test voice**), speed, sentence highlight and scroll-follow toggles.
+
+### Options page
+
+Ollama address, voice (with **Test voice**), speed, sentence highlight, scroll-follow and skipping of citations,
+references and infoboxes.
 
 ## The PDF reader
 
@@ -251,9 +326,13 @@ Limits of the PDF reader:
   These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/pdf/viewer.ts`,
   `src/pdf/file-access.ts`).
   PDF.js is bundled, not loaded from a CDN.
-- Settings (Ollama address, voice, speed, mute, highlight and scroll toggles, and the PDF viewer's theme, cursor colour,
-  Auto-Play and Click to Listen choices) live in `chrome.storage.sync`. If Chrome sync is on, Chrome may
-  copy them to your other signed-in devices. They contain nothing else.
+- The extension's script runs in a web page when you ask for it (toolbar button, a read) or, in all-sites mode, in
+  every `http` and `https` page you load, where it looks at the text to decide whether to show the controls. Page text
+  is sent to your Ollama address only for a read.
+- Settings (Ollama address, voice, speed, mute, highlight, scroll and skip toggles, and the theme, cursor colour,
+  Auto-Play and Click to Listen choices) live in `chrome.storage.sync`. So do the per-site switches: for each site
+  where you changed one, **the site's address** is stored with them. If Chrome sync is on, Chrome may copy all of this
+  to your other signed-in devices. The all-sites choice stays on this device (`chrome.storage.local`).
 - While a read is active, its sentences, the source tab and that tab's URL are kept in `chrome.storage.session`. This
   is held in memory, removed when the read ends or is stopped, and cleared when the browser closes. It lets a paused
   read survive Chrome closing the audio document. Nothing else is stored.
@@ -261,10 +340,34 @@ Limits of the PDF reader:
 
 ## Limitations (v1)
 
-- On web pages, highlighting is per sentence. Phonon gives no word timings; the PDF viewer shows an estimated current
-  word (see above), web pages do not.
-- Text extraction targets the main article. Text in bare `<div>`s is read, but results vary on layout-heavy pages
-  and web apps.
+- The current-word box is an estimate on web pages too: Phonon gives no word timings.
+- Text extraction targets the main article, and results vary on layout-heavy pages and web apps. On a page with several
+  `<article>` elements, only the first is read. Some footnote markers (a superscript inside a link) are still read, and
+  very large pages can take a second or more to prepare.
+- Only the top frame of a page is read: text inside iframes is not, and neither is text inside shadow DOM (open or
+  closed).
+- Chrome's own pages (`chrome://`), the Chrome Web Store and other extensions' pages cannot be read.
+- Single-page apps: changing views without loading a new page does not start the all-sites check again, and the
+  on-page controls or reader view can be out of step with what is now shown. Reload the page.
+- Local web pages (`file://`) have no per-site switches and all-sites mode does not cover them.
+- Per-site switches are limited by Chrome sync's storage quota (roughly 500 sites); beyond it a change is not saved,
+  with no message.
+- Web page reads do not speed up automatically (the PDF viewer does), and there are no previous/next paragraph buttons
+  or sentence counter.
+- Next, Previous or a jump made from the side panel or a keyboard shortcut does not resume page scrolling that you
+  paused by scrolling away.
+- Highlight bands are drawn over the page, so they can show over a sticky header or clipped content, and a page that
+  transforms or zooms its whole document may shift them.
+- In some layouts the Listen bar sits beside the title or is left out, the paragraph button can cover a neighbouring
+  column, and the folded rail button covers a few characters at the bottom right. The minutes on the bar may not count
+  text that loads later.
+- After **Read selection**, click-to-jump, paragraph play and the reader view cover only the selection while that read
+  is loaded. Selecting text inside the reader view and reading it is not supported.
+- Reader view: its sentences cannot be reached with the keyboard (use the rail's Previous and Next), and a page's own
+  pop-up dialog can appear above it.
+- A hostile page cannot press the on-page buttons itself, but it could move or restyle them to attract your click.
+- The side panel checks Ollama when it opens and when you press the warning's **Retry**, not continuously, and it does
+  not mark a saved voice that is no longer available (the options page does).
 - No OCR (scanned PDFs, images), no voice typing, no Google Docs mode.
 - The PDF viewer reads all the text on a page, including running headers, page numbers, footnotes and web addresses.
 - PDF reading order is heuristic. Multi-column layouts, tables, drop caps and footnotes can come out in an odd order.
@@ -277,7 +380,6 @@ Limits of the PDF reader:
   pauses at the sentence it was on (every player shows it paused). On resume, the paused sentence is synthesized again
   and plays from its beginning.
 - The default `chrome-extension://*` value of `OLLAMA_ORIGINS` admits all extensions (see the safer variant above).
-- Only the top frame of a page is read. Text inside iframes and shadow DOM is not.
 - In incognito windows the extension works only if you allow it there (**Allow in Incognito** on its details page in
   `chrome://extensions`).
 - Access you grant to a site (or to local files) for reading its PDFs stays until you remove it (the extension's
@@ -287,7 +389,7 @@ Limits of the PDF reader:
   paused.
 - Audio plays in the extension's offscreen document without a click there. Chrome's autoplay policy exempts it (checked
   in headless Chrome 156 by `tests/e2e/autoplay-policy.spec.ts`; headed Chrome is checked by hand). If Chrome ever
-  blocks it, the popup says "Chrome blocked audio playback." rather than blaming Ollama.
+  blocks it, the side panel says "Chrome blocked audio playback." rather than blaming Ollama.
 
 ## Development
 
@@ -330,11 +432,12 @@ manifest.config.ts    extension manifest (CRXJS)
 vite.config.ts        build, content-script bundle, third-party notices
 src/background/       service worker: offscreen lifecycle, tabs, menus, shortcuts
 src/offscreen/        audio document: playback controller and <audio> engine
-src/content/          content script: extraction and highlight in the page
-src/text/             extraction, sentence segmentation, highlighting
+src/content/          content script: extraction and the on-page controls
+src/text/             article extraction and sentence segmentation
 src/ollama/           Ollama client and per-OS fix messages
 src/pdf/              PDF viewer (PDF.js)
-src/popup/ src/sidepanel/ src/options/ src/ui/   extension pages and shared UI
+src/sidepanel/ src/options/ extension pages
+src/reader/ src/ui/ src/ui-kit/  shared player and UI
 proxy/                optional localhost proxy (standalone Node)
 scripts/              packaging, notices, icon and PDF fixture generators
 tests/                unit, e2e, live, fixtures and test support
@@ -350,6 +453,7 @@ being read, and no new runtime dependencies without a good reason.
 ## Credits and third-party licenses
 
 - [PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla (`pdfjs-dist`), Apache-2.0.
+- [Readability](https://github.com/mozilla/readability) by Mozilla (`@mozilla/readability`), Apache-2.0.
 - [Preact](https://preactjs.com), MIT.
 - [Lucide](https://lucide.dev) icons through `lucide-preact`, ISC.
 - The Phonon text-to-speech model by Gradium, distributed through Ollama. The model is not included here: you pull it
