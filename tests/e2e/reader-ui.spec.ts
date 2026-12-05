@@ -4,7 +4,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AUTO_SPEED_CAP } from '../../src/reader/math'
 import { HELP_URL } from '../../src/reader/SettingsMenu'
-import { DEFAULT_SKIP } from '../../src/shared/settings'
 import { evalInOffscreen, launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
@@ -460,7 +459,7 @@ test.describe('reader UI', () => {
   }
 
   for (const colorScheme of ['dark', 'light'] as const) {
-    test(`settings menu: opens from the header, switches persist across a reload, opens the Auto-Skip and Shortcuts dialogs (${colorScheme})`, async () => {
+    test(`settings menu: opens from the header, switches persist across a reload, opens the Shortcuts dialog (${colorScheme})`, async () => {
       h = await launchWithExtension({ audioMs: 1500 })
       const { page, problems } = await openViewer('list.pdf', { colorScheme })
       const opener = settingsButton(page)
@@ -538,26 +537,8 @@ test.describe('reader UI', () => {
       await page.keyboard.press('Escape')
       await noClick()
 
-      // Auto-Skip: its dialog replaces the menu, the first switch focused; Escape returns focus to Settings.
-      await opener.click()
-      await menuItem(page, 'Auto-Skip Content').click()
-      await expect(menu(page)).toHaveCount(0)
-      const skip = page.getByRole('dialog', { name: 'Auto-Skip Content' })
-      await expect(skip).toBeVisible()
-      const headers = skip.getByRole('switch').filter({ hasText: 'Headers' })
-      await expect(headers).toBeFocused()
-      for (const width of [320, 1280]) {
-        await page.setViewportSize({ width, height: 760 })
-        await expectInside(page, skip, `Auto-Skip at ${width}`)
-        await page.screenshot({ path: test.info().outputPath(`menu-skip-${colorScheme}-${width}.png`) })
-      }
-      await headers.click()
-      await expect.poll(async () => (await settings()).skip?.headers).toBe(false)
-      await page.keyboard.press('Escape')
-      await expect(skip).toHaveCount(0)
-      await expect(opener).toBeFocused()
-
       // Keyboard Shortcuts, by keyboard: five rows; Escape returns focus to Settings.
+      await opener.focus()
       await page.keyboard.press('Enter')
       await menuItem(page, 'Keyboard Shortcuts').focus()
       await page.keyboard.press('Enter')
@@ -636,7 +617,7 @@ test.describe('reader UI', () => {
     expect(problems).toEqual([])
   })
 
-  test('Auto-Play starts list.pdf on open; an Auto-Skip rebuild afterwards starts nothing', async () => {
+  test('Auto-Play starts list.pdf on open', async () => {
     h = await launchWithExtension({ audioMs: 4000 })
     await h.setSettings({ autoPlay: true })
     const { page, problems } = await openViewer('list.pdf')
@@ -646,13 +627,6 @@ test.describe('reader UI', () => {
     const first = h.mock.calls[0]!.input
     await page.waitForTimeout(500)
     expect(h.mock.calls.filter((c) => c.input === first)).toHaveLength(1) // one read
-    await page.locator('.rd-pill').getByRole('button', { name: 'Close player' }).click() // stop
-    await expect.poll(() => status(page)).toBe('idle')
-    const calls = h.mock.calls.length
-    await h.setSettings({ skip: { ...DEFAULT_SKIP, headers: false } })
-    await page.waitForTimeout(800)
-    expect(await status(page)).toBe('idle')
-    expect(h.mock.calls).toHaveLength(calls)
     expect(problems).toEqual([])
   })
 

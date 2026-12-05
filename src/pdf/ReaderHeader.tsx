@@ -1,11 +1,10 @@
-// The viewer's header (the file title and the Settings button), the settings menu and the two dialogs it opens. The
-// menu and the dialogs are rendered outside the sticky header: the header makes its own stacking context (z-index 20),
+// The viewer's header (the file title and the Settings button), the settings menu and the dialog it opens. The
+// menu and the dialog are rendered outside the sticky header: the header makes its own stacking context (z-index 20),
 // which would put them under the player pill (30). Settings change through the saved settings only (useSettings).
 import type { JSX } from 'preact'
 import { useRef, useState } from 'preact/hooks'
 import { SettingsMenu } from '../reader/SettingsMenu'
 import { ShortcutsDialog } from '../reader/ShortcutsDialog'
-import { SkipDialog } from '../reader/SkipDialog'
 import { useToggleShortcut } from '../reader/use-toggle-shortcut'
 import type { Settings } from '../shared/settings'
 import { currentPlatform } from '../ui/platform'
@@ -22,9 +21,6 @@ export interface ReaderHeaderProps {
   title: string
   settings: Settings
   update(patch: Partial<Settings>): void
-  /** The Auto-Skip dialog: held by the shell, whose "everything is skipped" card opens it too. */
-  skipOpen: boolean
-  onSkipOpen(open: boolean): void
 }
 
 export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
@@ -45,11 +41,9 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
         anchor={actions.current?.querySelector('button') ?? null}
         settings={p.settings}
         update={p.update}
-        onOpenSkip={() => p.onSkipOpen(true)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
       />
       <ShortcutsHost open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
-      <SkipDialog open={p.skipOpen} onClose={() => p.onSkipOpen(false)} skip={p.settings.skip} onChange={(skip) => p.update({ skip })} />
     </>
   )
 }

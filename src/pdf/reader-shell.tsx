@@ -28,7 +28,6 @@ import { NoticeCard, PlaybackErrorCard } from './ShellCards'
 import type { PdfSentenceSpan } from './pdf-items'
 import { ReaderHeader } from './ReaderHeader'
 import type { ReaderKeyAction } from './reader-keys'
-import { useReadRebuild } from './use-read-rebuild'
 import { useReaderKeys } from './use-reader-keys'
 import { useScrollToListening } from './use-scroll-to-listening'
 import { useViewerEvents } from './use-viewer-events'
@@ -43,8 +42,6 @@ export interface ReaderShellProps {
   tabId: number | null
   /** Sentences of the PDF; null while loading or when there is nothing to read. */
   items: SentenceItem[] | null
-  /** Set by the viewer with rebuilt items (Auto-Skip): a sentence index in the previous items -> its index in these. */
-  mapIndex?(oldIndex: number): number
   /** Loading progress or a load problem, shown as a card. */
   notice: Notice | null
   /** A state the viewer itself decided (the no-text error), shown as if the controller had sent it. */
@@ -82,12 +79,6 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const settingsRef = useRef<Settings>(s)
   settingsRef.current = s
   const [closed, setClosed] = useState(false)
-  const [skipOpen, setSkipOpen] = useState(false)
-  // "Everything here is skipped" (skip-reading.ts): its card opens the Auto-Skip dialog.
-  const notice = useMemo(
-    () => (p.notice?.kind === 'all-skipped' ? { ...p.notice, action: { label: 'Auto-Skip settings', run: () => setSkipOpen(true) } } : p.notice),
-    [p.notice],
-  )
   const hostRef = useRef<HTMLDivElement>(null)
   /** Where focus goes after the pill collapses or comes back (only after a user action or while focus was there). */
   const moveFocus = useRef(false)
@@ -119,7 +110,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   }
 
   // The word highlight's clock: the latest evt/timing of this tab's read, with the items it is about. Dropped when the
-  // read ends, a new one starts or a sentence loads; ignored while an Auto-Skip rebuild is unanswered (old items).
+  // read ends, a new one starts or a sentence loads.
   const [timing, setTiming] = useState<{ t: Timing; items: SentenceItem[] | null } | null>(null)
   const { state, index, ready, otherRead } = useViewerEvents(p.tabId, p.localState, {
     read: startHere,
@@ -130,39 +121,30 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     },
     onIdle: () => {
       setTiming(null)
-      rebuild.reset()
       p.onIdle()
     },
-    onNewRead: (items) => {
+    onNewRead: () => {
       setTiming(null)
-      rebuild.onDoc(items)
       auto.current.reset()
     },
     onState: (st) => {
       if (st.status === 'loading') setTiming(null)
-      rebuild.onState()
     },
-    onTiming: (t) => void (rebuild.awaiting() || setTiming({ t, items: p.items })), // the handlers are new each render
-    // Late evt/sentence of a read an Auto-Skip rebuild is replacing are ignored (use-read-rebuild.ts).
-    acceptSentence: () => !rebuild.awaiting(),
+    onTiming: (t) => setTiming({ t, items: p.items }), // the handlers are new each render
   })
   const stateRef = useRef(state)
   stateRef.current = state
-  const rebuild = useReadRebuild({ items: p.items, tabId: p.tabId, state, mapIndex: p.mapIndex, send })
   // Auto-Play: decided at the first moment the items, the tab, the settings and the snapshot reply are all there, and
-  // never again (not for rebuilt items, nor when it is switched on later). A read this tab already has is left as it
-  // is, and so is another tab's (a cmd/read would discard its position). Everything skipped at open decides "no":
-  // items a switch brings back are a rebuild.
+  // never again (nor when it is switched on later). A read this tab already has is left as it is, and so is another
+  // tab's (a cmd/read would discard its position).
   const loaded = settings !== null
-  const allSkipped = p.notice?.kind === 'all-skipped'
   useEffect(() => {
     if (autoPlayDone.current) return
-    if (allSkipped) autoPlayDone.current = true
-    else if (loaded && ready && p.tabId !== null && p.items && p.items.length > 0) {
+    if (loaded && ready && p.tabId !== null && p.items && p.items.length > 0) {
       autoPlayDone.current = true
       if (s.autoPlay && state.status === 'idle' && !otherRead) startHere()
     }
-  }, [loaded, ready, p.tabId, p.items, allSkipped])
+  }, [loaded, ready, p.tabId, p.items])
   /** The speed the next Alt+S / Alt+D steps from: set by the handler itself, so two presses before a render add up. */
   const speedRef = useRef(s.speed)
   speedRef.current = s.speed
@@ -230,7 +212,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   useEffect(() => {
     const before = shownHighlight.current
     shownHighlight.current = highlight
-    if (before === undefined || before === highlight || !reading || rebuild.awaiting()) return
+    if (before === undefined || before === highlight || !reading) return
     p.onSentence(index, settingsRef.current, false)
   }, [highlight])
   const span = p.spanAt?.(index)
@@ -253,9 +235,9 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
 
   return (
     <div class="rd-shell" data-status={state.status} data-error-kind={error?.kind} data-position={position}>
-      <ReaderHeader title={p.title} settings={s} update={update} skipOpen={skipOpen} onSkipOpen={setSkipOpen} />
+      <ReaderHeader title={p.title} settings={s} update={update} />
       <div class="rd-cards">
-        {notice && <NoticeCard notice={notice} />}
+        {p.notice && <NoticeCard notice={p.notice} />}
         {health && !health.ok && (
           <div class="rd-card rd-card--health">
             <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />

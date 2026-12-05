@@ -1,21 +1,21 @@
 import type { JSX } from 'preact'
 import {
   ArrowDownToLine, ChevronDown, ChevronRight, ChevronUp, CircleQuestionMark, Ellipsis, Gauge, Heart, Keyboard, List,
-  ListX, Minus, Monitor, Moon, Pause, Play, Plus, RotateCcw, Search, Settings, SkipBack, SkipForward, Square, Sun,
+  Minus, Monitor, Moon, Pause, Play, Plus, RotateCcw, Search, Settings, SkipBack, SkipForward, Square, Sun,
   UserRound, Volume2, VolumeX, X,
 } from 'lucide-preact'
 
 export type IconName = 'play' | 'pause' | 'skip-back' | 'skip-forward' | 'rotate-ccw' | 'volume-2' | 'volume-x' | 'x'
   | 'search' | 'chevron-up' | 'chevron-down' | 'chevron-right' | 'plus' | 'minus' | 'settings' | 'arrow-down-to-line'
   | 'heart' | 'user-round' | 'square' | 'list' | 'moon' | 'sun' | 'monitor' | 'gauge'
-  | 'ellipsis' | 'keyboard' | 'circle-help' | 'list-x'
+  | 'ellipsis' | 'keyboard' | 'circle-help'
 
 const ICONS = {
   play: Play, pause: Pause, 'skip-back': SkipBack, 'skip-forward': SkipForward, 'rotate-ccw': RotateCcw,
   'volume-2': Volume2, 'volume-x': VolumeX, x: X, search: Search, 'chevron-up': ChevronUp, 'chevron-down': ChevronDown,
   'chevron-right': ChevronRight, plus: Plus, minus: Minus, settings: Settings, 'arrow-down-to-line': ArrowDownToLine,
   heart: Heart, 'user-round': UserRound, square: Square, list: List, moon: Moon, sun: Sun, monitor: Monitor, gauge: Gauge,
-  ellipsis: Ellipsis, keyboard: Keyboard, 'circle-help': CircleQuestionMark, 'list-x': ListX,
+  ellipsis: Ellipsis, keyboard: Keyboard, 'circle-help': CircleQuestionMark,
 } satisfies Record<IconName, unknown>
 
 /** Decorative (aria-hidden) unless `title` is given, then an img with that accessible name. */

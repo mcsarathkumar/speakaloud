@@ -167,8 +167,7 @@ The PDF viewer is a themed reader. What is listed here is what exists.
   1.2×, 1.5×, 2× and 2.5×, a vertical slider from 0.5× to 3× filled up to the current value, an estimate of the time
   left, and a close button. **Speed up automatically** raises the speed by 0.05× every 650 words read, up to 2.5×.
   It is off by default. Each sentence counts once per read, so going back and reading it again does not count it
-  twice. An Auto-Skip change during a read rebuilds the read (see below), and the word count starts again from zero
-  at that point; the speed reached so far is kept.
+  twice.
 - **Hover and click (Click to Listen):** hovering any sentence tints it grey. Click it to jump there. A single click
   without selected text is acted on after a short 300 ms delay, so that a double-click (select a word) and a
   drag-select still select text and do not jump. With **Click to Listen** off in the settings menu, there is no hover
@@ -182,8 +181,7 @@ The PDF viewer is a themed reader. What is listed here is what exists.
   gives no word timings, so the viewer shares the sentence's audio out over its words by length (digits count as
   longer words, punctuation as a pause) and follows the audio clock, also after a speed change. On ordinary prose the
   box is usually within about one word of the voice. On number-heavy text (figures, dates, amounts) it can lag 2 to 4
-  words behind, because the voice reads a number as several words. The box ends before text that Auto-Skip cut
-  out, so it never covers words that are not spoken. It has no animation.
+  words behind, because the voice reads a number as several words. It has no animation.
 - **List items:** a numbered or bulleted list in the PDF is read one item at a time, and each item gets its own band
   that includes its marker. Numbers and letters ("1.", "a)", "iv.") are spoken; bullet glyphs are silent.
 - **Scroll to listening:** while a read is active (or paused) and the sentence is out of view after you scrolled
@@ -204,7 +202,6 @@ The **Settings** button in the header opens a menu. Every choice is saved in you
 - **Highlight Sentence:** the reading band and the current-word box. Off: neither is drawn, and the viewer no longer
   scrolls to follow the reading. This is the same setting as **Highlight the sentence being read** on the options
   page.
-- **Auto-Skip Content:** opens the Auto-Skip dialog (below).
 - **Auto-Play Audio:** start reading when a PDF opens (off by default). It is decided once per opened document. It
   never replaces a read in another tab: when another tab has a read that is loading, playing or paused, the PDF opens
   without starting, and you press Play when you want it.
@@ -212,7 +209,7 @@ The **Settings** button in the header opens a menu. Every choice is saved in you
 - **Keyboard Shortcuts:** opens a list of the shortcuts below.
 - **Help and feedback:** a link that opens the project's issue tracker on GitHub in a new tab.
 
-The menu and both dialogs work with the keyboard alone: Tab and the arrow keys move inside them, Escape closes them,
+The menu and the shortcuts dialog work with the keyboard alone: Tab and the arrow keys move inside them, Escape closes them,
 and focus goes back to the Settings button.
 
 ### Keyboard shortcuts in the viewer
@@ -227,36 +224,6 @@ and focus goes back to the Settings button.
 On macOS, Alt is the Option key (⌥). Space and the Alt keys are left alone while you type in a field (such as the
 voice search), while a button, slider, switch or menu has focus (Space then presses that control), and while a dialog
 is open. The speed keys save the speed like the speed panel does. The Alt shortcuts have been checked on macOS only.
-
-### Auto-Skip Content
-
-The Auto-Skip dialog has one switch per kind of content to leave out of what is read. Everything is worked out on
-your computer from the PDF's layout and text ("Classic mode", the only mode). The page itself is unchanged: skipped
-text is still shown, it is just not read.
-
-| Switch | What it leaves out | Default |
-|--------|--------------------|---------|
-| Headers | Running titles at the top of pages, and page numbers there | On |
-| Footers | Page numbers and running footers at the bottom of pages | On |
-| Footnotes | Notes at the foot of a page, and their markers (superscript numbers) in the text | On |
-| Tables (experimental) | Paragraphs made mostly of numbers | Off |
-| Formulas (experimental) | Equations such as a = b + c | Off |
-| Citations | `(Author, 2001)` and `[12]` style references | Off |
-| URLs | Web addresses such as `example.org/page` | On |
-| Parentheses | Text in ( ) | Off |
-| Brackets | Text in [ ] | Off |
-| Braces | Text in { } | Off |
-
-- Changing a switch during a read rebuilds the read at once, with no reload. A playing read goes on from the same
-  sentence (or the next one that is still read), and a paused read stays paused there.
-- When the switches leave nothing to read, the viewer says "Everything here is skipped by Auto-Skip Content." with an
-  **Auto-Skip settings** button that opens the dialog. Switching a category off brings the text back. (A PDF with no
-  text layer at all keeps its own "no text layer" message instead.)
-- The rules are heuristics and prefer reading too much to skipping real content. Known misses: a header that changes
-  on every page (a per-page section title) is read; on a two-column page, footnotes at the bottom of the left column
-  are read; a small numbered list or caption at the very bottom of a page can be taken for footnotes; Tables catches
-  only paragraphs that are mostly numbers, not tables of text; a formula inside a prose paragraph is read; narrative
-  citations such as "Smith (2019)" are read; "g(x, y)" is cut when Parentheses is on.
 
 Limits of the PDF reader:
 
@@ -285,7 +252,7 @@ Limits of the PDF reader:
   `src/pdf/file-access.ts`).
   PDF.js is bundled, not loaded from a CDN.
 - Settings (Ollama address, voice, speed, mute, highlight and scroll toggles, and the PDF viewer's theme, cursor colour,
-  Auto-Skip, Auto-Play and Click to Listen choices) live in `chrome.storage.sync`. If Chrome sync is on, Chrome may
+  Auto-Play and Click to Listen choices) live in `chrome.storage.sync`. If Chrome sync is on, Chrome may
   copy them to your other signed-in devices. They contain nothing else.
 - While a read is active, its sentences, the source tab and that tab's URL are kept in `chrome.storage.session`. This
   is held in memory, removed when the read ends or is stopped, and cleared when the browser closes. It lets a paused
@@ -299,6 +266,7 @@ Limits of the PDF reader:
 - Text extraction targets the main article. Text in bare `<div>`s is read, but results vary on layout-heavy pages
   and web apps.
 - No OCR (scanned PDFs, images), no voice typing, no Google Docs mode.
+- The PDF viewer reads all the text on a page, including running headers, page numbers, footnotes and web addresses.
 - PDF reading order is heuristic. Multi-column layouts, tables, drop caps and footnotes can come out in an odd order.
   PDFs that need CJK CMaps are not guaranteed to work. Sentences are not merged across page breaks.
 - Ollama's speech endpoint supports only speed 1, so speed is applied in the browser (`playbackRate` with pitch

@@ -1,4 +1,4 @@
-// The viewer's settings menu, a popover under the header's Settings button: theme, cursor colour, highlight, Auto-Skip,
+// The viewer's settings menu, a popover under the header's Settings button: theme, cursor colour, highlight,
 // Auto-Play, Click to Listen, the shortcuts list and help. Every change is an update({...}) of the saved settings. The two rows
 // that open a dialog focus the anchor first and close the menu, so the dialog returns focus there when it closes.
 // Help is a plain link: nothing is fetched. Styles: .rd-menu in src/pdf/viewer.css.
@@ -58,7 +58,6 @@ export interface SettingsMenuProps {
   anchor: HTMLElement | null
   settings: Settings
   update(patch: Partial<Settings>): void
-  onOpenSkip(): void
   onOpenShortcuts(): void
 }
 
@@ -100,9 +99,6 @@ export function SettingsMenu(p: SettingsMenuProps): JSX.Element | null {
         </div>
         <Toggle label="Highlight Sentence" description="Band on the sentence; the current word is an estimate" checked={s.highlight} onChange={(highlight) => p.update({ highlight })} />
         <hr class="rd-menu__sep" />
-        <button type="button" class="rd-menu__item" aria-haspopup="dialog" onClick={() => openDialog(p.onOpenSkip)}>
-          <ItemText label="Auto-Skip Content" description="Headers, footers, citations and more" icon="list-x" />
-        </button>
         <Toggle label="Auto-Play Audio" description="Start reading when the file opens" checked={s.autoPlay} onChange={(autoPlay) => p.update({ autoPlay })} />
         <Toggle label="Click to Listen" description="Click a sentence to start there" checked={s.clickToListen} onChange={(clickToListen) => p.update({ clickToListen })} />
         <hr class="rd-menu__sep" />

@@ -50,8 +50,3 @@
 .rd-shortcuts__label { margin: 0; }
 .rd-shortcuts__keys { margin: 0; color: var(--os-text-muted); font-variant-numeric: tabular-nums; text-align: right; }
 .rd-shortcuts__note { margin: 0; }
-.rd-skip { display: flex; flex-direction: column; }
-.rd-skip__row { border-bottom: 1px solid var(--os-border); }
-.rd-skip__row:last-child { border-bottom: 0; }
-.rd-skip .os-toggle:focus-visible { outline-offset: -2px; }
-.rd-skip__note { margin: 0; }

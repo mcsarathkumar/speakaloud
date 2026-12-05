@@ -30,15 +30,14 @@ function sentenceRanges(p: PdfParagraph): { start: number; end: number }[] {
  * Paragraphs (all pages, in order) -> the sentences to read and, for sentence i, the page and text-layer items it
  * covers (the items whose character range overlaps the sentence) with the raw character range of each. `items[i].id
  * === i`; `paragraph` counts the paragraphs that give at least one sentence. Without `ranges` a sentence maps to all
- * of its paragraph's items, whole. An item's text is the spoken text of its range minus the cuts (a bullet, plus
- * `opts.cuts`); a sentence with no letter or digit left is dropped.
+ * of its paragraph's items, whole. An item's text is the spoken text of its range minus the cuts (a bullet); a sentence with no letter or digit left is dropped.
  */
-export function buildPdfItems(paras: PdfParagraph[], opts: { cuts?(p: PdfParagraph): Cut[] } = {}): { items: SentenceItem[]; spans: PdfSentenceSpan[] } {
+export function buildPdfItems(paras: PdfParagraph[]): { items: SentenceItem[]; spans: PdfSentenceSpan[] } {
   const items: SentenceItem[] = []
   const spans: PdfSentenceSpan[] = []
   let paragraph = 0
   for (const p of paras) {
-    const cuts: Cut[] = [...(p.marker?.kind === 'bullet' ? [{ start: 0, end: p.marker.end }] : []), ...(opts.cuts?.(p) ?? [])]
+    const cuts: Cut[] = p.marker?.kind === 'bullet' ? [{ start: 0, end: p.marker.end }] : []
     const before = items.length
     for (const s of sentenceRanges(p)) {
       const text = spokenText(p.text, s.start, s.end, cuts).text

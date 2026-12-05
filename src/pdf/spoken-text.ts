@@ -8,12 +8,10 @@ export interface Cut { start: number; end: number }
 const SPACE = /\s/
 /** A space left before one of these (after a cut, usually) is dropped: "See <url>." -> "See." */
 const CLOSING = new Set(['.', ',', ';', ':', '!', '?', ')'])
-/** ...unless it follows one of these: a group emptied by a cut keeps its space, "( [y] )" -> "( )". */
-const OPENING = new Set(['(', '[', '{'])
 
 /**
  * The characters of `text[start, end)` outside every cut, with each whitespace run (including runs joined by a cut)
- * turned into one space, trimmed, and without a space before `. , ; : ! ? )` (except right after `( [ {`). `offsets[k]` is the index in `text` of
+ * turned into one space, trimmed, and without a space before `. , ; : ! ? )`. `offsets[k]` is the index in `text` of
  * output character k (for a space: the last whitespace character of its run). Cuts outside [start, end) do nothing.
  */
 export function spokenText(text: string, start: number, end: number, cuts: readonly Cut[]): { text: string; offsets: number[] } {
@@ -36,7 +34,7 @@ export function spokenText(text: string, start: number, end: number, cuts: reado
       space = i
       continue
     }
-    if (space >= 0 && out !== '' && (!CLOSING.has(ch) || OPENING.has(out[out.length - 1]!))) {
+    if (space >= 0 && out !== '' && !CLOSING.has(ch)) {
       out += ' '
       offsets.push(space)
     }

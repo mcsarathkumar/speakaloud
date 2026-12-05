@@ -2,8 +2,7 @@
 // text with PDF.js into sentences (pdf-text.ts), renders pages with canvas + text layer lazily (pages near the
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
 // the sentence being read. The reader shell (reader-shell.tsx) hosts the header, cards and the player pill; hovering
-// a sentence tints it and clicking it jumps there (sentence-pointer.ts). Auto-Skip (skip-reading.ts) leaves the
-// skipped block kinds and text cuts out of what is read; switching a category rebuilds the items mid-read.
+// a sentence tints it and clicking it jumps there (sentence-pointer.ts).
 // PDF.js and its worker are bundled with the extension: no remote code.
 import '../ui-kit/tokens.css'
 import '../ui-kit/components.css'
@@ -11,15 +10,12 @@ import '../reader/reader.css'
 import './viewer.css'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
+import { DEFAULT_SETTINGS, loadSettings, type Settings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from './pdf-errors'
 import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
-import { groupIntoParagraphs, type PdfTextItem } from './pdf-text'
-import { pageText } from './build-reading'
-import type { PdfSentenceSpan } from './pdf-items'
-import type { PdfPageText } from './skip-blocks'
-import { SkipReading } from './skip-reading'
+import { groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from './pdf-text'
+import { buildPdfItems, type PdfSentenceSpan } from './pdf-items'
 import { renderShell, type ReaderShellProps } from './reader-shell'
 import { FollowScroll } from './follow-scroll'
 import { PdfPages } from './pdf-pages'
@@ -104,43 +100,33 @@ async function main(): Promise<void> {
   }
 
   pages = new PdfPages(pagesEl, doc, targets, follow)
-  const pageTexts: PdfPageText[] = []
+  const paragraphs: PdfParagraph[] = []
   const count = Math.min(doc.numPages, MAX_PAGES)
   try {
     for (let n = 1; n <= count; n++) {
       const page = await doc.getPage(n)
       const text = await page.getTextContent()
       pages.add(page, text)
-      // Marked content is excluded (the default), so item i is text-layer span i. Boxes are in user space: the
-      // classification measures its bands from the page box's bottom edge, view[1].
-      pageTexts.push(pageText(n, page.view, groupIntoParagraphs(n, text.items as PdfTextItem[])))
+      // Marked content is excluded (the default), so item i is text-layer span i.
+      paragraphs.push(...groupIntoParagraphs(n, text.items as PdfTextItem[]))
     }
   } catch (err) {
     show({ notice: { kind: 'other', message: describeLoadError(err, src, chrome.runtime.id).message } })
     return
   }
-  // Auto-Skip (skip-reading.ts): the classification is worked out once per document; a switched category (from the
-  // dialog here or another tab) only rebuilds the items, and the shell continues a read in progress at the same
-  // sentence (use-read-rebuild.ts). Listening starts before the first build: a switch made while the settings load is
-  // kept by SkipReading and used by start(), so it is not lost. A PDF with no text ignores skip switches.
-  const more = doc.numPages > MAX_PAGES ? ` Only the first ${MAX_PAGES} of ${doc.numPages} pages are read.` : ''
-  const reading = new SkipReading(pageTexts, {
-    show,
-    setSpans: (next) => {
-      spans = next
-      targets.setSpans(next)
-    },
-    clearBand: () => pages?.clear(),
-    notice: more ? { kind: 'partial', message: more.trim() } : null,
-  })
-  onSettingsChanged((s) => reading.update(s.skip))
-  if (!reading.start((await loadSettings()).skip)) {
-    // No text at all (whatever is skipped): say so in this tab's own shell, without starting the reader (Review Focus
-    // 2). Nothing is broadcast: playback events belong to the offscreen controller (the worker ignores any other
-    // sender), and a popup on this tab points to these controls.
+  const built = buildPdfItems(paragraphs)
+  spans = built.spans
+  targets.setSpans(spans)
+  if (built.items.length === 0) {
+    // No text at all: say so in this tab's own shell, without starting the reader (Review Focus 2). Nothing is
+    // broadcast: playback events belong to the offscreen controller (the worker ignores any other sender), and a popup
+    // on this tab points to these controls.
     const state = errorState(await loadSettings(), NO_TEXT_MESSAGE)
     show({ notice: { kind: 'no-text', message: NO_TEXT_MESSAGE }, localState: state })
+    return
   }
+  const more = doc.numPages > MAX_PAGES ? ` Only the first ${MAX_PAGES} of ${doc.numPages} pages are read.` : ''
+  show({ items: built.items, notice: more ? { kind: 'partial', message: more.trim() } : null })
 }
 
 /** Set once main() can render the shell; a start-up failure before that renders it directly. */

@@ -35,15 +35,7 @@ export function useWordHighlight(o: WordHighlightOptions): void {
     if (!source || o.text === undefined) return null
     const spoken = spokenText(source.para.text, source.start, source.end, source.cuts)
     if (spoken.text !== o.text) return null
-    return spokenWords(spoken.text).map((w) => {
-      const from = spoken.offsets[w.start]!
-      // A cut inside the word's range (a URL before its comma, "[12]" before its full stop): the box ends at the last
-      // spoken character before the cut, never over the text that is not spoken.
-      const cut = Math.min(...source.cuts.filter((c) => c.start > from && c.start <= spoken.offsets[w.end - 1]!).map((c) => c.start))
-      let last = w.end - 1
-      while (last > w.start && spoken.offsets[last]! >= cut) last--
-      return { ...w, from, to: spoken.offsets[last]! + 1 }
-    })
+    return spokenWords(spoken.text).map((w) => ({ ...w, from: spoken.offsets[w.start]!, to: spoken.offsets[w.end - 1]! + 1 }))
   }, [source, o.text])
 
   const { enabled, index, status, timing } = o

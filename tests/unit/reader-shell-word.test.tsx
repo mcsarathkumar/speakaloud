@@ -1,5 +1,5 @@
 // The shell's word highlight wiring: evt/timing of this tab drives the word box; a timing never outlives its read
-// (idle, a new read, a sentence loading) and never draws on items an Auto-Skip rebuild has replaced.
+// (idle, a new read, a sentence loading).
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -96,22 +96,5 @@ describe('ReaderShell: estimated word', () => {
     evt({ type: 'evt/state', state: state('playing', 0), sourceTabId: TAB })
     evt({ type: 'evt/sentence', index: 0, sourceTabId: TAB })
     expect(drawWord).not.toHaveBeenCalled()
-  })
-
-  it('never draws an old read\'s timing on rebuilt items', async () => {
-    await mount()
-    playSentence(1)
-    drawWord.mockClear()
-    const items = mk(['Head.', ...TEXTS])
-    const spans = items.map((x) => spanOf(x.text))
-    act(() => render(<ReaderShell {...base({ items, spanAt: (i) => spans[i], mapIndex: (i) => i + 1 })} />, root))
-    await settle()
-    evt(timing(1)) // late, from the old read's audio
-    expect(drawWord).not.toHaveBeenCalled()
-    evt({ type: 'evt/doc', items, sourceTabId: TAB })
-    evt({ type: 'evt/state', state: state('playing', 2), sourceTabId: TAB })
-    evt(timing(2))
-    evt({ type: 'evt/sentence', index: 2, sourceTabId: TAB })
-    expect(drawWord).toHaveBeenLastCalledWith(2, spans[2], 0, 5)
   })
 })

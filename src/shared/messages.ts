@@ -1,8 +1,7 @@
 import type { ErrorInfo, PlaybackState, SentenceItem } from './types'
 
 export type PlaybackCommand =
-  // paused: load the items at startIndex without playing (the PDF viewer's position-preserving Auto-Skip rebuild).
-  | { type: 'cmd/read'; items: SentenceItem[]; sourceTabId: number; startIndex?: number; paused?: boolean }
+  | { type: 'cmd/read'; items: SentenceItem[]; sourceTabId: number; startIndex?: number }
   | { type: 'cmd/toggle' | 'cmd/pause' | 'cmd/resume' | 'cmd/stop' | 'cmd/next' | 'cmd/prev'
       | 'cmd/next-paragraph' | 'cmd/prev-paragraph' | 'cmd/get-snapshot' }
   | { type: 'cmd/jump'; index: number }

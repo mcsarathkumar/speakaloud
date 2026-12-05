@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeEvent, installChromeFake } from '../support/chrome-fake'
-import { DEFAULT_SETTINGS, DEFAULT_SKIP, saveSettings } from '../../src/shared/settings'
+import { DEFAULT_SETTINGS, saveSettings } from '../../src/shared/settings'
 import type { SentenceItem } from '../../src/shared/types'
 import { CONTENT_SCRIPT } from '../../src/background/tabs'
 
@@ -333,20 +333,6 @@ describe('settings push', () => {
     await saveSettings({ speed: 1.5 })
     await flush()
     expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'default', speed: 1.5, muted: true }])
-  })
-
-  it('a change to skip alone sends no configure (Auto-Skip is the viewer\'s, not the document\'s)', async () => {
-    offscreenOpen = true
-    await saveSettings({ muted: true })
-    await flush()
-    sent.length = 0
-    await saveSettings({ skip: { ...DEFAULT_SKIP, headers: false, citations: true } })
-    await saveSettings({ skip: { ...DEFAULT_SKIP, tables: true } })
-    await flush()
-    expect(sent).toEqual([])
-    await saveSettings({ voice: 'alba' })
-    await flush()
-    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'alba', speed: 1, muted: true }])
   })
 
   it('a change to autoPlay, clickToListen or cursorColor sends no configure (they are the viewer\'s)', async () => {

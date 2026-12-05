@@ -654,11 +654,11 @@ describe('ReaderShell: highlight toggled while reading', () => {
 describe('ReaderShell: Auto-Play', () => {
   const READ = { type: 'cmd/read', items, sourceTabId: 12, startIndex: 0 }
 
-  it('starts reading exactly once, and not again for rebuilt items', async () => {
+  it('starts reading exactly once, and not again for later items', async () => {
     await saved({ autoPlay: true })
     await mount()
     expect(reads()).toEqual([READ])
-    rerender({ items: items.slice(0, 2) }) // an Auto-Skip rebuild before any evt/state: still idle
+    rerender({ items: items.slice(0, 2) }) // different items before any evt/state: still idle
     await settle()
     expect(reads()).toEqual([READ])
   })
@@ -763,15 +763,6 @@ describe('ReaderShell: Auto-Play', () => {
   it('off: nothing, and switching it on later does not start the open document', async () => {
     await mount()
     await act(async () => { await saved({ autoPlay: true }) })
-    await settle()
-    expect(reads()).toEqual([])
-  })
-
-  it('everything skipped at open: items brought back by a switch (a rebuild) do not start', async () => {
-    await saved({ autoPlay: true })
-    const notice: Notice = { kind: 'all-skipped', message: 'Everything here is skipped by Auto-Skip Content.' }
-    await mount({ items: null, notice })
-    rerender({})
     await settle()
     expect(reads()).toEqual([])
   })

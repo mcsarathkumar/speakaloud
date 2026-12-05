@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groupIntoParagraphs, markerKind, type PdfParagraph, type PdfTextItem } from '../../src/pdf/pdf-text'
 import { buildPdfItems } from '../../src/pdf/pdf-items'
-import { textCuts, type TextSkip } from '../../src/pdf/skip-text'
 
 /** A text item at (x, y) (PDF user space: y grows upwards), font size `h`, ~0.5 em per character. */
 const item = (str: string, x: number, y: number, h = 12, width = str.length * h * 0.5): PdfTextItem => ({
@@ -96,7 +95,6 @@ describe('groupIntoParagraphs', () => {
         text: 'Only real text.',
         itemIndexes: [1],
         ranges: [{ itemIndex: 1, start: 0, end: 15, raw: 'Only real text.' }],
-        box: { x0: 72, x1: 162, top: 712, bottom: 700, h: 12 },
       },
     ])
   })
@@ -158,58 +156,6 @@ describe('groupIntoParagraphs on ordinary single-column layouts', () => {
       'This is body text that runs across the page width here. Shopping list Apples Pears ' +
         'More body text runs across the full width of the page. 7',
     )
-  })
-
-  it('does not split a paragraph at a larger word inside a line', () => {
-    const paras = groupIntoParagraphs(1, [
-      item('This line has one', 72, 700, 10, 90),
-      item('BIG', 164, 700, 14, 25),
-      item('word inside it and', 192, 700, 10, 90),
-      item('continues on the next line.', 72, 688, 10, 140),
-    ])
-    expect(paras.map((p) => p.text)).toEqual(['This line has one BIG word inside it and continues on the next line.'])
-    expect(paras[0]!.box!.h).toBe(10) // the height most characters are set in, not the largest
-    expect(paras[0]!.box!.top).toBe(714) // the BIG word: 700 + 14
-  })
-
-  it('box covers the paragraph pieces: top = highest baseline + height, bottom = lowest baseline', () => {
-    const [p] = groupIntoParagraphs(1, [
-      item('First line of it', 80, 700, 12, 100),
-      item('and a longer second line', 72, 686, 12, 150),
-      item('end.', 72, 672, 12, 20),
-    ])
-    expect(p!.box).toEqual({ x0: 72, x1: 222, top: 712, bottom: 672, h: 12 })
-  })
-
-  it('box.h is the height most characters are set in, and a raised small piece does not raise the top', () => {
-    const [p] = groupIntoParagraphs(1, [
-      item('showed a strong effect', 72, 700, 12, 130),
-      item('3', 202, 704, 6.5, 3.5),
-      item('across all groups.', 209, 700, 12, 100),
-    ])
-    expect(p!.box).toEqual({ x0: 72, x1: 309, top: 712, bottom: 700, h: 12 })
-  })
-
-  it('the raised small "3" after "effect" has sup: true; the other ranges do not', () => {
-    const [p] = groupIntoParagraphs(1, [
-      item('showed a strong effect', 72, 700, 12, 130),
-      item('3', 202, 704, 6.5, 3.5), // raised by 4
-      item('across all groups.', 209, 700, 12, 100),
-    ])
-    expect(p!.ranges!.map((r) => r.sup)).toEqual([undefined, true, undefined])
-    expect(p!.text).toBe('showed a strong effect3 across all groups.')
-  })
-
-  it('a lowered subscript and a small piece on the baseline are not sup', () => {
-    const [p] = groupIntoParagraphs(1, [
-      item('Water is H', 72, 700, 12, 60),
-      item('2', 132, 697, 7, 4), // lowered by 3
-      item('O and', 136, 700, 12, 30),
-      item('SMALL', 170, 700, 7, 25), // small but on the baseline
-      item('CAPS', 199, 701, 7, 20), // small, 1 unit of baseline jitter (under 0.1 x 12)
-      item('here.', 223, 700, 12, 30),
-    ])
-    expect(p!.ranges!.some((r) => r.sup)).toBe(false)
   })
 
   it('stays fast on 20,000 items (no quadratic step)', () => {
@@ -494,13 +440,6 @@ describe('buildPdfItems with list markers', () => {
     ])
   })
 
-  it('records the source slice of each sentence and applies extra cuts', () => {
-    const paras = groupIntoParagraphs(1, [item('See x.org/a. Next one.', 72, 700)])
-    const { items, spans } = buildPdfItems(paras, { cuts: () => [{ start: 4, end: 11 }] })
-    expect(items.map((i) => i.text)).toEqual(['See.', 'Next one.'])
-    expect(spans[0]!.source).toEqual({ para: paras[0], start: 0, end: 12, cuts: [{ start: 4, end: 11 }] })
-  })
-
   it('keeps a sentence that is only digits ("42."): a digit is speakable', () => {
     const { items } = buildPdfItems(groupIntoParagraphs(1, [item('The answer is below. 42. That is all.', 72, 700)]))
     expect(items.map((i) => i.text)).toEqual(['The answer is below.', '42.', 'That is all.'])
@@ -510,28 +449,5 @@ describe('buildPdfItems with list markers', () => {
     const para: PdfParagraph = { page: 1, text: 'One.', itemIndexes: [3], ranges: [] }
     const { spans } = buildPdfItems([para])
     expect(spans).toEqual([{ page: 1, itemIndexes: [3], source: { para, start: 0, end: 4, cuts: [] } }])
-  })
-
-  const URLS_ONLY: TextSkip = { urls: true, citations: false, parentheses: false, brackets: false, braces: false }
-
-  it('Auto-Skip cuts: a URL is not spoken but its item stays in the band', () => {
-    const paras = groupIntoParagraphs(1, [item('Read ', 72, 700), item('https://a.org.', 102, 700), item(' Then go.', 186, 700)])
-    const { items, spans } = buildPdfItems(paras, { cuts: (p) => textCuts(p.text, URLS_ONLY) })
-    expect(items.map((i) => i.text)).toEqual(['Read.', 'Then go.'])
-    expect(spans[0]!.itemIndexes).toEqual([0, 1])
-    expect(spans[0]!.parts).toEqual([{ itemIndex: 0, from: 0, to: 4 }, { itemIndex: 1, from: 0, to: 14 }])
-  })
-
-  it('Auto-Skip cuts: a sentence that is only a URL gives no item', () => {
-    const paras = groupIntoParagraphs(1, [item('https://a.org.', 72, 700)])
-    expect(buildPdfItems(paras, { cuts: (p) => textCuts(p.text, URLS_ONLY) })).toEqual({ items: [], spans: [] })
-  })
-
-  it('drops a sentence with no letter or digit left to speak', () => {
-    const paras = groupIntoParagraphs(1, [item('x.org. Kept.', 72, 700)])
-    const { items, spans } = buildPdfItems(paras, { cuts: () => [{ start: 0, end: 5 }] })
-    expect(items.map((i) => i.text)).toEqual(['Kept.'])
-    expect(items[0]!.id).toBe(0)
-    expect(spans).toHaveLength(1)
   })
 })

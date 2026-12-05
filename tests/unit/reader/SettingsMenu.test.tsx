@@ -18,7 +18,7 @@ afterEach(() => act(() => render(null, root)))
 type Props = Parameters<typeof SettingsMenu>[0]
 function mount(p: Partial<Props> = {}) {
   const props: Props = {
-    open: true, onClose: vi.fn(), anchor, settings: DEFAULT_SETTINGS, update: vi.fn(), onOpenSkip: vi.fn(), onOpenShortcuts: vi.fn(), ...p,
+    open: true, onClose: vi.fn(), anchor, settings: DEFAULT_SETTINGS, update: vi.fn(), onOpenShortcuts: vi.fn(), ...p,
   }
   act(() => render(<SettingsMenu {...props} />, root))
   return props
@@ -45,7 +45,6 @@ describe('SettingsMenu', () => {
       'Blue', 'Pink', 'Red', 'Green', 'Orange',
       'Highlight Sentence | Band on the sentence; the current word is an estimate',
       '---',
-      'Auto-Skip Content | Headers, footers, citations and more',
       'Auto-Play Audio | Start reading when the file opens',
       'Click to Listen | Click a sentence to start there',
       '---',
@@ -121,7 +120,7 @@ describe('SettingsMenu', () => {
     expect(document.activeElement).toBe(colour(name(to)))
   })
 
-  for (const [title, opener] of [['Auto-Skip Content', 'onOpenSkip'], ['Keyboard Shortcuts', 'onOpenShortcuts']] as const) {
+  for (const [title, opener] of [['Keyboard Shortcuts', 'onOpenShortcuts']] as const) {
     it(`${title} focuses the anchor (where the dialog returns focus), closes the menu and calls ${opener}`, () => {
       const p = mount()
       let focused: Element | null = null
@@ -148,7 +147,7 @@ describe('SettingsMenu', () => {
   it('Escape closes and returns focus to the anchor', async () => {
     const Host = () => {
       const [open, setOpen] = useState(true)
-      return <SettingsMenu open={open} onClose={() => setOpen(false)} anchor={anchor} settings={DEFAULT_SETTINGS} update={() => {}} onOpenSkip={() => {}} onOpenShortcuts={() => {}} />
+      return <SettingsMenu open={open} onClose={() => setOpen(false)} anchor={anchor} settings={DEFAULT_SETTINGS} update={() => {}} onOpenShortcuts={() => {}} />
     }
     await act(async () => { render(<Host />, root) })
     expect(menu().contains(document.activeElement)).toBe(true)

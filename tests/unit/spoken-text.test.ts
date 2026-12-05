@@ -19,11 +19,6 @@ describe('spokenText', () => {
     expect(spokenText('a [1], b [2]; c [3])', 0, 20, [{ start: 2, end: 5 }, { start: 9, end: 12 }, { start: 16, end: 19 }]).text).toBe('a, b; c)')
   })
 
-  it('keeps the space between an opener and a closer left by a cut: "( [y] )" -> "( )"', () => {
-    expect(spokenText('x ( [y] ) z', 0, 11, [{ start: 4, end: 7 }]).text).toBe('x ( ) z')
-    expect(spokenText('x [ (y) ] z', 0, 11, [{ start: 4, end: 7 }]).text).toBe('x [ ] z')
-  })
-
   it('trims and ignores cuts outside [start, end)', () => {
     const r = spokenText('xx  Hello world  yy', 2, 17, [{ start: 0, end: 2 }, { start: 17, end: 19 }])
     expect(r).toEqual({ text: 'Hello world', offsets: [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] })

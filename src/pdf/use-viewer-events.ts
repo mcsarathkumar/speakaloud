@@ -22,8 +22,6 @@ export interface ViewerEventHandlers {
   onNewRead?(items: SentenceItem[]): void
   /** An evt/state of this tab arrived. */
   onState?(state: PlaybackState): void
-  /** False while an evt/sentence would belong to a read being replaced (an Auto-Skip rebuild awaiting its evt/doc). */
-  acceptSentence?(): boolean
   /** An evt/timing of this tab's audio (the word highlight's clock). */
   onTiming?(t: Timing): void
 }
@@ -53,9 +51,8 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
   useEffect(() => {
     if (tabId === null) return
     let live = false // an evt/state arrived: it is newer than the snapshot reply
-    let fresh = false // an evt/doc arrived and no state since: a paused state now is a read loaded paused (Auto-Skip)
+    let fresh = false // an evt/doc arrived and no state since: a paused state now is a read restored paused
     const sentence = (i: number) => {
-      if (cb.current.acceptSentence?.() === false) return
       setIndex(i)
       cb.current.onSentence(i)
     }
@@ -80,7 +77,7 @@ export function useViewerEvents(tabId: number | null, localState: PlaybackState 
         setState(evt.state)
         cb.current.onState?.(evt.state)
         if (evt.state.status === 'loading' && Number.isInteger(evt.state.index)) setIndex(evt.state.index)
-        // A read loaded paused (cmd/read { paused }) has no evt/sentence: its sentence is the paused index.
+        // A read restored paused (cmd/restore) has no evt/sentence: its sentence is the paused index.
         if (loadedPaused && Number.isInteger(evt.state.index)) sentence(evt.state.index)
         if (evt.state.status === 'idle' || evt.state.status === 'error') cb.current.onIdle()
       } else if (evt.type === 'evt/sentence' && evt.sourceTabId === tabId && Number.isInteger(evt.index)) {
