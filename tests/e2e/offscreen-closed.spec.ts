@@ -3,6 +3,7 @@
 // happens while the player is muted). Every UI must then show the read paused at its sentence, and Resume must carry
 // on from that sentence in a restored document.
 import { expect, test, type Page } from '@playwright/test'
+import { highlightText } from './bands'
 import { launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
@@ -29,10 +30,7 @@ test.describe('Chrome closes the audio document mid-read', () => {
     const panel = await h.context.newPage()
     await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
     const status = () => panel.locator('.panel').getAttribute('data-status')
-    const highlight = () => page.evaluate(() => {
-      const [range] = [...(CSS.highlights.get('openspeech-reading') ?? [])]
-      return range ? range.toString() : null
-    })
+    const highlight = () => highlightText(page)
     await panel.locator('.rd-pill__main button').click()
     await expect.poll(status, { timeout: 5000 }).toBe('playing')
 

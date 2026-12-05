@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { extractPage, extractSelection } from '../../src/text/extract'
-import { Highlighter } from '../../src/text/highlight'
 import type { ReaderDoc } from '../../src/text/extract'
 import type { ErrorInfo } from '../../src/shared/types'
 
@@ -172,84 +171,5 @@ describe('extractSelection', () => {
     expect(extractSelection(document)).toMatchObject({ error: { kind: 'no-text' } })
     document.getSelection()!.removeAllRanges()
     expect(extractSelection(document)).toMatchObject({ error: { kind: 'no-text' } })
-  })
-})
-
-describe('Highlighter', () => {
-  beforeEach(loadFixture)
-
-  it('does not throw for a removed paragraph, undefined, or without CSS highlights', () => {
-    const d = ok(extractPage(document))
-    const range = d.ranges[1]![0]!
-    document.querySelectorAll('article p')[0].remove()
-    const h = new Highlighter(window)
-    expect(() => h.show([range])).not.toThrow()
-    expect(() => h.show(undefined)).not.toThrow()
-    expect(() => h.clear()).not.toThrow()
-  })
-
-  it('with fake CSS highlights, survives removal of the shown paragraph', () => {
-    const { win, registry, range, p } = fakeWin({ top: 450, bottom: 470, height: 20, width: 5, right: 5 })
-    const h = new Highlighter(win, { followScroll: true })
-    h.show([range])
-    expect(registry.has('openspeech-reading')).toBe(true)
-    p.remove()
-    expect(() => h.show([range])).not.toThrow()
-    expect(() => h.clear()).not.toThrow()
-    const entry = registry.get('openspeech-reading') as { r: Range } | undefined
-    expect(entry === undefined || entry.r !== range).toBe(true)
-  })
-
-  function fakeWin(rect: Partial<DOMRect>, innerHeight = 1000) {
-    const registry = new Map<string, unknown>()
-    class FakeHighlight { r: Range; all: Range[]; constructor(...all: Range[]) { this.all = all; this.r = all[0]! } }
-    const win = Object.create(window, {
-      CSS: { value: { highlights: registry } },
-      Highlight: { value: FakeHighlight },
-      innerHeight: { value: innerHeight },
-    }) as Window
-    const range = document.createRange()
-    const p = document.querySelector('article p')!
-    range.selectNodeContents(p)
-    range.getBoundingClientRect = () => ({ top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, ...rect }) as DOMRect
-    return { win, registry, range, p }
-  }
-
-  it('registers the highlight, injects the style once, and clears', () => {
-    const { win, registry, range } = fakeWin({})
-    const h1 = new Highlighter(win, { followScroll: false })
-    new Highlighter(win, { followScroll: false })
-    expect(document.querySelectorAll('style#openspeech-highlight-style').length).toBe(1)
-    h1.show([range])
-    expect(registry.has('openspeech-reading')).toBe(true)
-    h1.clear()
-    expect(registry.has('openspeech-reading')).toBe(false)
-  })
-
-  it('scrolls only when the rect is outside the middle 60% of the viewport', () => {
-    const { win, range, p } = fakeWin({ top: 900, bottom: 920, height: 20 })
-    let calls = 0
-    p.scrollIntoView = () => { calls++ }
-    const h = new Highlighter(win, { followScroll: true })
-    h.show([range])
-    expect(calls).toBe(1)
-    range.getBoundingClientRect = () => ({ top: 450, bottom: 470, height: 20, width: 5, left: 0, right: 5 }) as DOMRect
-    h.show([range])
-    expect(calls).toBe(1)
-    range.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0, width: 0, left: 0, right: 0 }) as DOMRect
-    h.show([range])
-    expect(calls).toBe(1)
-  })
-
-  it('highlights every range of a sentence, leaving out collapsed and removed ones', () => {
-    const { win, registry, range } = fakeWin({})
-    const second = document.createRange()
-    second.selectNodeContents(document.querySelectorAll('article p')[1]!)
-    const empty = document.createRange()
-    const h = new Highlighter(win, { followScroll: false })
-    h.show([range, empty, second])
-    expect((registry.get('openspeech-reading') as { all: Range[] }).all).toEqual([range, second])
-    h.show([empty])
-    expect(registry.has('openspeech-reading')).toBe(false)
   })
 })

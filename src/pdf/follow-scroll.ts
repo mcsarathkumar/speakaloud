@@ -102,7 +102,7 @@ export class FollowScroll {
   }
 
   /** Our own scroll: centres `el`, instantly when the user prefers reduced motion; never counts as the user's. */
-  scrollIntoView(el: HTMLElement): void {
+  scrollIntoView(el: Pick<Element, 'scrollIntoView'>): void {
     const reduce = typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches
     this.programmaticUntil = this.now() + PROGRAMMATIC_MS
     el.scrollIntoView({ block: 'center', behavior: reduce ? 'instant' : 'smooth' })

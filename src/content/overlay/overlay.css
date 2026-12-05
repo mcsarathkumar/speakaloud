@@ -1,0 +1,87 @@
+/* The on-page layer, inside its shadow root. Sizes are in px only: rem would follow the page's root font size.
+   !important on :host so that no page rule on the host element (opacity, transform, display…) wins over the reset. */
+:host { all: initial !important; }
+
+.os-root {
+  --os-surface: #ffffff;
+  --os-text: #14161c;
+  --os-text-muted: #4a5163;
+  --os-border: #d3d6e2;
+  --os-hover: rgba(120, 126, 140, 0.16);
+  --os-accent: #5b4ae0;
+  --os-accent-contrast: #ffffff;
+  --os-focus: #3b2fc0;
+  --os-shadow: 0 1px 3px rgba(20, 22, 28, 0.14), 0 8px 24px rgba(20, 22, 28, 0.16);
+  --os-band: rgba(60, 120, 245, 0.2);
+  --os-word: rgba(60, 120, 245, 0.34);
+  color-scheme: light;
+  color: var(--os-text);
+  font: 13px/1.2 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+.os-root[data-theme="dark"] {
+  --os-surface: #1f232c;
+  --os-text: #f2f4f8;
+  --os-text-muted: #aab2c0;
+  --os-border: #3a4150;
+  --os-accent: #8b7cff;
+  --os-accent-contrast: #0f1115;
+  --os-focus: #b3a9ff;
+  --os-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
+  color-scheme: dark;
+}
+/* The cursor colours: translucent, so the page's text stays readable on light and on dark pages. */
+.os-root[data-cursor="pink"] { --os-band: rgba(236, 72, 153, 0.2); --os-word: rgba(236, 72, 153, 0.34); }
+.os-root[data-cursor="red"] { --os-band: rgba(239, 68, 68, 0.2); --os-word: rgba(239, 68, 68, 0.34); }
+.os-root[data-cursor="green"] { --os-band: rgba(34, 180, 80, 0.22); --os-word: rgba(34, 180, 80, 0.38); }
+.os-root[data-cursor="orange"] { --os-band: rgba(245, 140, 20, 0.22); --os-word: rgba(245, 140, 20, 0.38); }
+
+*, *::before, *::after { box-sizing: border-box; }
+
+.os-bands { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483646; }
+.os-band { position: absolute; border-radius: 5px; }
+.os-band--reading { background: var(--os-band); }
+.os-band--word { background: var(--os-word); border-radius: 4px; }
+
+.os-rail {
+  position: fixed; z-index: 2147483647; right: 12px; top: 0; bottom: 0; margin: auto 0; height: max-content;
+  max-height: calc(100% - 8px); overflow-y: auto; scrollbar-width: none; /* a very short window scrolls the rail */
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 48px; padding: 6px 0;
+  background: var(--os-surface); border: 1px solid var(--os-border); border-radius: 24px; box-shadow: var(--os-shadow);
+}
+.os-rail__rule { width: 22px; height: 1px; margin: 2px 0; background: var(--os-border); }
+
+button { margin: 0; font: inherit; cursor: pointer; }
+button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; }
+.os-rail > * { flex: none; }
+.os-iconbtn, .os-rail__speed {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 36px; height: 36px; padding: 0;
+  color: var(--os-text-muted); background: transparent; border: 0; border-radius: 50%;
+}
+.os-iconbtn:hover:not(:disabled), .os-rail__speed:hover { color: var(--os-text); background: var(--os-hover); }
+.os-iconbtn:disabled { opacity: 0.4; cursor: default; }
+.os-iconbtn--accent, .os-iconbtn--accent:hover:not(:disabled) { color: var(--os-accent-contrast); background: var(--os-accent); }
+.os-iconbtn--accent:hover:not(:disabled) { filter: brightness(1.1); }
+.os-rail__speed { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.os-rail__main { position: relative; display: inline-flex; }
+.os-rail__main[data-busy="true"]::after {
+  content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--os-border);
+  border-top-color: var(--os-accent); animation: os-spin 0.9s linear infinite; pointer-events: none;
+}
+@keyframes os-spin { to { transform: rotate(360deg); } }
+
+/* "<first word>, scroll to listening": a small accent chip at the bottom centre. */
+.rd-scroll-to {
+  position: fixed; z-index: 2147483647; left: 0; right: 0; bottom: 20px; margin: 0 auto; width: max-content;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px 0 10px; font-weight: 600;
+  color: var(--os-accent-contrast); background: var(--os-accent); border: 0; border-radius: 999px; box-shadow: var(--os-shadow);
+}
+.rd-scroll-to__word { max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-scroll-to[data-direction="up"] svg { transform: rotate(180deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  .os-rail__main[data-busy="true"]::after { animation: none; }
+}
+@media print {
+  .os-root { display: none; }
+}

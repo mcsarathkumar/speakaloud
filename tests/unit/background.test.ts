@@ -565,7 +565,7 @@ describe('event relay to the source tab', () => {
     expect(tabSent).toEqual(evts.map((msg) => ({ tabId: 4, msg })))
   })
 
-  it('evt/timing from the offscreen document is not relayed, persisted or shown on the badge', async () => {
+  it('evt/timing from the offscreen document is relayed to the source tab only: not persisted or shown on the badge', async () => {
     const state = { status: 'error', index: 1, total: 3, voice: 'v', speed: 1, error: { kind: 'no-text', message: 'x' } }
     dispatch({ type: 'evt/state', state, sourceTabId: 4 })
     await flush()
@@ -576,7 +576,7 @@ describe('event relay to the source tab', () => {
     const timing = { type: 'evt/timing', index: 2, duration: 2, position: 0.5, rate: 1, at: 1, playing: true, sourceTabId: 4 }
     expect(dispatch(timing).returned).toBeUndefined()
     await flush()
-    expect(tabSent).toEqual([])
+    expect(tabSent).toEqual([{ tabId: 4, msg: timing }])
     expect(set).not.toHaveBeenCalled()
     expect(remove).not.toHaveBeenCalled()
     expect({ text: badge().badgeText, title: badge().title, calls: badge().calls.length }).toEqual(before)
@@ -588,6 +588,48 @@ describe('event relay to the source tab', () => {
     dispatch({ type: 'evt/sentence', index: 1, sourceTabId: null })
     await flush()
     expect(tabSent).toEqual([])
+  })
+})
+
+describe('page/* from the content script', () => {
+  const PAGE_SENDER = { id: 'ext', url: 'http://localhost/a', tab: { id: 7 } }
+  let tabSent: { tabId: number; msg: { type: string } }[]
+  let calls: string[]
+  beforeEach(() => {
+    tabSent = []
+    calls = []
+    ;(chrome.tabs as unknown as Record<string, unknown>).sendMessage = vi.fn(async (tabId: number, msg: { type: string }) => {
+      tabSent.push({ tabId, msg })
+      return msg.type === 'content/extract' ? { items } : undefined
+    })
+    ;(chrome.sidePanel as unknown as Record<string, unknown>).open = vi.fn(async (o: { tabId: number }) => void calls.push(`open:${o.tabId}`))
+  })
+
+  it('page/read extracts the sender tab\'s page and reads it from startIndex', async () => {
+    expect(dispatch({ type: 'page/read', startIndex: 2 }, PAGE_SENDER).returned).toBeUndefined()
+    await flush()
+    expect(tabSent).toEqual([{ tabId: 7, msg: { type: 'content/extract', mode: 'page' } }])
+    expect(sent.map((m) => m.type)).toEqual(['cmd/configure', 'cmd/read'])
+    expect(sent[1]).toEqual({ type: 'cmd/read', items, sourceTabId: 7, startIndex: 2 })
+  })
+
+  it.each([undefined, -1, 1.5, 'x'])('page/read with startIndex %s reads from the start', async (startIndex) => {
+    dispatch({ type: 'page/read', startIndex }, PAGE_SENDER)
+    await flush()
+    expect(sent.at(-1)).toStrictEqual({ type: 'cmd/read', items, sourceTabId: 7 })
+  })
+
+  it('page/open-panel opens the side panel for the sender tab, synchronously (it needs the user gesture)', () => {
+    dispatch({ type: 'page/open-panel' }, PAGE_SENDER)
+    expect(calls).toEqual(['open:7'])
+  })
+
+  it.each(['page/read', 'page/open-panel'])('%s without sender.tab is ignored', async (type) => {
+    dispatch({ type }, { id: 'ext', url: 'chrome-extension://ext/src/sidepanel/index.html' })
+    await flush()
+    expect(calls).toEqual([])
+    expect(tabSent).toEqual([])
+    expect(sent).toEqual([])
   })
 })
 

@@ -1,8 +1,8 @@
 // Service worker: offscreen lifecycle, config push, snapshot persistence and tab routing
 // (content script injection, tab/read, event relay to the source tab, source tab lifecycle).
 import {
-  OFFSCREEN_PORT, type ContentResult, type PlaybackCommand, type PlaybackEvent, type ReadMode, type Snapshot,
-  type TabRequest, type ViewerReadReply, type ViewerRequest,
+  OFFSCREEN_PORT, type ContentResult, type PageRequest, type PlaybackCommand, type PlaybackEvent, type ReadMode,
+  type Snapshot, type TabRequest, type ViewerReadReply, type ViewerRequest,
 } from '../shared/messages'
 import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
@@ -110,8 +110,8 @@ function persist(fn: () => Promise<void>): void {
 }
 
 function onEvent(evt: PlaybackEvent): void {
-  if (evt.type === 'evt/timing') return // for UI pages, which receive the broadcast: no relay, snapshot or badge
   relayToTab(evt)
+  if (evt.type === 'evt/timing') return // the word clock only: no snapshot or badge
   if (evt.type === 'evt/doc') {
     const snap: StoredSnapshot = { items: evt.items, index: 0, sourceTabId: evt.sourceTabId }
     persist(async () => {
@@ -263,7 +263,7 @@ async function readViewer(tabId: number, mode: ReadMode): Promise<void> {
   await broadcast({ type: 'evt/state', state: errorState(await loadSettings(), error), sourceTabId: tabId })
 }
 
-async function readTab(tabId: number, mode: ReadMode): Promise<void> {
+async function readTab(tabId: number, mode: ReadMode, startIndex?: number): Promise<void> {
   if (isViewer(await tabUrl(tabId))) return readViewer(tabId, mode)
   const [result, s] = await Promise.all([extract(tabId, mode), loadSettings()])
   if (result.error || result.items.length === 0) {
@@ -276,7 +276,8 @@ async function readTab(tabId: number, mode: ReadMode): Promise<void> {
   if (prev != null && prev !== tabId) await clearTab(prev, s)
   const url = await tabUrl(tabId)
   if (url) await chrome.storage.session.set({ [SOURCE_URL_KEY]: { tabId, url } })
-  await deliver({ type: 'cmd/read', items: result.items, sourceTabId: tabId })
+  const from = startIndex !== undefined && Number.isInteger(startIndex) && startIndex >= 0 ? { startIndex } : {}
+  await deliver({ type: 'cmd/read', items: result.items, sourceTabId: tabId, ...from })
 }
 
 /**
@@ -297,6 +298,23 @@ function onTabRequest(req: TabRequest): void {
     if (READ_MODES.includes(req.mode)) void readTab(req.tabId, req.mode).catch(() => {})
   }
   else if (req.type === 'tab/open-pdf') void openPdf(req.tabId).catch(() => {})
+}
+
+/** The on-page layer's requests, about the tab that sent them; ignored from anything that is not in a tab. */
+function onPageRequest(req: PageRequest, sender: chrome.runtime.MessageSender | undefined): void {
+  const tabId = sender?.tab?.id
+  if (tabId === undefined || tabId < 0) return
+  if (req.type === 'page/read') void readTab(tabId, 'page', req.startIndex).catch(() => {})
+  else if (req.type === 'page/open-panel') openPanel(tabId)
+}
+
+/** sidePanel.open needs the user's gesture: call this before anything asynchronous. */
+function openPanel(tabId: number): void {
+  try {
+    void chrome.sidePanel.open({ tabId }).catch(() => {})
+  } catch {
+    /* no side panel API */
+  }
 }
 
 /** The worker may have been suspended since the read started, so the source tab comes from storage. */
@@ -321,6 +339,7 @@ chrome.runtime.onMessage.addListener((msg: { type?: unknown }, sender, sendRespo
     return type === 'cmd/get-snapshot' ? true : undefined
   }
   if (type.startsWith('tab/')) onTabRequest(msg as TabRequest)
+  else if (type.startsWith('page/')) onPageRequest(msg as PageRequest, sender)
   else if (type.startsWith('evt/') && fromOffscreen(sender)) onEvent(msg as PlaybackEvent)
   return undefined
 })
@@ -377,11 +396,7 @@ const shortcuts = createShortcuts({ state: playbackState, readTab, deliver })
 function onActionClicked(tab?: Pick<chrome.tabs.Tab, 'id' | 'url'>): void {
   const tabId = tab?.id
   if (tabId === undefined || tabId < 0) return
-  try {
-    void chrome.sidePanel.open({ tabId }).catch(() => {})
-  } catch {
-    /* no side panel API */
-  }
+  openPanel(tabId)
   if (!isViewer(tab?.url)) void showOnTab(tabId)
 }
 chrome.action.onClicked.addListener(onActionClicked)

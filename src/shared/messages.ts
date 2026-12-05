@@ -15,6 +15,8 @@ export type ReadMode = 'page' | 'selection' | 'auto'
 export type TabRequest =
   | { type: 'tab/read'; tabId: number; mode: ReadMode }
   | { type: 'tab/open-pdf'; tabId: number }
+/** From a content script only (the worker uses sender.tab.id): the on-page layer's Play, speed and Settings. */
+export type PageRequest = { type: 'page/read'; startIndex?: number } | { type: 'page/open-panel' }
 /**
  * worker → the extension's PDF viewer tab (Alt+A, the context menu, tab/read on that tab): read the PDF as its own
  * "Read PDF" button does. A PDF has no DOM selection the worker could extract, so every mode reads the whole document
@@ -27,7 +29,7 @@ export type PlaybackEvent =
   | { type: 'evt/sentence'; index: number; sourceTabId: number | null }
   | { type: 'evt/doc'; items: SentenceItem[]; sourceTabId: number | null }
   // Where the audio of sentence `index` is, as of `at` (ms since the epoch): position/duration/speech* are seconds of
-  // audio, duration is null until known. For UI pages estimating the current word; never stored or relayed to a tab.
+  // audio, duration is null until known. For estimating the current word (UI pages, and the source tab); never stored.
   | { type: 'evt/timing'; index: number; duration: number | null; position: number; rate: number; at: number
       playing: boolean; speechStart?: number; speechEnd?: number; sourceTabId: number | null }
 /** worker → content script. 'content/extract' is answered with a ContentResult; show/hide (the on-page layer) are not. */

@@ -2,6 +2,7 @@
 // context-menu items, so the worker's own handlers are called through its read-only test hook (globalThis.__openspeech).
 import { expect, test, type Page } from '@playwright/test'
 import { launchWithExtension } from './fixtures'
+import { highlightText } from './bands'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
 
@@ -55,12 +56,6 @@ const status = () =>
 const hasOffscreen = () =>
   h.sw.evaluate(async () =>
     (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0)
-const highlightText = (page: Page) =>
-  page.evaluate(() => {
-    const hl = CSS.highlights.get('openspeech-reading')
-    const [range] = hl ? [...hl] : []
-    return range ? range.toString() : null
-  })
 /** Selects the whole text of the first element matching `selector`. */
 const select = (page: Page, selector: string) =>
   page.evaluate((sel) => {

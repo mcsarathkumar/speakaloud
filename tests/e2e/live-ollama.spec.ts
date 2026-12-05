@@ -7,6 +7,7 @@ import type { Snapshot } from '../../src/shared/messages'
 import type { ErrorKind } from '../../src/shared/types'
 import { fixFor } from '../../src/ollama/fixes'
 import { evalInOffscreen, launchWithOllama } from './fixtures'
+import { bandText } from './bands'
 
 test.skip(process.env.OLLAMA_LIVE !== '1', 'live Ollama tests run only with OLLAMA_LIVE=1 (npm run e2e:live)')
 test.describe.configure({ timeout: 120_000 })
@@ -83,17 +84,16 @@ async function openFixture(name: string): Promise<{ page: Page; tabId: number }>
   await page.goto(url)
   const tabId = await h!.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)
   if (typeof tabId !== 'number') throw new Error(`no tab for ${url}`)
-  // Every distinct text the CSS highlight takes, sampled in the page (no polling gaps from the test side).
-  await page.evaluate(() => {
+  // Every distinct text the reading band takes, sampled in the page (no polling gaps from the test side).
+  await page.evaluate((source) => {
+    const read = new Function(`return (${source})`)() as typeof bandText
     const w = window as unknown as { __highlights: string[] }
     w.__highlights = []
     setInterval(() => {
-      const hl = CSS.highlights.get('openspeech-reading')
-      const [range] = hl ? [...hl] : []
-      const t = range ? range.toString() : null
+      const t = read()
       if (t && w.__highlights.at(-1) !== t) w.__highlights.push(t)
     }, 30)
-  })
+  }, bandText.toString())
   return { page, tabId }
 }
 

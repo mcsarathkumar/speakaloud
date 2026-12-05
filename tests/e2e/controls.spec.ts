@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { evalInOffscreen, launchWithExtension } from './fixtures'
+import { highlightText } from './bands'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
 
@@ -41,12 +42,6 @@ const status = (panel: Page) => panel.locator('.panel').getAttribute('data-statu
 const errorKind = (panel: Page) => panel.locator('.panel').getAttribute('data-error-kind')
 const mainButton = (panel: Page) => panel.locator('.rd-pill__main button')
 const sentences = (panel: Page) => panel.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences)
-const highlightText = (page: Page) =>
-  page.evaluate(() => {
-    const hl = CSS.highlights.get('openspeech-reading')
-    const [range] = hl ? [...hl] : []
-    return range ? range.toString() : null
-  })
 const voiceChip = (panel: Page) => panel.locator('.rd-pill button[aria-label^="Voice:"]')
 const speedChip = (panel: Page) => panel.locator('.rd-pill button[aria-label^="Speed:"]')
 type AudioState = { playbackRate: number; paused: boolean; currentTime: number; state: { status: string; voice: string; speed: number; error?: { kind: string } } }

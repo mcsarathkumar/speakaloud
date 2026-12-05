@@ -4,8 +4,8 @@
 // installed it: after an extension reload or update the page's isolated world (and the flag) survive, but the old
 // listener is dead and the old runtime's id is gone, so the next injection installs a fresh listener.
 import { loadSettings } from '../shared/settings'
-import { Highlighter } from '../text/highlight'
 import { createContentHandler } from './handler'
+import { createOverlay, type Overlay } from './overlay/host'
 
 const FLAG = '__openspeechContent'
 const g = globalThis as { [FLAG]?: unknown }
@@ -27,14 +27,25 @@ if (!alive()) {
       return false // "Extension context invalidated."
     }
   }
+  let overlay: Overlay | null = null
   const handler = createContentHandler({
     doc: document,
     async loadOptions() {
       return { skipClutter: (await loadSettings()).skipClutter }
     },
-    async makeHighlighter() {
-      const s = await loadSettings()
-      return s.highlight ? new Highlighter(window, { followScroll: s.followScroll }) : null
+    createOverlay() {
+      overlay = createOverlay({
+        win: window,
+        // Called inside the click: 'page/open-panel' needs the user gesture to reach the worker with it.
+        send(msg) {
+          try {
+            void runtime.sendMessage(msg).catch(() => {})
+          } catch {
+            overlay?.destroy() // the extension was reloaded: this layer's buttons are dead
+          }
+        },
+      })
+      return overlay
     },
   })
   runtime.onMessage.addListener((msg, _sender, sendResponse) => handler.handle(msg, sendResponse))

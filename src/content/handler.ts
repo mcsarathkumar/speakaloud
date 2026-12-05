@@ -1,31 +1,29 @@
 // Content-script message handling, free of chrome.* so it can be unit tested with jsdom.
 // Page text leaves the page only as the reply to 'content/extract' (to the extension's own worker).
 import type { ContentResult, ExtractMode, PlaybackEvent } from '../shared/messages'
-import type { SentenceItem } from '../shared/types'
 import { extractPage, extractSelection, type ExtractOptions } from '../text/extract'
-
-export interface HighlightLike { show(ranges: Range[] | undefined): void; clear(): void }
+import type { Overlay } from './overlay/host'
 
 export interface ContentDeps {
   doc: Document
   /** Called before each extraction; the defaults apply when it fails. */
   loadOptions(): Promise<ExtractOptions>
-  /** Called once per extraction; null when highlighting is turned off in the settings. */
-  makeHighlighter(): Promise<HighlightLike | null>
+  /** The on-page layer, created on the first 'content/show' or 'content/extract'. */
+  createOverlay(): Overlay
 }
 
 type Reply = (r: ContentResult) => void
 
 export function createContentHandler(deps: ContentDeps) {
-  let items: SentenceItem[] = []
-  let ranges = new Map<number, Range[]>() // by item id, from the last extraction
-  let highlighter: HighlightLike | null = null
+  let overlay: Overlay | null = null
 
   const safely = (fn: () => void) => {
-    try { fn() } catch { /* highlighting must never break the page or playback */ }
+    try { fn() } catch { /* the on-page layer must never break the page or playback */ }
   }
+  const layer = (): Overlay => (overlay ??= deps.createOverlay())
 
   async function extract(mode: ExtractMode, reply: Reply): Promise<void> {
+    safely(() => layer().show())
     let options: ExtractOptions = {}
     try {
       options = await deps.loadOptions()
@@ -37,26 +35,9 @@ export function createContentHandler(deps: ContentDeps) {
       reply({ items: [], error: doc.error })
       return
     }
-    const prev = highlighter
-    safely(() => prev?.clear())
-    items = doc.items
-    ranges = new Map(doc.items.map((it, i) => [it.id, doc.ranges[i]!]))
-    try {
-      highlighter = await deps.makeHighlighter()
-    } catch {
-      highlighter = null
-    }
+    safely(() => layer().setRead(doc))
     // Items only: ranges stay in the page.
-    reply({ items: items.map(({ id, text, paragraph }) => ({ id, text, paragraph })) })
-  }
-
-  function onEvent(evt: PlaybackEvent): void {
-    if (evt.type === 'evt/sentence') {
-      const item = Number.isInteger(evt.index) ? items[evt.index] : undefined
-      safely(() => highlighter?.show(item ? ranges.get(item.id) : undefined))
-    } else if (evt.type === 'evt/state' && (evt.state?.status === 'idle' || evt.state?.status === 'error')) {
-      safely(() => highlighter?.clear())
-    }
+    reply({ items: doc.items.map(({ id, text, paragraph }) => ({ id, text, paragraph })) })
   }
 
   return {
@@ -68,8 +49,9 @@ export function createContentHandler(deps: ContentDeps) {
         void extract(mode, reply).catch(() => reply({ items: [], error: { kind: 'no-text', message: 'This page cannot be read.' } }))
         return true
       }
-      // 'content/show' and 'content/hide' (the on-page layer) are accepted without a reply.
-      if (type === 'evt/sentence' || type === 'evt/state') onEvent(msg as PlaybackEvent)
+      if (type === 'content/show') safely(() => layer().show())
+      else if (type === 'content/hide') safely(() => overlay?.hide())
+      else if (typeof type === 'string' && type.startsWith('evt/')) safely(() => overlay?.onEvent(msg as PlaybackEvent))
       return undefined
     },
   }

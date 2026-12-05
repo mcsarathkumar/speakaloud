@@ -27,6 +27,7 @@ function contentScript(): Plugin {
         configFile: false,
         logLevel: 'warn',
         publicDir: false,
+        oxc: { jsx: { runtime: 'automatic', importSource: 'preact' } }, // the on-page layer is TSX
         build: {
           outDir: path.join(outDir, 'src/content'),
           emptyOutDir: false,

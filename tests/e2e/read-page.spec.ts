@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { launchWithExtension } from './fixtures'
+import { highlightSize, highlightText, wordText } from './bands'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
 
@@ -50,13 +51,6 @@ async function openPanel(tabId: number): Promise<Page> {
 const status = (panel: Page) => panel.locator('.panel').getAttribute('data-status')
 const sentences = (panel: Page) => panel.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences)
 const mainButton = (panel: Page) => panel.locator('.rd-pill__main button')
-const highlightSize = (page: Page) => page.evaluate(() => CSS.highlights.get('openspeech-reading')?.size ?? 0)
-const highlightText = (page: Page) =>
-  page.evaluate(() => {
-    const hl = CSS.highlights.get('openspeech-reading')
-    const [range] = hl ? [...hl] : []
-    return range ? range.toString() : null
-  })
 const hasOffscreen = () =>
   h.sw.evaluate(async () =>
     (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0)
@@ -129,10 +123,10 @@ test.describe('reading a page end to end', () => {
     await expect.poll(() => highlightText(page)).toBe(ARTICLE[1])
 
     // An SPA-style re-render removes the paragraph being read.
-    await page.evaluate(() => {
-      const [range] = [...CSS.highlights.get('openspeech-reading')!]
-      range!.startContainer.parentElement!.closest('p')!.remove()
-    })
+    await page.evaluate((text) => {
+      const p = [...document.querySelectorAll('article p')].find((e) => e.textContent!.includes(text))!
+      p.remove()
+    }, ARTICLE[1]!)
     const index = (await sentences(panel)).at(-1)!
     await expect.poll(async () => (await sentences(panel)).at(-1), { timeout: 5000 }).toBeGreaterThan(index)
     await expect.poll(() => highlightText(page)).toBe(ARTICLE[2])
@@ -164,6 +158,63 @@ test.describe('reading a page end to end', () => {
     await expect.poll(hasOffscreen).toBe(true) // stopped, not torn down
     expect(first.errors).toEqual([])
     expect(second.errors).toEqual([])
+  })
+})
+
+test.describe('the on-page layer', () => {
+  type ClickHook = { onActionClicked(tab: { id: number; url: string }): void }
+
+  test('the rail reads, steps and closes on a page with hostile CSS; the word box and the chip follow along', async () => {
+    h = await launchWithExtension({ audioMs: 4000 })
+    const { page, tabId, errors } = await openFixture('article.html')
+    await page.addStyleTag({
+      content: 'html { font-size: 40px } * { box-sizing: content-box !important } ' +
+        'openspeech-overlay { display: none !important; opacity: 0 !important; transform: scale(0) !important } ' +
+        'button { display: none !important } body > article { padding-bottom: 300vh }',
+    })
+    await h.sw.evaluate(
+      ([id, url]) => (globalThis as unknown as { __openspeech: ClickHook }).__openspeech.onActionClicked({ id, url }),
+      [tabId, page.url()] as const,
+    )
+    const rail = page.getByRole('toolbar', { name: 'openspeech reader' })
+    await expect(rail).toBeVisible()
+    const box = (await rail.boundingBox())!
+    expect(box.width).toBe(48)
+    expect(box.x + box.width).toBeGreaterThan((await page.evaluate(() => innerWidth)) - 40)
+    await expect(rail.getByRole('button', { name: 'Next sentence' })).toBeDisabled()
+    expect(h.mock.calls).toEqual([])
+
+    // Idle Play sends page/read; the word box sits on a word of the sentence the band covers.
+    await rail.getByRole('button', { name: 'Play' }).click()
+    await expect.poll(() => highlightText(page), { timeout: 5000 }).toBe(ARTICLE[0])
+    await expect.poll(async () => ['The', 'Headline'].includes((await wordText(page)) ?? ''), { timeout: 5000 }).toBe(true)
+
+    await rail.getByRole('button', { name: 'Next sentence' }).click()
+    await expect.poll(() => highlightText(page)).toBe(ARTICLE[1])
+    await rail.getByRole('button', { name: 'Pause' }).click()
+    await expect(rail.getByRole('button', { name: 'Play' })).toBeVisible()
+
+    // A user scroll away from the sentence offers the way back, and the bands stay with the text.
+    await page.mouse.move(300, 300)
+    await page.mouse.wheel(0, 2000)
+    const chip = page.getByRole('button', { name: 'First, scroll to listening' })
+    await expect(chip).toBeVisible()
+    await chip.click()
+    await expect(chip).toHaveCount(0)
+    await expect.poll(() => highlightText(page)).toBe(ARTICLE[1])
+    await expect.poll(() => page.getByText('First paragraph is short.').evaluate((e) => e.getBoundingClientRect().top > 0)).toBe(true)
+
+    await rail.getByRole('button', { name: 'Close' }).click()
+    await expect(page.locator('openspeech-overlay')).toHaveCount(0)
+    await expect.poll(() => h.sw.evaluate(async () => (await chrome.storage.session.get('snapshot')).snapshot ?? null)).toBeNull()
+
+    // A new read brings the layer back, once.
+    await h.sw.evaluate((id) => chrome.scripting.executeScript({ target: { tabId: id }, files: ['src/content/content.js'] }), tabId)
+    const panel = await openPanel(tabId)
+    await mainButton(panel).click()
+    await expect.poll(() => highlightText(page), { timeout: 5000 }).toBe(ARTICLE[0])
+    await expect(page.locator('openspeech-overlay')).toHaveCount(1)
+    expect(errors).toEqual([])
   })
 })
 
