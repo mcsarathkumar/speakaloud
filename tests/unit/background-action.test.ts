@@ -62,6 +62,15 @@ describe('chrome.action.onClicked', () => {
     expect(sendMessage).not.toHaveBeenCalled()
   })
 
+  it.each(['https://example.com/paper.pdf', 'https://example.com/Paper.PDF?dl=1#page=2', 'file:///tmp/a.pdf'])(
+    "injects nothing into Chrome's own PDF viewer (%s): only the side panel opens", async (url) => {
+      click({ id: 5, url })
+      await flush()
+      expect(open).toHaveBeenCalledWith({ tabId: 5 })
+      expect(executeScript).not.toHaveBeenCalled()
+      expect(sendMessage).not.toHaveBeenCalled()
+    })
+
   it('survives a rejected open, an uninjectable tab and a tab without an id', async () => {
     open.mockImplementation(async () => { throw new Error('no gesture') })
     executeScript.mockImplementation(async () => { throw new Error('Cannot access a chrome:// URL') })

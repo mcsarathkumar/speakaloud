@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createContentHandler, mayShowByItself } from '../../src/content/handler'
 import { createOverlay, type Overlay } from '../../src/content/overlay/host'
 import type { ReaderDoc } from '../../src/text/extract'
@@ -71,6 +71,24 @@ describe('content/show and content/hide', () => {
 
   it('hide with no layer mounts none', async () => {
     await call({ type: 'content/hide' })
+    expect(created).toBe(0)
+  })
+})
+
+describe("Chrome's built-in PDF viewer (a PDF document)", () => {
+  beforeEach(() => Object.defineProperty(document, 'contentType', { configurable: true, get: () => 'application/pdf' }))
+  afterEach(() => { delete (document as { contentType?: string }).contentType })
+
+  it('gets no layer from the toolbar button, a read or all-sites mode; a read is still answered', async () => {
+    load('<html><body></body></html>') // what the viewer's tab holds: nothing to read
+    handler = createContentHandler({
+      doc: document, loadOptions, createOverlay: () => { created++; return layer }, mayAutoShow: async () => true,
+    })
+    await call({ type: 'content/show' })
+    for (const mode of ['selection', 'page']) {
+      expect((await call({ type: 'content/extract', mode })).reply).toMatchObject({ items: [], error: { kind: 'no-text' } })
+    }
+    await handler.autoShow()
     expect(created).toBe(0)
   })
 })

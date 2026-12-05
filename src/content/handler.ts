@@ -37,6 +37,8 @@ export function createContentHandler(deps: ContentDeps) {
     try { fn() } catch { /* the on-page layer must never break the page or playback */ }
   }
   const layer = (): Overlay => (overlay ??= deps.createOverlay(() => { closed = true }))
+  /** Chrome's built-in PDF viewer: the layer would lie over it and can do nothing there. */
+  const isPdf = (): boolean => deps.doc.contentType === 'application/pdf'
 
   /**
    * The layer extracts the page when it needs to know it without a read (listening bar, paragraph play). `ready` is an
@@ -56,6 +58,7 @@ export function createContentHandler(deps: ContentDeps) {
   }
 
   function show(ready?: Parameters<typeof preview>[0]): void {
+    if (isPdf()) return
     safely(() => layer().show())
     preview(ready) // shows only: nothing is read
   }
@@ -83,8 +86,9 @@ export function createContentHandler(deps: ContentDeps) {
   }
 
   async function extract(mode: ExtractMode, reply: Reply): Promise<void> {
-    safely(() => layer().show())
-    if (!previewing) preview()
+    const ui = !isPdf()
+    if (ui) safely(() => layer().show())
+    if (ui && !previewing) preview()
     const doc = (mode === 'selection' ? extractSelection : extractPage)(deps.doc, await options())
     if ('error' in doc) {
       // Nothing new to read (e.g. "Read selection" with nothing selected): a read of this page that is playing
@@ -92,7 +96,7 @@ export function createContentHandler(deps: ContentDeps) {
       reply({ items: [], error: doc.error })
       return
     }
-    safely(() => layer().setRead(doc))
+    if (ui) safely(() => layer().setRead(doc))
     // Items only: ranges stay in the page.
     reply({ items: doc.items.map(({ id, text, paragraph }) => ({ id, text, paragraph })) })
   }

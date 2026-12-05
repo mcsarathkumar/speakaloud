@@ -6,7 +6,7 @@ import {
 } from '../shared/messages'
 import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
-import { VIEWER_PATH, viewerUrl } from '../sidepanel/pdf-action'
+import { pdfActionFor, VIEWER_PATH, viewerUrl } from '../sidepanel/pdf-action'
 import { watchAllSites } from './all-sites'
 import { showStateOnBadge } from './badge'
 import { createMenus, createShortcuts } from './shortcuts'
@@ -411,7 +411,9 @@ function onActionClicked(tab?: Pick<chrome.tabs.Tab, 'id' | 'url'>): void {
   const tabId = tab?.id
   if (tabId === undefined || tabId < 0) return
   openPanel(tabId)
-  if (!isViewer(tab?.url)) void showOnTab(tabId)
+  // Nothing is put on a PDF, in our viewer or Chrome's: the side panel offers what can be done with it.
+  const pdf = pdfActionFor(tab?.url, chrome.runtime.getURL('').replace(/\/$/, ''))
+  if (pdf !== 'viewer' && pdf !== 'read-pdf') void showOnTab(tabId)
 }
 chrome.action.onClicked.addListener(onActionClicked)
 
