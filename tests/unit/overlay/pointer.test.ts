@@ -218,6 +218,28 @@ describe('click to jump', () => {
     expect(sent).toEqual([{ type: 'cmd/jump', index: 2 }])
   })
 
+  it('an onclick on a wrapper around the article does not switch click-to-jump or the tint off', async () => {
+    const wrapper = document.createElement('div')
+    wrapper.setAttribute('onclick', 'void 0')
+    wrapper.append(...document.body.childNodes)
+    document.body.append(wrapper)
+    overlay.setRead(extractPage(document) as ReaderDoc) // moving the text collapsed the old ranges
+    move(para(0), at(1, 14))
+    await wait()
+    expect(hover()).toHaveLength(1)
+    await clickGamma()
+    expect(sent).toEqual([{ type: 'cmd/jump', index: 2 }])
+  })
+
+  it('an onclick on the sentence\'s own block is the page\'s click: no jump, no tint', async () => {
+    para(0).setAttribute('onclick', 'void 0')
+    move(para(0), at(1, 14))
+    await wait()
+    expect(hover()).toHaveLength(0)
+    await clickGamma()
+    expect(sent).toEqual([])
+  })
+
   it('not when the page prevented it', async () => {
     para(0).addEventListener('click', (e) => e.preventDefault())
     await clickGamma()

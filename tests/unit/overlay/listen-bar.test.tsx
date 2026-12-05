@@ -118,7 +118,7 @@ describe('the listening bar', () => {
   })
 
   it('climbs out of nested rows', async () => {
-    await mount('<div id="outer" style="display: flex"><div style="display: grid"><h1>Title</h1></div><span>x</span></div><p>Body.</p>')
+    await mount('<div id="outer" style="display: flex"><div style="display: grid"><h1>Title</h1></div><button>x</button></div><p>Body.</p>')
     expect(beside()).toBe('outer')
   })
 
@@ -136,6 +136,46 @@ describe('the listening bar', () => {
   ])('stays under the title in %s, which is no title row (climbing would put it after the text)', async (_n, style) => {
     await mount(`<main style="${style}"><h1 id="t">Title</h1><p>Body.</p></main>`)
     expect(beside()).toBe('t')
+  })
+
+  it.each([
+    ['a full-bleed grid', 'display: grid; grid-template-columns: 372px 520px 372px'],
+    ['a one-column grid with named lines', 'display: grid; grid-template-columns: [s] 600px [e]'],
+    ['a wrapping flex container', 'display: flex; flex-wrap: wrap'],
+    ['a flex row', 'display: flex'],
+  ])('never climbs out of %s that holds the body too: the bar would land below the article', async (_n, style) => {
+    await mount(`<div id="wrap" style="${style}"><h1 id="t">Title</h1><p>First.</p><p>Last.</p></div>`)
+    expect(beside()).toBe('t')
+  })
+
+  it('knows a one-column grid by its track, whatever its lines are named', async () => {
+    await mount('<div style="display: grid; grid-template-columns: [full-start main-start] 600px [main-end]"><h1 id="t">Title</h1><span></span></div><p>Body.</p>')
+    expect(beside()).toBe('t')
+  })
+
+  it('still climbs out of a title row that holds a read subtitle in the title\'s <hgroup>', async () => {
+    await mount('<div id="row" style="display: flex"><hgroup><h1>Title</h1><p>A subtitle.</p></hgroup><button>x</button></div><p>Body.</p>')
+    expect(beside()).toBe('row')
+  })
+
+  it('is not shown at all where the layout would put it below the start of the text', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = this.localName === 'openspeech-listen' ? 900 : this.localName === 'p' ? 100 : 40
+      return { top, bottom: top + 30, height: 30, left: 0, right: 600, width: 600 } as DOMRect
+    })
+    await mount('<p>Breadcrumb.</p><h1>Title</h1><p>Body.</p>')
+    expect(bar()).toBeNull()
+    vi.restoreAllMocks()
+  })
+
+  it('stays when only text above the title is higher than it', async () => {
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const top = this.id === 'crumb' ? 10 : this.localName === 'openspeech-listen' ? 90 : 140
+      return { top, bottom: top + 30, height: 30, left: 0, right: 600, width: 600 } as DOMRect
+    })
+    await mount('<p id="crumb">Breadcrumb.</p><h1>Title</h1><p>Body.</p>')
+    expect(bar()).not.toBeNull()
+    vi.restoreAllMocks()
   })
 
   it('appears when content arrives after content/show, without any user action', async () => {

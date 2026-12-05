@@ -176,3 +176,25 @@ test('a narrow window folds the rail into one button; a flex title row keeps its
   await expect(rail(page)).toBeVisible()
   await expect(page.locator('.os-rail-toggle')).toHaveCount(0)
 })
+
+test('in a full-bleed grid the bar stays under the title, in its column', async () => {
+  h = await launchWithExtension()
+  const page = await h.context.newPage()
+  const url = h.pageUrl('article.html')
+  await page.goto(url)
+  await page.addStyleTag({
+    content: 'body { margin: 0 } article { display: grid; grid-template-columns: 1fr min(40ch, 100%) 1fr } article > * { grid-column: 2 }',
+  })
+  await h.sw.evaluate(async (u) => {
+    const tab = (await chrome.tabs.query({})).find((t) => t.url === u)!
+    const hook = (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech
+    hook.onActionClicked({ id: tab.id!, url: u })
+  }, url)
+  await expect(bar(page)).toBeVisible()
+  const title = (await page.locator('h1').boundingBox())!
+  const box = (await bar(page).boundingBox())!
+  const text = (await page.locator('article p').first().boundingBox())!
+  expect(box.x).toBe(title.x)
+  expect(box.y).toBeGreaterThanOrEqual(title.y + title.height)
+  expect(box.y + box.height).toBeLessThanOrEqual(text.y)
+})

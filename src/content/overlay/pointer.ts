@@ -9,8 +9,7 @@ import { rectsOf } from './bands'
 /** A click in one of these belongs to the page. */
 const INTERACTIVE = 'a, button, input, select, textarea, summary, label, video, audio, [contenteditable], ' +
   '[role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="checkbox"], [role="switch"], ' +
-  // Not on <body> or <html>: an empty onclick there is an old touch workaround, and would cover the whole page.
-  '[role="option"], [onclick]:not(body, html)'
+  '[role="option"]'
 /** How far outside a text box the point may be: between the letters' box and the line's edge. */
 const SLACK_X = 2
 const SLACK_Y = 4
@@ -53,7 +52,15 @@ export interface PagePoint {
   own: boolean
   /** Over a link, a control or editable text. */
   interactive: boolean
+  /** The elements under the pointer with an onclick attribute. */
+  handlers: Element[]
 }
+
+/**
+ * An onclick on the sentence's block or inside it makes the click the page's. One further out (a wrapper around the
+ * article, an empty one on <body> as a touch workaround) does not, or nothing in it could be clicked to read.
+ */
+export const pageHandles = (point: PagePoint, block: Element): boolean => point.handlers.some((el) => block.contains(el))
 
 export interface PointerDeps {
   /** The loaded read while click-to-listen applies, else null. */
@@ -69,6 +76,7 @@ const describe = (path: EventTarget[], x: number, y: number): PagePoint => {
     target: elements[0] ?? null, x, y,
     own: elements.some(isOwnHost),
     interactive: elements.some((el) => el.matches(INTERACTIVE)),
+    handlers: elements.filter((el) => el.hasAttribute('onclick')),
   }
 }
 
@@ -127,7 +135,7 @@ export function attachPointer(win: Window, deps: PointerDeps): { cancel(): void;
     const doc = deps.clickable()
     const index = doc && itemAtPoint(doc, at.x, at.y, win)
     // The text must be what was clicked, not what a page handler uncovered by removing a menu or an overlay.
-    if (index === null || !path.includes(doc!.blocks[index]!)) return
+    if (index === null || !path.includes(doc!.blocks[index]!) || pageHandles(at, doc!.blocks[index]!)) return
     pending = setTimeout(() => {
       pending = null
       // Since the click: the page may have prevented it later, text got selected, or the read ended or changed.

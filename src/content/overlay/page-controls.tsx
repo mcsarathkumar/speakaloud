@@ -7,7 +7,7 @@ import type { ReaderDoc } from '../../text/extract'
 import type { createBands } from './bands'
 import { createListenBar, listenLabel, listenTitle } from './listen-bar'
 import { createParagraphHover, firstItem, ParagraphPlay, playPosition } from './paragraph-play'
-import { attachPointer, itemAtPoint, type PagePoint } from './pointer'
+import { attachPointer, itemAtPoint, pageHandles, type PagePoint } from './pointer'
 import { createPreview, REBUILD_MS, type BuildPreview } from './preview'
 import { createRailSpace } from './rail-space'
 
@@ -63,7 +63,8 @@ export function createPageControls(deps: PageControlsDeps) {
   }
   function onPoint(point: PagePoint | null): void {
     const target = clickable()
-    const next = target && point && !point.own && !point.interactive ? itemAtPoint(target, point.x, point.y, win) : null
+    let next = target && point && !point.own && !point.interactive ? itemAtPoint(target, point.x, point.y, win) : null
+    if (next !== null && pageHandles(point!, target!.blocks[next]!)) next = null
     if (next !== hovered) {
       hovered = next
       drawHover()
@@ -132,6 +133,7 @@ export function createPageControls(deps: PageControlsDeps) {
         page && {
           label: listenLabel(page, settings!.speed, status, loaded),
           busy: status === 'loading' || status === 'playing',
+          read: page.blocks,
           onClick: deps.onToggle,
         },
       )
