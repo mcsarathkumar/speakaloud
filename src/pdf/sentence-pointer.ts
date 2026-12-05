@@ -37,7 +37,12 @@ export class SentenceTargets {
     this.changed()
   }
 
-  /** Calls `cb` whenever spans are set or a page's text layer is registered; returns the unsubscribe. */
+  /** The text layers changed size (zoom): what was measured on them is stale. */
+  relayout(): void {
+    this.changed()
+  }
+
+  /** Calls `cb` whenever spans are set, a page's text layer is registered or the pages are resized. */
   onChange(cb: () => void): () => void {
     this.subs.add(cb)
     return () => void this.subs.delete(cb)

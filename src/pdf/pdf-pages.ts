@@ -1,5 +1,6 @@
-// The PDF viewer's pages: lazily rendered canvases and text layers, and the reading highlight (moved out of
-// viewer.ts). Scrolling to the sentence being read goes through FollowScroll, so it never counts as the user's.
+// The PDF viewer's pages: lazily rendered canvases and text layers, the reading highlight (moved out of viewer.ts),
+// zoom and go to page. Scrolling to the sentence being read goes through FollowScroll, so it never counts as the
+// user's.
 import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist'
 import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import type { Settings } from '../shared/settings'
@@ -7,17 +8,23 @@ import type { FollowScroll } from './follow-scroll'
 import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
 import type { PdfSentenceSpan } from './pdf-items'
 import type { SentenceSpan } from './sentence-map'
-import { bandParts, setBand } from './sentence-bands'
+import { headerBottom, PageTracker, resizeInPlace } from './page-scroll'
+import { bandParts, setBand, type BandPart } from './sentence-bands'
 import type { SentenceTargets } from './sentence-pointer'
 import { sentenceParts } from './text-offsets'
+import { scaleFor, type Zoom } from './zoom'
 
-/** CSS pixels per PDF point. */
-const SCALE = 1.5
+/** How long the window must keep its width before "Fit" redraws the pages. */
+const RESIZE_MS = 100
 const READING = 'os-reading'
 
 interface PageView {
   num: number
   el: HTMLElement
+  page: PDFPageProxy
+  /** The page's width in points, and the CSS pixels per point it is drawn at. */
+  width: number
+  scale: number
   text: TextContent
   textDivs: HTMLElement[] | null
   textLayer: Promise<HTMLElement[]> | null
@@ -42,6 +49,12 @@ export class PdfPages {
   private near = new Set<number>()
   private reading: number | null = null
   private live = new LiveCanvases(MAX_LIVE_CANVASES)
+  private zoom: Zoom = 'fit'
+  /** What the reading band and the word box show, to draw them again at a new size. */
+  private band: { parts: BandPart[]; sentence: number } | null = null
+  private word: { parts: BandPart[]; sentence: number } | null = null
+  private tracker = new PageTracker(() => this.container.children) // only the page elements are in it
+  private resizeTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor(
     private container: HTMLElement,
@@ -63,21 +76,94 @@ export class PdfPages {
       },
       { rootMargin: '800px 0px' },
     )
+    // "Fit" follows the room the pages have (a window resize).
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        clearTimeout(this.resizeTimer)
+        this.resizeTimer = setTimeout(() => this.relayout(), RESIZE_MS)
+      }).observe(container)
+    }
   }
 
   /** Adds a placeholder of the right size for each page; rendering waits until it nears the viewport. */
   add(page: PDFPageProxy, text: TextContent): void {
-    const viewport = page.getViewport({ scale: SCALE })
     const el = document.createElement('div')
     el.className = 'os-page'
     el.dataset.page = String(page.pageNumber)
     el.setAttribute('aria-label', `Page ${page.pageNumber}`)
-    el.style.width = `${Math.floor(viewport.width)}px`
-    el.style.height = `${Math.floor(viewport.height)}px`
-    el.style.setProperty('--total-scale-factor', String(viewport.scale * (viewport.userUnit || 1)))
     this.container.append(el)
-    this.views[page.pageNumber] = { num: page.pageNumber, el, text, textDivs: null, textLayer: null, canvas: null, task: null }
+    const { width } = page.getViewport({ scale: 1 })
+    const view: PageView = { num: page.pageNumber, el, page, width, scale: 0, text, textDivs: null, textLayer: null, canvas: null, task: null }
+    this.views[page.pageNumber] = view
+    this.size(view, this.room())
     this.observer.observe(el)
+  }
+
+  /** The width the pages have inside the container's padding. */
+  private room(): number {
+    const style = getComputedStyle(this.container)
+    return this.container.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+  }
+
+  /** Sizes the page element (and with it the text layer) for the current zoom. */
+  private size(view: PageView, room: number): void {
+    view.scale = scaleFor(this.zoom, view.width, room)
+    const viewport = view.page.getViewport({ scale: view.scale })
+    view.el.style.width = `${Math.floor(viewport.width)}px`
+    view.el.style.height = `${Math.floor(viewport.height)}px`
+    view.el.style.setProperty('--total-scale-factor', String(viewport.scale * (viewport.userUnit || 1)))
+  }
+
+  get pageCount(): number {
+    return this.views.length ? this.views.length - 1 : 0
+  }
+
+  /** Calls `cb` with the page in view now and whenever it changes; returns the unsubscribe. */
+  onPageInView(cb: (page: number) => void): () => void {
+    return this.tracker.subscribe(cb)
+  }
+
+  /** Puts page `num`'s top under the header (viewer.css: scroll-margin-top). The user's own scroll, not following. */
+  goToPage(num: number): void {
+    const page = Math.min(Math.max(1, num), this.pageCount)
+    const view = this.views[page]
+    if (!view) return
+    this.follow.userScroll()
+    view.el.scrollIntoView({ block: 'start', behavior: 'instant' })
+    this.tracker.pin(page)
+  }
+
+  setZoom(zoom: Zoom): void {
+    this.zoom = zoom
+    this.relayout()
+  }
+
+  /**
+   * Resizes the pages for the zoom and the room there is, keeping the page at the top of the view in place, and draws
+   * the canvases and bands again. A sentence being read that was on screen stays on screen.
+   */
+  private relayout(): void {
+    const room = this.room()
+    const views = this.views.filter((v) => !!v)
+    if (views.every((v) => scaleFor(this.zoom, v.width, room) === v.scale)) return
+    const anchor = views[this.firstVisiblePage(headerBottom()) - 1]!.el
+    resizeInPlace(anchor, this.lit[0], this.follow, () => {
+      for (const v of views) this.size(v, room)
+    })
+    this.redraw()
+    this.tracker.refresh()
+  }
+
+  /** New canvases for the pages in or near view (others redraw when they come near), and the bands again. */
+  private redraw(): void {
+    for (const num of this.live.pages()) {
+      this.releaseCanvas(num)
+      this.live.drop(num)
+      if (this.near.has(num) || num === this.reading) this.ensureCanvas(this.views[num]!)
+    }
+    this.targets.relayout() // clears the hover tint
+    if (this.band) setBand(this.container, 'reading', this.band.parts, this.band.sentence)
+    if (this.word) setBand(this.container, 'word', this.word.parts, this.word.sentence)
   }
 
   /** Makes sure page `num` has its text layer and a canvas; resolves with its text-layer spans (item i = span i). */
@@ -87,7 +173,7 @@ export class PdfPages {
     this.ensureCanvas(view)
     view.textLayer ??= (async () => {
       const page = await this.doc.getPage(num)
-      const viewport = page.getViewport({ scale: SCALE })
+      const viewport = page.getViewport({ scale: view.scale })
       const layer = document.createElement('div')
       layer.className = 'textLayer'
       view.el.append(layer)
@@ -115,7 +201,7 @@ export class PdfPages {
     void (async () => {
       const page = await this.doc.getPage(view.num)
       if (view.canvas !== canvas) return // released before it was drawn
-      const viewport = page.getViewport({ scale: SCALE })
+      const viewport = page.getViewport({ scale: view.scale })
       const dpr = window.devicePixelRatio || 1
       canvas.width = Math.floor(viewport.width * dpr)
       canvas.height = Math.floor(viewport.height * dpr)
@@ -149,6 +235,7 @@ export class PdfPages {
     this.seq++
     for (const el of this.lit) el.classList.remove(READING)
     this.lit = []
+    this.band = null
     setBand(this.container, 'reading', [])
     if (keepWordOf === undefined || keepWordOf !== this.wordOf) this.clearWord()
   }
@@ -157,6 +244,7 @@ export class PdfPages {
   clearWord(): void {
     this.wordSeq++
     this.wordOf = null
+    this.word = null
     setBand(this.container, 'word', [])
   }
 
@@ -172,7 +260,8 @@ export class PdfPages {
     const divs = await this.ensureRendered(span.page).catch(() => [] as HTMLElement[])
     if (seq !== this.wordSeq) return
     const parts = sentenceParts(ranges, from, to)
-    setBand(this.container, 'word', bandParts({ page: span.page, itemIndexes: parts.map((x) => x.itemIndex), parts }, divs), index)
+    this.word = { parts: bandParts({ page: span.page, itemIndexes: parts.map((x) => x.itemIndex), parts }, divs), sentence: index }
+    setBand(this.container, 'word', this.word.parts, index)
   }
 
   /** The first page (number) showing below `top` (the header's bottom edge); 1 when none does. */
@@ -200,7 +289,8 @@ export class PdfPages {
     if (seq !== this.seq) return // a newer sentence (or a stop) came first
     this.lit = span.itemIndexes.map((i) => divs[i]).filter((el): el is HTMLElement => !!el)
     for (const el of this.lit) el.classList.add(READING)
-    setBand(this.container, 'reading', bandParts(span, divs), index)
+    this.band = { parts: bandParts(span, divs), sentence: index }
+    setBand(this.container, 'reading', this.band.parts, index)
     const first = this.lit[0]
     if (!first || !s.followScroll || !follow || this.follow.paused) return // paused while the page was rendering
     const r = first.getBoundingClientRect()

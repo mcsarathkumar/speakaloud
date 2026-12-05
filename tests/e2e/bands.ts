@@ -1,4 +1,4 @@
-// What the on-page layer's reading band covers, measured on screen: the page's characters whose box centre lies inside
+// What a reading band covers (the on-page layer's, and the PDF viewer's), measured on screen: the page's characters whose box centre lies inside
 // a drawn band. So an assertion on it checks which sentence is marked AND where the boxes are.
 import type { Page } from '@playwright/test'
 
@@ -37,3 +37,27 @@ export const wordText = (page: Page) => page.evaluate(bandText, 'word' as const)
 /** The number of reading band boxes (0: nothing is highlighted). */
 export const highlightSize = (page: Page) =>
   page.evaluate(() => document.querySelector('openspeech-overlay')?.shadowRoot?.querySelectorAll('[data-os-band="reading"]').length ?? 0)
+
+/** The same measure in the PDF viewer: the text layer's characters whose box centre lies inside a drawn band. */
+export function pdfBandText(page: Page, kind: 'reading' | 'word' = 'reading'): Promise<string> {
+  return page.evaluate((k) => {
+    const bands = [...document.querySelectorAll(`.os-bands--${k} .os-band`)].map((b) => b.getBoundingClientRect())
+    const range = document.createRange()
+    const lines: string[] = []
+    for (const span of document.querySelectorAll('.textLayer span')) {
+      const node = span.firstChild as Text | null
+      let line = ''
+      for (let i = 0; i < (node?.length ?? 0); i++) {
+        range.setStart(node!, i)
+        range.setEnd(node!, i + 1)
+        const r = range.getClientRects()[0]
+        if (!r) continue
+        const x = r.left + r.width / 2
+        const y = r.top + r.height / 2
+        if (bands.some((b) => x >= b.left && x <= b.right && y >= b.top && y <= b.bottom)) line += node!.data[i]
+      }
+      if (line.trim()) lines.push(line.trim())
+    }
+    return lines.join(' ')
+  }, kind)
+}

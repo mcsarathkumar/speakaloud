@@ -101,10 +101,21 @@ export class FollowScroll {
     this.setManual(false)
   }
 
+  /** The viewer is about to move the page itself: the scroll events that follow are not the user's. */
+  expectOwnScroll(): void {
+    this.programmaticUntil = this.now() + PROGRAMMATIC_MS
+  }
+
+  /** The user asked to go somewhere (go to page): their scroll, even while one of ours is still running. */
+  userScroll(): void {
+    this.programmaticUntil = -Infinity
+    this.setManual(true)
+  }
+
   /** Our own scroll: centres `el`, instantly when the user prefers reduced motion; never counts as the user's. */
   scrollIntoView(el: Pick<Element, 'scrollIntoView'>): void {
     const reduce = typeof this.win.matchMedia === 'function' && this.win.matchMedia('(prefers-reduced-motion: reduce)').matches
-    this.programmaticUntil = this.now() + PROGRAMMATIC_MS
+    this.expectOwnScroll()
     el.scrollIntoView({ block: 'center', behavior: reduce ? 'instant' : 'smooth' })
   }
 

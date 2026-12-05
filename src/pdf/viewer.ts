@@ -114,6 +114,7 @@ async function main(): Promise<void> {
     show({ notice: { kind: 'other', message: describeLoadError(err, src, chrome.runtime.id).message } })
     return
   }
+  show({ view: pages })
   const built = buildPdfItems(paragraphs)
   spans = built.spans
   targets.setSpans(spans)

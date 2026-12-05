@@ -26,6 +26,7 @@ import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
 import type { PdfSentenceSpan } from './pdf-items'
+import type { PageNav } from './PageControls'
 import { ReaderHeader } from './ReaderHeader'
 import type { ReaderKeyAction } from './reader-keys'
 import { useReaderKeys } from './use-reader-keys'
@@ -59,6 +60,8 @@ export interface ReaderShellProps {
   spanAt?(index: number): PdfSentenceSpan | undefined
   drawWord?(index: number, span: PdfSentenceSpan, from: number, to: number): void
   clearWord?(): void
+  /** The pages, for the header's page and zoom controls (null until they are all there). */
+  view?: PageNav | null
   /** Follow-scroll state shared with the viewer's own scrolling (created here when not given). */
   follow?: FollowScroll
   /** Tests only: see CLICK_DELAY_MS. */
@@ -235,7 +238,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
 
   return (
     <div class="rd-shell" data-status={state.status} data-error-kind={error?.kind} data-position={position}>
-      <ReaderHeader title={p.title} settings={s} update={update} />
+      <ReaderHeader title={p.title} view={p.view} settings={s} update={update} />
       <div class="rd-cards">
         {p.notice && <NoticeCard notice={p.notice} />}
         {health && !health.ok && (

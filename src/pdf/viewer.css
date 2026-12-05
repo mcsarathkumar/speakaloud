@@ -2,14 +2,25 @@
 html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 14px/1.45 var(--os-font); }
 #shell, .rd-shell { display: contents; } /* the header sticks to the viewport, the pill host is fixed */
 
-/* Header: file title and the Settings button. */
+/* Header: file title, page and zoom controls, the Settings button. Fixed (not sticky), so it also stays when a zoomed
+   page scrolls the window sideways; the body keeps its room. */
+body { padding-top: 48px; }
 .rd-header {
-  position: sticky; top: 0; z-index: 20; box-sizing: border-box; height: 48px;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 20; box-sizing: border-box; height: 48px;
   display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3);
   padding: 0 var(--os-space-4); background: var(--os-surface); border-bottom: 1px solid var(--os-border);
 }
-.rd-header__title { margin: 0; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-header__title { margin: 0 auto 0 0; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-header__actions { flex: none; display: flex; align-items: center; gap: var(--os-space-2); }
+.rd-header__tools { flex: none; display: flex; align-items: center; gap: var(--os-space-3); }
+.rd-page { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rd-page__count { color: var(--os-text-muted); }
+.rd-page input, .rd-zoom {
+  box-sizing: border-box; height: 30px; margin: 0; font: inherit; color: var(--os-text); background-color: var(--os-surface-raised);
+  border: 1px solid var(--os-text-muted); border-radius: var(--os-radius-sm);
+}
+.rd-page input { padding: 0 var(--os-space-1); text-align: center; }
+.rd-zoom { padding: 0 var(--os-space-1); cursor: pointer; }
 
 /* Settings menu (SettingsMenu.tsx), inside a .os-popover. The popover's own max-width and max-height leave its padding
    out, so the menu's limits take it off: it fits a 320px (or a short) window and scrolls inside. The 2px padding keeps
@@ -81,9 +92,11 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
   padding: 24px var(--os-space-4) 128px;
 }
 .os-page {
+  scroll-margin-top: 56px; /* go to page: just under the header */
   position: relative; flex: none; background: #fff; border-radius: 2px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35); --scale-round-x: 1px; --scale-round-y: 1px;
 }
+.os-page::after { content: ''; position: absolute; top: 0; left: 100%; width: var(--os-space-4); height: 1px; } /* the right gutter of a page wider than the window */
 .os-page canvas { position: absolute; inset: 0; border-radius: 2px; }
 
 /* Text layer: transparent text positioned over the canvas (variables are set by PDF.js on each span). */
@@ -138,5 +151,6 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
   border: 0; border-radius: 999px; box-shadow: var(--os-shadow-2); cursor: pointer;
 }
 @media (max-width: 440px) { /* the compact pill itself: src/reader/reader.css */
-  .rd-header { padding: 0 var(--os-space-2); }
+  .rd-header { padding: 0 var(--os-space-2); gap: var(--os-space-2); }
+  .rd-header__tools { gap: var(--os-space-2); }
 }
