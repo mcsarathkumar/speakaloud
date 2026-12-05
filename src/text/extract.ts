@@ -164,8 +164,21 @@ function articleOnly(doc: Document, groups: Group[]): Group[] {
   return textLength(article) * 2 < textLength(groups) ? groups : article
 }
 
+/**
+ * The page's <article> when exactly one is not inside another (comments often are), unless it stands beside the main
+ * content (a teaser). Otherwise <main>, else the body: a page with several articles is read whole, and Readability
+ * chooses what of it is content.
+ */
+function pageRoot(doc: Document): Element | null {
+  const main = doc.querySelector('main, [role="main"]')
+  const outer = [...doc.querySelectorAll('article')].filter((a) => !a.parentElement?.closest('article'))
+  const only = outer.length === 1 ? outer[0]! : null
+  const beside = !!only && !!main && /\S/.test(main.textContent ?? '') && !main.contains(only) && !only.contains(main)
+  return (beside ? null : only) ?? main ?? doc.body
+}
+
 export function extractPage(doc: Document, opts: ExtractOptions = {}): ReaderDoc | { error: ErrorInfo } {
-  const root = doc.querySelector('article') ?? doc.querySelector('main, [role="main"]') ?? doc.body
+  const root = pageRoot(doc)
   let groups = root ? collectBlocks(root, doc, skipRule(root, 'page', opts)) : []
   if (root && groups.length) groups = withTitle(doc, root, groups, opts)
   if (opts.skipClutter !== false && groups.length) groups = articleOnly(doc, groups)

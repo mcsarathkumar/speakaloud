@@ -142,3 +142,40 @@ describe('a title outside the article root', () => {
       expect(read(`${head}<article><p>Body.</p></article>`)).toEqual(['Body.'])
     })
 })
+
+describe('which element is read', () => {
+  const read = (body: string) => { load(body); return joined(ok(extractPage(document))) }
+  const post = (n: number) => `<article><h2>Post ${n}</h2><p>${sentence(n)}</p></article>`
+  const listing = [1, 2, 3, 4].map(post).join('')
+
+  it.each([
+    ['in <main>', `<main>${listing}</main>`],
+    ['in <div role="main">', `<div role="main">${listing}</div>`],
+    ['in the body', `<div>${listing}</div>`],
+  ])('a listing page with several articles %s reads them all', (_name, body) => {
+    const t = read(body)
+    for (const n of [1, 2, 3, 4]) expect(t).toContain(`Paragraph ${n} says`)
+  })
+
+  const teaser = '<article><h3>Also today</h3><p>A short teaser.</p></article>'
+
+  it.each([
+    ['a <main> of paragraphs', `${teaser}<main>${paragraphs('p')}</main>`],
+    ['another article', `${teaser}<article>${paragraphs('p')}</article>`],
+  ])('a related teaser article before %s does not hide it', (_name, body) => {
+    const t = read(body)
+    expect(t).toContain('Paragraph 1 says')
+    expect(t).toContain('Paragraph 8 says')
+  })
+
+  it('a single article with nested comment articles is the root, nested ones and all', () => {
+    const comments = '<article><p>First comment.</p></article><article><p>Second comment.</p></article>'
+    const t = read(`<main><div>Outside the article.</div><article><p>Story text.</p>${comments}</article></main>`)
+    expect(t).toBe('Story text. First comment. Second comment.')
+  })
+
+  it('a single article is the root also around a <main>, and beside an empty one', () => {
+    expect(read('<div>Outside.</div><article><p>Lead.</p><main><p>Body.</p></main></article>')).toBe('Lead. Body.')
+    expect(read('<main></main><article><p>Story text.</p></article>')).toBe('Story text.')
+  })
+})
