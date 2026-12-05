@@ -8,7 +8,7 @@ import { wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
 import type { PlaybackCommand, TabRequest } from '../shared/messages'
 import { DEFAULT_SETTINGS } from '../shared/settings'
-import type { ErrorInfo } from '../shared/types'
+import type { ErrorInfo, PlaybackState } from '../shared/types'
 import { HealthBanner } from '../ui/HealthBanner'
 import { useHealth, useSettings } from '../ui/hooks'
 import { currentPlatform } from '../ui/platform'
@@ -21,7 +21,7 @@ import { useTargetTab } from './use-target-tab'
 const PLATFORM = currentPlatform()
 
 const CANNOT_SCRIPT =
-  'This page cannot be read. If it is a normal web page, click the openspeech_phonon toolbar button on it first.'
+  'This page cannot be read. If it is a web page or a PDF, click the openspeech_phonon toolbar button on it first.'
 
 function send(msg: PlaybackCommand | TabRequest): void {
   chrome.runtime.sendMessage(msg).catch(() => {})
@@ -37,9 +37,21 @@ function ErrorCard({ error }: { error: ErrorInfo }): JSX.Element {
   )
 }
 
+/** Another tab's error is not shown here: a failed read looks idle, a read stopped mid-way keeps Retry. */
+function withoutError(state: PlaybackState): PlaybackState {
+  return { ...state, status: state.total > 0 ? state.status : 'idle', error: undefined }
+}
+
 export function SidePanel() {
-  const { state, items, current } = usePlayback()
+  const playback = usePlayback()
+  const { items, current, sourceTabId, showLoadedRead, dismiss } = playback
   const tab = useTargetTab()
+  const foreign =
+    playback.state.status === 'error' && sourceTabId !== null && tab.id !== null && sourceTabId !== tab.id
+  const state = foreign ? withoutError(playback.state) : playback.state
+  const failedRead = playback.state.status === 'error' && playback.state.total === 0
+  // Another tab's failed read may hide a read still loaded underneath.
+  useEffect(() => { if (foreign && failedRead) void showLoadedRead() }, [foreign, failedRead])
   const [hint, setHint] = useState(false)
   const [settings, update] = useSettings()
   const s = settings ?? DEFAULT_SETTINGS
@@ -57,6 +69,12 @@ export function SidePanel() {
   }
   const wordsLeft = useMemo(() => wordsRemaining(items, current ?? 0), [items, current])
   const error = state.status === 'error' ? state.error : undefined
+  // The pill stays, so closing means: stop the read (the pill sends cmd/stop itself), or dismiss an error.
+  const onClose = () => {
+    if (state.status !== 'error' || state.total > 0) return
+    // With no read underneath, cmd/stop also resets a document left in that error (and the toolbar badge).
+    void dismiss().then((r) => { if (r === 'none') send({ type: 'cmd/stop' }) })
+  }
   const position = state.total > 0 && state.status !== 'idle' ? `${state.index + 1} / ${state.total}` : undefined
 
   return (
@@ -86,6 +104,7 @@ export function SidePanel() {
           state={{ ...state, speed: s.speed }}
           muted={s.muted}
           autoSpeed={s.autoSpeed}
+          hideAutoSpeed
           wordsLeft={wordsLeft}
           voices={health?.ok ? health.voices : [s.voice]}
           voice={s.voice}
@@ -96,9 +115,8 @@ export function SidePanel() {
           onSpeed={(speed) => update({ speed })}
           onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
           onVoice={(voice) => update({ voice })}
-          // The pill stays: closing means stop. It sends cmd/stop itself for a loaded read; an error with nothing
-          // loaded is cleared here.
-          onClose={() => { if (state.status === 'error' && state.total === 0) send({ type: 'cmd/stop' }) }}
+          closeDisabled={!loaded && state.status !== 'error'}
+          onClose={onClose}
         />
       </footer>
     </main>

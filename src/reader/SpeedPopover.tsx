@@ -16,6 +16,8 @@ export interface SpeedPopoverProps {
   wordsLeft: number
   autoSpeed: boolean
   onAutoSpeed(v: boolean): void
+  /** No auto speed switch (the host does not act on it). */
+  hideAutoSpeed?: boolean
 }
 
 /** "1.25×", "2×", "0.5×": at most two decimals, trailing zeros trimmed. */
@@ -50,12 +52,14 @@ export function SpeedPopover(p: SpeedPopoverProps): JSX.Element | null {
           </div>
           <VerticalSlider value={p.speed} min={SPEED_MIN} max={SPEED_MAX} step={SPEED_STEP} label="Speed" ticks={9} format={(v) => `${fmt(v)} speed`} onChange={p.onSpeed} />
         </div>
-        <Toggle
-          checked={p.autoSpeed}
-          onChange={p.onAutoSpeed}
-          label="Speed up automatically"
-          description={`Gets a little faster every ${AUTO_SPEED_WORDS} words`}
-        />
+        {!p.hideAutoSpeed && (
+          <Toggle
+            checked={p.autoSpeed}
+            onChange={p.onAutoSpeed}
+            label="Speed up automatically"
+            description={`Gets a little faster every ${AUTO_SPEED_WORDS} words`}
+          />
+        )}
       </div>
     </Popover>
   )

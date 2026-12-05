@@ -3,6 +3,7 @@
 import { act } from 'preact/test-utils'
 import { describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '../../src/shared/messages'
+import type { PlaybackState } from '../../src/shared/types'
 import {
   button, commands, deliver, h, items, main, mount, panel, root, settle, setupSidePanel, st, unmount,
 } from '../support/side-panel'
@@ -114,7 +115,7 @@ describe('SidePanel', () => {
     ['idle', st('idle', 0, 0)],
     ['error', { ...st('error', 0, 0), error: { kind: 'unreachable' as const, message: 'Ollama is not running.' } }],
   ])('%s: Play reads the panel tab (never cmd/*); a status hint names the other ways to start', async (_name, state) => {
-    h.snapshot = { state, items, sourceTabId: 9 }
+    h.snapshot = { state, items, sourceTabId: 5 }
     await mount()
     const hint = root().querySelector('[role="status"].reader-start')?.textContent ?? ''
     expect(hint).toMatch(/Play/)
@@ -140,7 +141,7 @@ describe('SidePanel', () => {
   it('shows a playback error with its fix', async () => {
     h.snapshot = {
       state: { ...st('error', 0, 0), error: { kind: 'unreachable', message: 'Ollama is not running.', fix: 'ollama serve' } },
-      items: [], sourceTabId: 9,
+      items: [], sourceTabId: 5,
     }
     await mount()
     const card = root().querySelector('.panel-error')!
@@ -156,14 +157,13 @@ describe('SidePanel', () => {
       state: { ...st('error', 0, 0), error: { kind: 'no-text', message: 'This page cannot be read.' } },
     })
     expect(root().querySelector('.panel-error [role="alert"]')!.textContent).toBe(
-      'This page cannot be read. If it is a normal web page, click the openspeech_phonon toolbar button on it first.',
+      'This page cannot be read. If it is a web page or a PDF, click the openspeech_phonon toolbar button on it first.',
     )
   })
 
   it.each([
     ['playing', st('playing', 1)],
     ['paused', st('paused', 1)],
-    ['error with nothing loaded', { ...st('error', 0, 0), error: { kind: 'unreachable' as const, message: 'x' } }],
   ])('%s: the pill close button sends cmd/stop and the pill stays', async (_name, state) => {
     h.snapshot = { state, items, sourceTabId: 9 }
     await mount()
@@ -172,10 +172,88 @@ describe('SidePanel', () => {
     expect(root().querySelector('.rd-pill')).not.toBeNull()
   })
 
-  it('idle: the pill close button sends nothing', async () => {
+  it('idle: nothing to stop or dismiss, so the pill close button is disabled', async () => {
     await mount()
+    expect(button('Close player').disabled).toBe(true)
     act(() => button('Close player').click())
     expect(commands()).toEqual([])
+  })
+
+  const failed: PlaybackState = { ...st('error', 0, 0), error: { kind: 'unreachable', message: 'Ollama is not running.' } }
+  const card = () => root().querySelector('.panel-error')
+
+  it('close dismisses an error with nothing loaded, even when no document answers with a new state', async () => {
+    await mount()
+    await deliver({ type: 'evt/state', state: failed, sourceTabId: 5 })
+    expect(card()).not.toBeNull()
+    expect(button('Close player').disabled).toBe(false)
+    act(() => button('Close player').click())
+    await settle()
+    expect(card()).toBeNull()
+    expect(status()).toBe('idle')
+    expect(panel().getAttribute('data-error-kind')).toBeNull()
+    expect(button('Close player').disabled).toBe(true)
+    expect(commands()).toEqual([{ type: 'cmd/stop' }]) // resets a document that is in that error
+  })
+
+  it('close on a failed read shows the read loaded underneath and does not stop it', async () => {
+    await mount()
+    await deliver({ type: 'evt/state', state: failed, sourceTabId: 5 })
+    h.snapshot = { state: st('playing', 1), items, sourceTabId: 9 }
+    act(() => button('Close player').click())
+    await settle()
+    expect(card()).toBeNull()
+    expect(status()).toBe('playing')
+    expect(current()).toEqual(['Two.'])
+    expect(commands()).toEqual([])
+  })
+
+  const switchTo = async (id: number) => {
+    h.tab = { id }
+    act(() => (chrome.tabs.onActivated as unknown as { dispatch(a: object): void }).dispatch({ tabId: id, windowId: 1 }))
+    await settle()
+  }
+
+  it("another tab's error is not shown; it is back on its own tab", async () => {
+    await mount()
+    await deliver({ type: 'evt/state', state: failed, sourceTabId: 5 })
+    await switchTo(8)
+    expect(card()).toBeNull()
+    expect(status()).toBe('idle')
+    expect(panel().getAttribute('data-error-kind')).toBeNull()
+    expect(main().getAttribute('aria-label')).toBe('Play')
+    expect(button('Close player').disabled).toBe(true)
+    expect(root().querySelector('[aria-live]')!.textContent).not.toContain('Ollama')
+    await switchTo(5)
+    expect(card()).not.toBeNull()
+    expect(status()).toBe('error')
+  })
+
+  it("another tab's failed read does not hide the read loaded underneath", async () => {
+    await mount()
+    await deliver({ type: 'evt/state', state: failed, sourceTabId: 5 })
+    h.snapshot = { state: st('paused', 1), items, sourceTabId: 9 }
+    await switchTo(8)
+    await settle() // the effect of the render above asks for the snapshot
+    expect(status()).toBe('paused')
+    expect(main().getAttribute('aria-label')).toBe('Resume')
+    expect(commands()).toEqual([])
+  })
+
+  it("another tab's error mid-read: no card, Retry still works", async () => {
+    h.snapshot = { state: { ...failed, index: 1, total: 3 }, items, sourceTabId: 9 }
+    await mount()
+    expect(card()).toBeNull()
+    expect(main().getAttribute('aria-label')).toBe('Retry')
+    expect(button('Close player').disabled).toBe(false)
+  })
+
+  it('offers no "Speed up automatically" (only the PDF viewer does it)', async () => {
+    await mount()
+    act(() => button('Speed: 1').click())
+    await settle()
+    expect(root().querySelector('.rd-speed')).not.toBeNull()
+    expect(root().querySelector('[role="switch"]')).toBeNull()
   })
 
   it.each([

@@ -202,7 +202,7 @@ test.describe('nothing to read', () => {
     const panel = await openPanel(tabId!)
     await mainButton(panel).click()
     await expect(panel.getByRole('alert').filter({ hasText: 'cannot be read' })).toHaveText(
-      'This page cannot be read. If it is a normal web page, click the openspeech_phonon toolbar button on it first.',
+      'This page cannot be read. If it is a web page or a PDF, click the openspeech_phonon toolbar button on it first.',
     )
     await expect(panel.locator('.panel')).toHaveAttribute('data-error-kind', 'no-text')
   })

@@ -24,6 +24,28 @@ function setup(state: Partial<PlaybackState> = {}, over: Record<string, unknown>
 const btn = (name: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const click = (name: string) => act(() => btn(name).click())
 
+describe('PlayerPill host options', () => {
+  it('closeDisabled disables Close; by default it is enabled', () => {
+    setup()
+    expect(btn('Close player').disabled).toBe(false)
+    const p = setup({}, { closeDisabled: true })
+    expect(btn('Close player').disabled).toBe(true)
+    click('Close player')
+    expect(p.onClose).not.toHaveBeenCalled()
+  })
+
+  it('hideAutoSpeed drops the toggle from the speed popover; by default it is there', () => {
+    setup()
+    click('Speed: 1.25')
+    expect(root.querySelector('[role="switch"]')).not.toBeNull()
+    mount(null)
+    setup({}, { hideAutoSpeed: true })
+    click('Speed: 1.25')
+    expect(root.querySelector('.rd-speed')).not.toBeNull()
+    expect(root.querySelector('[role="switch"]')).toBeNull()
+  })
+})
+
 describe('PlayerPill command mapping', () => {
   it('idle: play starts a read; nothing else is ever sent', () => {
     const p = setup()

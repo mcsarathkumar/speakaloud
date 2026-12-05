@@ -25,6 +25,10 @@ export interface PlayerPillProps {
   onVoice(v: string): void
   /** Stop reading and hide the pill. */
   onClose(): void
+  /** The host has nothing to close (the side panel, which keeps the pill). */
+  closeDisabled?: boolean
+  /** The host does not speed up automatically, so the speed popover offers no switch for it. */
+  hideAutoSpeed?: boolean
 }
 
 type Menu = 'voice' | 'speed' | null
@@ -96,12 +100,12 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
       >
         {speedText}
       </button>
-      <IconButton icon="x" label="Close player" onClick={() => { if (active) p.onCommand({ type: 'cmd/stop' }); p.onClose() }} />
+      <IconButton icon="x" label="Close player" disabled={p.closeDisabled} onClick={() => { if (active) p.onCommand({ type: 'cmd/stop' }); p.onClose() }} />
       <span class="rd-sr-only" role="status" aria-live="polite">{announce}</span>
       <VoiceMenu open={menu === 'voice'} onClose={() => setMenu(null)} anchor={voiceBtn} avoid={pill} voices={p.voices} voice={p.voice} onVoice={p.onVoice} />
       <SpeedPopover
         open={menu === 'speed'} onClose={() => setMenu(null)} anchor={speedBtn} avoid={pill} speed={speed} onSpeed={p.onSpeed}
-        wordsLeft={p.wordsLeft} autoSpeed={p.autoSpeed} onAutoSpeed={p.onAutoSpeed}
+        wordsLeft={p.wordsLeft} autoSpeed={p.autoSpeed} onAutoSpeed={p.onAutoSpeed} hideAutoSpeed={p.hideAutoSpeed}
       />
     </div>
   )
