@@ -1,5 +1,5 @@
-// Popup PDF actions: what the popup offers for the active tab, and the "open in the PDF reader" flow. The permission
-// request must run in the popup (it needs the user's click), never in the worker. Pure apart from injected APIs.
+// Side panel PDF actions: what the panel offers for its tab, and the "open in the PDF reader" flow. The permission
+// request must run in the panel (it needs the user's click), never in the worker. Pure apart from injected APIs.
 import type { TabRequest } from '../shared/messages'
 
 export const VIEWER_PATH = 'src/pdf/viewer.html'

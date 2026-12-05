@@ -1,4 +1,4 @@
-// Wiring hooks shared by the popup and the options page (they touch chrome.storage via settings and the network
+// Wiring hooks shared by the side panel, the PDF viewer and the options page (they touch chrome.storage via settings and the network
 // via OllamaClient). The components in this folder stay props-driven; only the page entry points use these.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { OllamaClient, type Health } from '../ollama/client'
@@ -23,7 +23,7 @@ export function useSettings(): [Settings | null, (patch: Partial<Settings>) => v
 
   /**
    * Saves whatever is pending now (also cancels a scheduled save, so nothing is saved twice). Once the settings are
-   * loaded the write is issued synchronously from them: a popup closing on pagehide gets no later turn for a read.
+   * loaded the write is issued synchronously from them: a page closing on pagehide gets no later turn for a read.
    */
   const flush = useCallback(() => {
     if (timer.current) clearTimeout(timer.current)
@@ -41,7 +41,7 @@ export function useSettings(): [Settings | null, (patch: Partial<Settings>) => v
     loadSettings()
       .then((s) => { if (live && !latest.current) setSettings(s) })
       .catch(() => {})
-    // A closing popup may never run effect cleanup: save a debounced value when the page goes away or hides.
+    // A closing page may never run effect cleanup: save a debounced value when the page goes away or hides.
     const onHidden = () => {
       if (document.visibilityState === 'hidden') flush()
     }

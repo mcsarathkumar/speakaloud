@@ -8,7 +8,7 @@ test.afterEach(async () => {
 })
 
 /**
- * Playwright's context 'request' event covers pages (the fixture tab and the popup) but not the extension's
+ * Playwright's context 'request' event covers pages (the fixture tab and the side panel) but not the extension's
  * service worker or its offscreen document. Those are recorded over CDP: attach to their targets through a
  * page's session and enable the Network domain.
  */
@@ -55,19 +55,19 @@ test('a full read talks only to localhost, 127.0.0.1 and the extension itself', 
   const url = h.pageUrl('article.html')
   await page.goto(url)
   const tabId = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)
-  const popup = await h.context.newPage()
-  await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
-  const attached = await recordExtensionTargets(h.context, popup, extUrls)
+  const panel = await h.context.newPage()
+  await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+  const attached = await recordExtensionTargets(h.context, panel, extUrls)
   expect(attached).toContain('background_page')
   expect(attached).toContain('service_worker')
 
-  await popup.locator('button[data-main]').click()
-  await expect.poll(() => popup.locator('.transport').getAttribute('data-status')).toBe('playing')
-  await expect.poll(() => popup.locator('.transport').getAttribute('data-status'), { timeout: 15_000 }).toBe('idle')
-  expect(h.mock.calls).toHaveLength(8) // every sentence, once
+  await panel.locator('.rd-pill__main button').click()
+  await expect.poll(() => panel.locator('.panel').getAttribute('data-status')).toBe('playing')
+  await expect.poll(() => panel.locator('.panel').getAttribute('data-status'), { timeout: 15_000 }).toBe('idle')
+  expect(h.mock.calls).toHaveLength(7) // every sentence, once
 
   // The recorder really sees the offscreen document's synthesis traffic.
-  expect(extUrls.filter((u) => u.includes('/v1/audio/speech')).length).toBeGreaterThanOrEqual(8)
+  expect(extUrls.filter((u) => u.includes('/v1/audio/speech')).length).toBeGreaterThanOrEqual(7)
   expect(pageUrls.some((u) => u.startsWith(url))).toBe(true)
 
   const allowed = new Set(['localhost', '127.0.0.1', h.extensionId])

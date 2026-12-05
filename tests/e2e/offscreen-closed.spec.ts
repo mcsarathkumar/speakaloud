@@ -20,20 +20,20 @@ const badge = () => h.sw.evaluate(() => chrome.action.getBadgeText({}))
 const synthesized = (text: string) => h.mock.calls.filter((c) => c.input === text).length
 
 test.describe('Chrome closes the audio document mid-read', () => {
-  test('web page: the popup and the page show the read paused at its sentence; Resume restores it there', async () => {
+  test('web page: the side panel and the page show the read paused at its sentence; Resume restores it there', async () => {
     test.setTimeout(120_000)
     h = await launchWithExtension({ audioMs: 8000 })
     const page = await h.context.newPage()
     await page.goto(h.pageUrl('article.html'))
     const tabId = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, h.pageUrl('article.html'))
-    const popup = await h.context.newPage()
-    await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
-    const status = () => popup.locator('.transport').getAttribute('data-status')
+    const panel = await h.context.newPage()
+    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+    const status = () => panel.locator('.panel').getAttribute('data-status')
     const highlight = () => page.evaluate(() => {
       const [range] = [...(CSS.highlights.get('openspeech-reading') ?? [])]
       return range ? range.toString() : null
     })
-    await popup.locator('button[data-main]').click()
+    await panel.locator('.rd-pill__main button').click()
     await expect.poll(status, { timeout: 5000 }).toBe('playing')
 
     await expect.poll(hasOffscreen, { timeout: CLOSE_MS, intervals: [500] }).toBe(false)
@@ -42,11 +42,11 @@ test.describe('Chrome closes the audio document mid-read', () => {
     expect(snap.status).toBe('paused')
     const sentence = snap.items[snap.index]!.text
     expect(await highlight()).toBe(sentence) // the page keeps the sentence highlighted, as on any pause
-    await expect(popup.locator('button[data-main]')).toHaveAccessibleName(/Resume/)
+    await expect(panel.locator('.rd-pill__main button')).toHaveAccessibleName(/Resume/)
     expect(await badge()).toBe('')
 
     const before = synthesized(sentence)
-    await popup.locator('button[data-main]').click() // Resume
+    await panel.locator('.rd-pill__main button').click() // Resume
     await expect.poll(status, { timeout: 5000 }).toBe('playing')
     expect(await hasOffscreen()).toBe(true)
     expect(synthesized(sentence)).toBe(before + 1) // the restored document replays the stored sentence

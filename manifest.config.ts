@@ -12,9 +12,9 @@ export default defineManifest({
     '48': 'icons/icon-48.png',
     '128': 'icons/icon-128.png',
   },
+  // No default_popup: the click reaches action.onClicked (which grants activeTab) and opens the side panel.
   action: {
     default_title: 'openspeech_phonon',
-    default_popup: 'src/popup/index.html',
     default_icon: {
       '16': 'icons/icon-16.png',
       '32': 'icons/icon-32.png',

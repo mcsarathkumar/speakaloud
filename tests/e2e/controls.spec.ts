@@ -21,12 +21,12 @@ async function openFixture(name: string): Promise<{ page: Page; tabId: number }>
   return { page, tabId }
 }
 
-/** The built popup opened as a tab that targets `tabId`; records evt/sentence indexes. */
-async function openPopup(tabId: number): Promise<Page> {
-  const popup = await h.context.newPage()
-  await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
-  await popup.locator('.transport').waitFor()
-  await popup.evaluate(() => {
+/** The built side panel page opened as a tab that targets `tabId`; records evt/sentence indexes. */
+async function openPanel(tabId: number): Promise<Page> {
+  const panel = await h.context.newPage()
+  await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+  await panel.locator('.panel').waitFor()
+  await panel.evaluate(() => {
     const w = window as unknown as { __sentences: number[] }
     w.__sentences = []
     chrome.runtime.onMessage.addListener((m: { type?: string; index?: number }) => {
@@ -34,19 +34,21 @@ async function openPopup(tabId: number): Promise<Page> {
       return undefined
     })
   })
-  return popup
+  return panel
 }
 
-const status = (popup: Page) => popup.locator('.transport').getAttribute('data-status')
-const errorKind = (popup: Page) => popup.locator('.transport').getAttribute('data-error-kind')
-const mainButton = (popup: Page) => popup.locator('button[data-main]')
-const sentences = (popup: Page) => popup.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences)
+const status = (panel: Page) => panel.locator('.panel').getAttribute('data-status')
+const errorKind = (panel: Page) => panel.locator('.panel').getAttribute('data-error-kind')
+const mainButton = (panel: Page) => panel.locator('.rd-pill__main button')
+const sentences = (panel: Page) => panel.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences)
 const highlightText = (page: Page) =>
   page.evaluate(() => {
     const hl = CSS.highlights.get('openspeech-reading')
     const [range] = hl ? [...hl] : []
     return range ? range.toString() : null
   })
+const voiceChip = (panel: Page) => panel.locator('.rd-pill button[aria-label^="Voice:"]')
+const speedChip = (panel: Page) => panel.locator('.rd-pill button[aria-label^="Speed:"]')
 type AudioState = { playbackRate: number; paused: boolean; currentTime: number; state: { status: string; voice: string; speed: number; error?: { kind: string } } }
 const audioState = () =>
   evalInOffscreen(h.context, () =>
@@ -55,80 +57,83 @@ const storedSettings = () =>
   h.sw.evaluate(async () => (await chrome.storage.sync.get('settings')).settings as { baseUrl: string; voice: string; speed: number })
 const rejectedSpeech = () => h.mock.rejected.filter((p) => p === SPEECH).length
 
-/** Starts reading the article from the popup and waits until the first sentence is playing and highlighted. */
-async function startReading(): Promise<{ page: Page; popup: Page }> {
+/** Starts reading the article from the side panel and waits until the first sentence is playing and highlighted. */
+async function startReading(): Promise<{ page: Page; panel: Page }> {
   const { page, tabId } = await openFixture('article.html')
-  const popup = await openPopup(tabId)
-  await mainButton(popup).click()
+  const panel = await openPanel(tabId)
+  await mainButton(panel).click()
   await expect.poll(() => highlightText(page), { timeout: 5000 }).toBe(ARTICLE[0])
-  await expect.poll(() => status(popup)).toBe('playing')
-  return { page, popup }
+  await expect.poll(() => status(panel)).toBe('playing')
+  return { page, panel }
 }
 
 test.describe('setup check', () => {
-  test('origin blocked: the popup shows the fix, and Read page fails once without a retry loop', async () => {
+  test('origin blocked: the side panel shows the fix, and Play fails once without a retry loop', async () => {
     h = await launchWithExtension({ originPolicy: 'block' })
     const { tabId } = await openFixture('article.html')
-    const popup = await openPopup(tabId)
-    const banner = popup.locator('.health-banner[data-health-kind="origin-blocked"]')
+    const panel = await openPanel(tabId)
+    const banner = panel.locator('.health-banner[data-health-kind="origin-blocked"]')
     await expect(banner).toBeVisible()
     await expect(banner.locator('pre')).toContainText('OLLAMA_ORIGINS')
-    await expect(mainButton(popup)).toBeEnabled()
+    await expect(mainButton(panel)).toBeEnabled()
     expect(rejectedSpeech()).toBe(0) // the health check never synthesizes
 
-    await mainButton(popup).click()
-    await expect.poll(() => status(popup), { timeout: 5000 }).toBe('error')
-    expect(await errorKind(popup)).toBe('origin-blocked')
-    await expect(popup.locator('.transport-fix')).toContainText('OLLAMA_ORIGINS')
+    await mainButton(panel).click()
+    await expect.poll(() => status(panel), { timeout: 5000 }).toBe('error')
+    expect(await errorKind(panel)).toBe('origin-blocked')
+    await expect(panel.locator('.panel-fix')).toContainText('OLLAMA_ORIGINS')
     await expect.poll(rejectedSpeech).toBeGreaterThan(0)
-    await popup.waitForTimeout(300) // prefetches refused alongside the first sentence settle
+    await panel.waitForTimeout(300) // prefetches refused alongside the first sentence settle
     const attempts = rejectedSpeech()
     expect(attempts).toBeLessThanOrEqual(3) // the first sentence plus its prefetch window, once each
-    await popup.waitForTimeout(2000)
+    await panel.waitForTimeout(2000)
     expect(rejectedSpeech()).toBe(attempts)
     expect(h.mock.calls.length).toBe(0)
-    expect(await status(popup)).toBe('error')
+    expect(await status(panel)).toBe('error')
   })
 
-  test('the popup lists the live voices and shows no banner when Ollama is healthy', async () => {
+  test('the side panel lists the live voices and shows no banner when Ollama is healthy', async () => {
     h = await launchWithExtension({ voices: ['alba', 'marius'] })
     const { tabId } = await openFixture('article.html')
-    const popup = await openPopup(tabId)
-    const select = popup.getByLabel('Voice')
-    await expect(select.locator('option')).toHaveText(['default (not available)', 'alba', 'marius'])
-    await expect(popup.locator('.health-banner')).toHaveCount(0)
+    const panel = await openPanel(tabId)
+    await expect(voiceChip(panel)).toHaveAttribute('aria-label', 'Voice: default')
+    await voiceChip(panel).click()
+    await expect(panel.getByRole('dialog', { name: 'Voices' }).locator('.rd-voices__name')).toHaveText(['alba', 'marius'])
+    await expect(panel.locator('.health-banner')).toHaveCount(0)
   })
 })
 
 test.describe('controls mid-read', () => {
-  test('changing speed in the popup applies to the playing sentence without restarting it', async () => {
+  test('changing speed in the side panel applies to the playing sentence without restarting it', async () => {
     h = await launchWithExtension({ audioMs: 8000 })
-    const { page, popup } = await startReading()
+    const { page, panel } = await startReading()
     const before = await audioState()
     expect(before.playbackRate).toBe(1)
     const highlightBefore = await highlightText(page)
-    const sentencesBefore = await sentences(popup)
+    const sentencesBefore = await sentences(panel)
 
-    await popup.getByLabel('Speed', { exact: true }).fill('2')
-    await expect(popup.locator('.speed-slider output')).toHaveText('2.0×')
+    await speedChip(panel).click()
+    await panel.getByRole('dialog', { name: 'Playback speed' }).getByRole('button', { name: '2×', exact: true }).click()
+    await expect(speedChip(panel)).toHaveAttribute('aria-label', 'Speed: 2')
     await expect.poll(async () => (await audioState()).playbackRate).toBe(2)
     const after = await audioState()
     expect(after.state.speed).toBe(2)
     expect(after.currentTime).toBeGreaterThanOrEqual(before.currentTime) // not restarted
     expect(await highlightText(page)).toBe(highlightBefore)
-    expect(await sentences(popup)).toEqual(sentencesBefore)
-    expect(await status(popup)).toBe('playing')
+    expect(await sentences(panel)).toEqual(sentencesBefore)
+    expect(await status(panel)).toBe('playing')
     expect((await storedSettings()).speed).toBe(2)
   })
 
-  test('changing voice in the popup makes the next synthesis use it', async () => {
+  test('changing voice in the side panel makes the next synthesis use it', async () => {
     h = await launchWithExtension({ audioMs: 8000 })
-    const { popup } = await startReading()
+    const { panel } = await startReading()
     expect(h.mock.calls[0]!.voice).toBe('default')
-    await popup.waitForTimeout(500) // the prefetch window settles
+    await panel.waitForTimeout(500) // the prefetch window settles
     const n = h.mock.calls.length
 
-    await popup.getByLabel('Voice').selectOption('marius')
+    await voiceChip(panel).click()
+    await panel.getByRole('dialog', { name: 'Voices' }).getByRole('button', { name: 'marius' }).click()
     await expect.poll(async () => (await audioState()).state.voice).toBe('marius')
     await expect.poll(() => h.mock.calls.length).toBeGreaterThan(n)
     for (const c of h.mock.calls.slice(n)) expect(c.voice).toBe('marius')
@@ -137,13 +142,13 @@ test.describe('controls mid-read', () => {
 
   test('Ollama going away mid-read stops with unreachable and does not retry', async () => {
     h = await launchWithExtension({ audioMs: 400 })
-    const { popup } = await startReading()
+    const { panel } = await startReading()
     await h.mock.close()
-    await expect.poll(() => status(popup), { timeout: 10_000 }).toBe('error')
-    expect(await errorKind(popup)).toBe('unreachable')
+    await expect.poll(() => status(panel), { timeout: 10_000 }).toBe('error')
+    expect(await errorKind(panel)).toBe('unreachable')
     const calls = h.mock.calls.length
-    await popup.waitForTimeout(2000)
-    expect(await status(popup)).toBe('error')
+    await panel.waitForTimeout(2000)
+    expect(await status(panel)).toBe('error')
     const s = await audioState()
     expect(s.state.status).toBe('error')
     expect(s.paused).toBe(true)
@@ -153,12 +158,12 @@ test.describe('controls mid-read', () => {
   test('HTTP 500 from synthesis halts playback with synthesis-failed and no further requests', async () => {
     h = await launchWithExtension({ audioMs: 400, failFromCall: 3 })
     const { tabId } = await openFixture('article.html')
-    const popup = await openPopup(tabId)
-    await mainButton(popup).click()
-    await expect.poll(() => status(popup), { timeout: 10_000 }).toBe('error')
-    expect(await errorKind(popup)).toBe('synthesis-failed')
+    const panel = await openPanel(tabId)
+    await mainButton(panel).click()
+    await expect.poll(() => status(panel), { timeout: 10_000 }).toBe('error')
+    expect(await errorKind(panel)).toBe('synthesis-failed')
     const calls = h.mock.calls.length
-    await popup.waitForTimeout(2000)
+    await panel.waitForTimeout(2000)
     expect(h.mock.calls.length).toBe(calls)
     const s = await audioState()
     expect(s.state.status).toBe('error')
@@ -170,21 +175,21 @@ test.describe('retry after an error mid-read', () => {
   test('a sentence that fails with HTTP 500 can be retried with Retry once Ollama recovers', async () => {
     h = await launchWithExtension({ audioMs: 400, failInputs: [ARTICLE[2]!] })
     const { page, tabId } = await openFixture('article.html')
-    const popup = await openPopup(tabId)
-    await mainButton(popup).click()
-    await expect.poll(() => status(popup), { timeout: 10_000 }).toBe('error')
-    expect(await errorKind(popup)).toBe('synthesis-failed')
-    const position = popup.locator('[data-position]')
-    await expect(position).toHaveText(/^3 \/ \d+$/)
-    await expect(mainButton(popup)).toHaveText('Retry')
-    await expect(popup.getByRole('button', { name: 'Next sentence' })).toBeEnabled()
+    const panel = await openPanel(tabId)
+    await mainButton(panel).click()
+    await expect.poll(() => status(panel), { timeout: 10_000 }).toBe('error')
+    expect(await errorKind(panel)).toBe('synthesis-failed')
+    const position = panel.locator('.panel')
+    await expect(position).toHaveAttribute('data-position', /^3 \/ \d+$/)
+    await expect(mainButton(panel)).toHaveAttribute('aria-label', 'Retry')
+    await expect(panel.getByRole('button', { name: 'Next sentence' })).toBeEnabled()
 
     h.mock.failInputs.clear() // Ollama recovers
     const calls = h.mock.calls.length
-    await mainButton(popup).click()
-    await expect.poll(() => status(popup), { timeout: 10_000 }).toBe('playing')
+    await mainButton(panel).click()
+    await expect.poll(() => status(panel), { timeout: 10_000 }).toBe('playing')
     expect(h.mock.calls[calls]?.input).toBe(ARTICLE[2])
-    await expect(position).toHaveText(/^3 \/ \d+$/)
+    await expect(position).toHaveAttribute('data-position', /^3 \/ \d+$/)
     await expect.poll(() => highlightText(page), { timeout: 5000 }).toBe(ARTICLE[2])
   })
 })
@@ -235,9 +240,10 @@ test.describe('options page', () => {
     await page.getByLabel('Speed', { exact: true }).fill('1.5')
     await page.getByLabel('Highlight the sentence being read').uncheck()
     await page.getByLabel('Scroll to follow the reading').uncheck()
+    await page.getByLabel('Skip citations, references and infoboxes').uncheck()
     await expect
       .poll(storedSettings)
-      .toMatchObject({ voice: 'jean', speed: 1.5, highlight: false, followScroll: false })
+      .toMatchObject({ voice: 'jean', speed: 1.5, highlight: false, followScroll: false, skipClutter: false })
 
     await page.getByRole('button', { name: 'Test voice' }).click()
     await expect.poll(() => h.mock.calls.length).toBe(1)

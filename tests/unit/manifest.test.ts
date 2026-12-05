@@ -29,6 +29,10 @@ describe('manifest', () => {
       expect(c.suggested_key.default).not.toMatch(/Alt\+(Left|Right)$/)
     }
   })
+  test('the toolbar button has no popup (its click opens the side panel)', () => {
+    expect(m.action).toBeDefined()
+    expect(m.action.default_popup).toBeUndefined()
+  })
   test('the side panel page is the reader', () => {
     expect(m.side_panel.default_path).toBe('src/sidepanel/index.html')
   })

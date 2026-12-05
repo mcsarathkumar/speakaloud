@@ -58,6 +58,7 @@ function makeTabs() {
     query: async (_q: object): Promise<{ id?: number }[]> => [],
     onRemoved: new FakeEvent<TabListener>(),
     onUpdated: new FakeEvent<TabListener>(),
+    onActivated: new FakeEvent<TabListener>(),
   }
 }
 
@@ -97,6 +98,7 @@ function makeAction() {
     badgeText: '',
     title: 'openspeech_phonon',
     calls: [] as string[],
+    onClicked: new FakeEvent<(tab: { id?: number; url?: string }) => unknown>(),
     setBadgeText: async ({ text }: { text: string }) => {
       action.calls.push(`badge:${text}`)
       action.badgeText = text
@@ -118,9 +120,9 @@ function makeSidePanel() {
 
 /**
  * Installs a minimal in-memory chrome.storage (sync, session, onChanged) plus chrome.tabs
- * (sendMessage, get, query, onRemoved, onUpdated), chrome.scripting.executeScript, chrome.contextMenus
+ * (sendMessage, get, query, onRemoved, onUpdated, onActivated), chrome.scripting.executeScript, chrome.contextMenus
  * (create, removeAll, onClicked), chrome.commands.onCommand, chrome.sidePanel (open, setOptions) and chrome.action
- * (setBadgeText, setTitle) on globalThis.
+ * (setBadgeText, setTitle, onClicked) on globalThis.
  */
 export function installChromeFake(): { reset(): void } {
   const listeners = new Set<ChangeListener>()

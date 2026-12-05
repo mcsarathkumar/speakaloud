@@ -6,14 +6,14 @@ import {
 } from '../shared/messages'
 import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
-import { VIEWER_PATH, viewerUrl } from '../popup/pdf-action'
+import { VIEWER_PATH, viewerUrl } from '../sidepanel/pdf-action'
 import { showStateOnBadge } from './badge'
 import { createMenus, createShortcuts } from './shortcuts'
 import {
   clearRead, endStoredRead, pauseStoredRead, readSnapshot, snapshotFromStorage, SOURCE_URL_KEY, writeSnapshot,
   type StoredSnapshot,
 } from './stored-read'
-import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, tabUrl } from './tabs'
+import { clearTab, errorState, extractFromTab, relayToTab, sameDocument, showOnTab, tabUrl } from './tabs'
 
 export const OFFSCREEN_PATH = 'src/offscreen/offscreen.html'
 
@@ -216,7 +216,7 @@ async function onCommand(cmd: PlaybackCommand, reply: (r: Snapshot) => void): Pr
  * (or, for stop/pause, waits for one being created) and delivers it once.
  * Known limitation (no dedupe protocol): a command *broadcast by a UI page* while the document is being
  * created can reach the new document directly and again via onCommand's re-send. That is harmless for the
- * idempotent commands; UI pages therefore never send navigation commands while idle (see src/ui/Transport.tsx).
+ * idempotent commands; UI pages therefore never send navigation commands while idle (see src/reader/PlayerPill.tsx).
  */
 async function deliver(cmd: PlaybackCommand): Promise<void> {
   if (!creating && (await hasOffscreen())) await send(cmd)
@@ -280,7 +280,7 @@ async function readTab(tabId: number, mode: ReadMode): Promise<void> {
 }
 
 /**
- * Opens the tab's PDF in the extension's viewer, in the same tab. The popup has already obtained the host permission
+ * Opens the tab's PDF in the extension's viewer, in the same tab. The side panel has already obtained the host permission
  * for the PDF's origin (permissions.request needs the user's click, which the worker does not have).
  */
 async function openPdf(tabId: number): Promise<void> {
@@ -369,6 +369,23 @@ async function playbackState(): Promise<PlaybackState> {
 
 const shortcuts = createShortcuts({ state: playbackState, readTab, deliver })
 
+/**
+ * The toolbar button (it also grants activeTab for the tab): open the side panel, then show the on-page layer.
+ * sidePanel.open needs the user's gesture, so it is called first, before anything asynchronous. Deliberately not
+ * setPanelBehavior({ openPanelOnActionClick }): that would swallow this event and with it the activeTab grant.
+ */
+function onActionClicked(tab?: Pick<chrome.tabs.Tab, 'id' | 'url'>): void {
+  const tabId = tab?.id
+  if (tabId === undefined || tabId < 0) return
+  try {
+    void chrome.sidePanel.open({ tabId }).catch(() => {})
+  } catch {
+    /* no side panel API */
+  }
+  if (!isViewer(tab?.url)) void showOnTab(tabId)
+}
+chrome.action.onClicked.addListener(onActionClicked)
+
 chrome.commands.onCommand.addListener((command) => {
   void shortcuts.onCommand(command).catch(() => {})
 })
@@ -381,11 +398,12 @@ chrome.runtime.onInstalled.addListener(() => {
 })
 
 // Read-only hook for the e2e harness (tests/e2e): the worker global is unreachable from web pages. Playwright cannot
-// press extension shortcuts or click context-menu items, so the tests call the same handlers through it.
+// press extension shortcuts, click the toolbar button or click context-menu items, so the tests call the same handlers through it.
 ;(globalThis as { __openspeech?: unknown }).__openspeech = {
   ensureOffscreen,
   hasOffscreen,
   readSnapshot,
   onCommand: shortcuts.onCommand,
   onContextMenuClicked: shortcuts.onContextMenuClicked,
+  onActionClicked,
 }

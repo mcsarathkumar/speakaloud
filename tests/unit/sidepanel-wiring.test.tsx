@@ -1,101 +1,46 @@
-// The side panel page: snapshot on mount, evt/* updates, jumps, and the listener rules shared by all UI pages.
-import { render } from 'preact'
+// The side panel page: snapshot on mount, evt/* updates, jumps, the player pill and the listener rules of UI pages.
+// The panel's tab and its actions are in sidepanel-tab.test.tsx.
 import { act } from 'preact/test-utils'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FakeEvent, installChromeFake } from '../support/chrome-fake'
-import { SidePanel } from '../../src/sidepanel/SidePanel'
+import { describe, expect, it, vi } from 'vitest'
 import type { Snapshot } from '../../src/shared/messages'
-import type { PlaybackState, PlaybackStatus, SentenceItem } from '../../src/shared/types'
+import {
+  button, commands, deliver, h, items, main, mount, panel, root, settle, setupSidePanel, st, unmount,
+} from '../support/side-panel'
 
-type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
+setupSidePanel()
 
-const fake = installChromeFake()
-let listeners: Listener[]
-let sent: { type: string; [k: string]: unknown }[]
-let snapshot: Snapshot
-let root: HTMLElement
-
-const items: SentenceItem[] = [
-  { id: 0, text: 'One.', paragraph: 0 },
-  { id: 1, text: 'Two.', paragraph: 0 },
-  { id: 2, text: 'Three.', paragraph: 1 },
-]
-const other: SentenceItem[] = [{ id: 0, text: 'Other document.', paragraph: 0 }]
-const st = (status: PlaybackStatus, index = 0, total = 3): PlaybackState => ({ status, index, total, voice: 'default', speed: 1 })
-
-beforeEach(() => {
-  fake.reset()
-  listeners = []
-  sent = []
-  snapshot = { state: st('idle', 0, 0), items: [], sourceTabId: null }
-  const c = globalThis.chrome as unknown as Record<string, unknown>
-  c.runtime = {
-    onMessage: {
-      addListener: (l: Listener) => void listeners.push(l),
-      removeListener: (l: Listener) => void (listeners = listeners.filter((x) => x !== l)),
-    },
-    sendMessage: vi.fn(async (m: { type: string }) => {
-      sent.push(m)
-      return m.type === 'cmd/get-snapshot' ? structuredClone(snapshot) : undefined
-    }),
-  }
-  const tabs = chrome.tabs as unknown as Record<string, unknown>
-  tabs.query = vi.fn(async () => [{ id: 5 }])
-  tabs.onActivated = new FakeEvent()
-  vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
-  Element.prototype.scrollIntoView = () => {}
-  document.body.innerHTML = '<div id="root"></div>'
-  root = document.getElementById('root')!
-})
-afterEach(() => {
-  act(() => render(null, root))
-  vi.unstubAllGlobals()
-})
-
-const settle = () => act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)) })
-async function mount() {
-  act(() => render(<SidePanel />, root))
-  await settle()
-}
-/** Delivers a broadcast like chrome.runtime.onMessage would; returns what each listener returned. */
-async function deliver(msg: unknown): Promise<unknown[]> {
-  let out: unknown[] = []
-  act(() => {
-    out = listeners.map((l) => l(msg, { id: 'ext' }, () => {}))
-  })
-  await settle()
-  return out
-}
-const texts = () => [...root.querySelectorAll('button[data-index]')].map((b) => b.textContent)
-const current = () => [...root.querySelectorAll('[aria-current="true"]')].map((b) => b.textContent)
-const status = () => root.querySelector('.transport')!.getAttribute('data-status')
-const commands = () => sent.filter((m) => m.type !== 'cmd/get-snapshot')
+const other = [{ id: 0, text: 'Other document.', paragraph: 0 }]
+const texts = () => [...root().querySelectorAll('button[data-index]')].map((b) => b.textContent)
+const current = () => [...root().querySelectorAll('.reader [aria-current="true"]')].map((b) => b.textContent)
+const status = () => panel().getAttribute('data-status')
 
 describe('SidePanel', () => {
   it('on mount asks for the snapshot and shows its sentences, marking the snapshot position of an active read', async () => {
-    snapshot = { state: st('paused', 1), items, sourceTabId: 9 }
+    h.snapshot = { state: st('paused', 1), items, sourceTabId: 9 }
     await mount()
-    expect(sent[0]).toEqual({ type: 'cmd/get-snapshot' })
+    expect(h.sent[0]).toEqual({ type: 'cmd/get-snapshot' })
     expect(texts()).toEqual(['One.', 'Two.', 'Three.'])
     expect(current()).toEqual(['Two.'])
     expect(status()).toBe('paused')
+    expect(panel().getAttribute('data-position')).toBe('2 / 3')
   })
 
-  it('idle with nothing read: no list, a hint how to start, and the shared controls', async () => {
+  it('idle with nothing read: no list, a hint how to start, and the player pill', async () => {
     await mount()
     expect(texts()).toEqual([])
-    expect(root.textContent).toMatch(/Nothing is being read/)
-    expect(root.querySelector('.transport')).not.toBeNull()
-    expect(root.querySelector('select')).not.toBeNull() // VoiceSelect
-    expect(root.querySelector('input[type="range"]')).not.toBeNull() // SpeedSlider
+    expect(root().textContent).toMatch(/Nothing is being read/)
+    expect(root().querySelector('.rd-pill')).not.toBeNull()
+    expect(button('Voice: default')).not.toBeNull()
+    expect(button('Speed: 1')).not.toBeNull()
+    expect(panel().getAttribute('data-position')).toBeNull()
     await vi.waitFor(async () => {
       await settle()
-      expect(root.querySelector('.health-banner')).not.toBeNull()
+      expect(root().querySelector('.health-banner')).not.toBeNull()
     })
   })
 
   it('evt/doc replaces the items (any source tab); evt/sentence moves the mark; evt/state does not', async () => {
-    snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
+    h.snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
     await mount()
     await deliver({ type: 'evt/sentence', index: 2, sourceTabId: 9 })
     expect(current()).toEqual(['Three.'])
@@ -111,7 +56,7 @@ describe('SidePanel', () => {
   })
 
   it('idle or error clears the mark but keeps the text', async () => {
-    snapshot = { state: st('playing', 1), items, sourceTabId: 9 }
+    h.snapshot = { state: st('playing', 1), items, sourceTabId: 9 }
     await mount()
     await deliver({ type: 'evt/state', state: st('idle', 0, 0), sourceTabId: 9 })
     expect(current()).toEqual([])
@@ -121,10 +66,10 @@ describe('SidePanel', () => {
   it('a live event newer than the snapshot reply wins', async () => {
     let answer!: (s: Snapshot) => void
     ;(chrome.runtime as unknown as { sendMessage: unknown }).sendMessage = vi.fn((m: { type: string }) => {
-      sent.push(m)
+      h.sent.push(m)
       return new Promise((r) => (answer = r))
     })
-    act(() => render(<SidePanel />, root))
+    await mount()
     await deliver({ type: 'evt/doc', items: other, sourceTabId: 1 })
     await deliver({ type: 'evt/state', state: st('playing', 0, 1), sourceTabId: 1 })
     await act(async () => answer({ state: st('paused', 1), items, sourceTabId: 9 }))
@@ -134,24 +79,24 @@ describe('SidePanel', () => {
   })
 
   it('clicking a sentence while reading sends cmd/jump with its index', async () => {
-    snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
+    h.snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
     await mount()
-    act(() => (root.querySelectorAll('button[data-index]')[2] as HTMLButtonElement).click())
+    act(() => (root().querySelectorAll('button[data-index]')[2] as HTMLButtonElement).click())
     expect(commands()).toEqual([{ type: 'cmd/jump', index: 2 }])
   })
 
   it('clicking a sentence while idle sends nothing and shows a hint', async () => {
-    snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
+    h.snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
     await mount()
     await deliver({ type: 'evt/state', state: st('idle', 0, 0), sourceTabId: 9 })
-    act(() => (root.querySelectorAll('button[data-index]')[2] as HTMLButtonElement).click())
+    act(() => (root().querySelectorAll('button[data-index]')[2] as HTMLButtonElement).click())
     await settle()
     expect(commands()).toEqual([])
-    expect(root.querySelector('[role="status"].reader-hint')?.textContent).toMatch(/Start reading/)
+    expect(root().querySelector('[role="status"].reader-hint')?.textContent).toMatch(/Start reading/)
   })
 
   it('never answers or keeps a channel open for cmd/*, tab/* or evt/*, and never sends evt/*', async () => {
-    snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
+    h.snapshot = { state: st('playing', 0), items, sourceTabId: 9 }
     await mount()
     const returned = [
       ...(await deliver({ type: 'cmd/get-snapshot' })),
@@ -162,71 +107,124 @@ describe('SidePanel', () => {
     ]
     expect(returned.every((r) => r === undefined)).toBe(true)
     expect(current()).toEqual(['Two.'])
-    expect(sent.some((m) => m.type.startsWith('evt/'))).toBe(false)
+    expect(h.sent.some((m) => m.type.startsWith('evt/'))).toBe(false)
   })
-
-  // A click inside a side panel grants no activeTab: reading a tab from here would fail on ordinary sites.
-  const readButtons = () =>
-    [...root.querySelectorAll('button')].filter((b) => /^Read (page|selection)$/.test(b.textContent ?? '') ||
-      b.getAttribute('aria-label') === 'Read selection')
-  const startHint = () => root.querySelector('[role="status"].reader-start')
-  const button = (label: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
 
   it.each([
     ['idle', st('idle', 0, 0)],
     ['error', { ...st('error', 0, 0), error: { kind: 'unreachable' as const, message: 'Ollama is not running.' } }],
-  ])('%s: no read buttons; a status hint names the three ways to start', async (_name, state) => {
-    snapshot = { state, items, sourceTabId: 9 }
+  ])('%s: Play reads the panel tab (never cmd/*); a status hint names the other ways to start', async (_name, state) => {
+    h.snapshot = { state, items, sourceTabId: 9 }
     await mount()
-    expect(readButtons()).toEqual([])
-    expect(root.querySelector('button[data-main]')).toBeNull()
-    const hint = startHint()?.textContent ?? ''
+    const hint = root().querySelector('[role="status"].reader-start')?.textContent ?? ''
+    expect(hint).toMatch(/Play/)
     expect(hint).toMatch(/Alt\+A/)
     expect(hint).toMatch(/right-click menu/)
-    expect(hint).toMatch(/toolbar button/)
+    expect(button('Previous sentence').disabled).toBe(true)
+    expect(button('Next sentence').disabled).toBe(true)
     expect(commands()).toEqual([])
+    expect(main().getAttribute('aria-label')).toBe('Play')
+    act(() => main().click())
+    expect(commands()).toEqual([{ type: 'tab/read', tabId: 5, mode: 'page' }])
   })
 
   it('error mid-read (total > 0): Retry resumes and there is no start hint', async () => {
-    snapshot = { state: { ...st('error', 1, 3), error: { kind: 'synthesis-failed', message: 'x' } }, items, sourceTabId: 9 }
+    h.snapshot = { state: { ...st('error', 1, 3), error: { kind: 'synthesis-failed', message: 'x' } }, items, sourceTabId: 9 }
     await mount()
-    const main = root.querySelector<HTMLButtonElement>('button[data-main]')!
-    expect(main.textContent).toBe('Retry')
-    expect(startHint()).toBeNull()
-    act(() => main.click())
+    expect(main().getAttribute('aria-label')).toBe('Retry')
+    expect(root().querySelector('.reader-start')).toBeNull()
+    act(() => main().click())
     expect(commands()).toEqual([{ type: 'cmd/resume' }])
   })
 
-  it('error: Stop stays usable', async () => {
-    snapshot = { state: { ...st('error', 0, 0), error: { kind: 'unreachable', message: 'x' } }, items, sourceTabId: 9 }
+  it('shows a playback error with its fix', async () => {
+    h.snapshot = {
+      state: { ...st('error', 0, 0), error: { kind: 'unreachable', message: 'Ollama is not running.', fix: 'ollama serve' } },
+      items: [], sourceTabId: 9,
+    }
     await mount()
-    expect(button('Stop').disabled).toBe(false)
-    act(() => button('Stop').click())
+    const card = root().querySelector('.panel-error')!
+    expect(card.querySelector('[role="alert"]')!.textContent).toBe('Ollama is not running.')
+    expect(card.querySelector('.panel-fix')!.textContent).toBe('ollama serve')
+    expect(panel().getAttribute('data-error-kind')).toBe('unreachable')
+  })
+
+  it('a tab that cannot be scripted: says what to do about it', async () => {
+    await mount()
+    await deliver({
+      type: 'evt/state', sourceTabId: 5,
+      state: { ...st('error', 0, 0), error: { kind: 'no-text', message: 'This page cannot be read.' } },
+    })
+    expect(root().querySelector('.panel-error [role="alert"]')!.textContent).toBe(
+      'This page cannot be read. If it is a normal web page, click the openspeech_phonon toolbar button on it first.',
+    )
+  })
+
+  it.each([
+    ['playing', st('playing', 1)],
+    ['paused', st('paused', 1)],
+    ['error with nothing loaded', { ...st('error', 0, 0), error: { kind: 'unreachable' as const, message: 'x' } }],
+  ])('%s: the pill close button sends cmd/stop and the pill stays', async (_name, state) => {
+    h.snapshot = { state, items, sourceTabId: 9 }
+    await mount()
+    act(() => button('Close player').click())
     expect(commands()).toEqual([{ type: 'cmd/stop' }])
+    expect(root().querySelector('.rd-pill')).not.toBeNull()
+  })
+
+  it('idle: the pill close button sends nothing', async () => {
+    await mount()
+    act(() => button('Close player').click())
+    expect(commands()).toEqual([])
   })
 
   it.each([
     ['loading', 'Pause'],
     ['playing', 'Pause'],
     ['paused', 'Resume'],
-  ] as const)('%s: the main %s button and navigation are there, no read buttons, no start hint', async (status, label) => {
-    snapshot = { state: st(status, 1), items, sourceTabId: 9 }
+  ] as const)('%s: the main %s button and navigation work, no start hint', async (s, label) => {
+    h.snapshot = { state: st(s, 1), items, sourceTabId: 9 }
     await mount()
-    const main = root.querySelector<HTMLButtonElement>('button[data-main]')!
-    expect(main.textContent).toBe(label)
-    for (const l of ['Previous paragraph', 'Previous sentence', 'Next sentence', 'Next paragraph', 'Stop']) {
-      expect(button(l).disabled).toBe(false)
-    }
-    expect(readButtons()).toEqual([])
-    expect(startHint()).toBeNull()
-    act(() => main.click())
-    expect(commands()).toEqual([{ type: label === 'Pause' ? 'cmd/pause' : 'cmd/resume' }])
+    expect(main().getAttribute('aria-label')).toBe(label)
+    expect(root().querySelector('.reader-start')).toBeNull()
+    act(() => main().click())
+    act(() => button('Previous sentence').click())
+    act(() => button('Next sentence').click())
+    expect(commands()).toEqual([
+      { type: label === 'Pause' ? 'cmd/pause' : 'cmd/resume' }, { type: 'cmd/prev' }, { type: 'cmd/next' },
+    ])
   })
 
-  it('removes its listener on unmount', async () => {
+  it('mute, speed and voice are saved settings, never cmd/set-*', async () => {
     await mount()
-    expect(listeners).toHaveLength(1)
-    act(() => render(null, root))
-    expect(listeners).toHaveLength(0)
+    act(() => button('Mute').click())
+    await settle()
+    expect((await chrome.storage.sync.get('settings')).settings).toMatchObject({ muted: true })
+    act(() => button('Speed: 1').click())
+    await settle()
+    act(() => [...root().querySelectorAll('button')].find((b) => b.textContent === '1.5×')!.click())
+    await vi.waitFor(async () => {
+      await settle()
+      expect((await chrome.storage.sync.get('settings')).settings).toMatchObject({ speed: 1.5 })
+    })
+    expect(commands()).toEqual([])
+  })
+
+  it('applies the theme setting to the document', async () => {
+    await chrome.storage.sync.set({ settings: { theme: 'light' } })
+    await mount()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('light')
+    await act(async () => void (await chrome.storage.sync.set({ settings: { theme: 'dark' } })))
+    await settle()
+    expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+  })
+
+  it('removes its listeners on unmount', async () => {
+    await mount()
+    expect(h.listeners).toHaveLength(1)
+    unmount()
+    expect(h.listeners).toHaveLength(0)
+    const events = [chrome.tabs.onActivated, chrome.tabs.onUpdated, chrome.action.onClicked]
+    for (const e of events) expect((e as unknown as { listeners: unknown[] }).listeners).toHaveLength(0)
   })
 })

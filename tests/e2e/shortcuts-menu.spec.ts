@@ -112,7 +112,7 @@ test.describe('toggle-play', () => {
   })
 })
 
-test.describe('errors with no popup open', () => {
+test.describe('errors with no side panel open', () => {
   const badge = () =>
     h.sw.evaluate(async () => ({ text: await chrome.action.getBadgeText({}), title: await chrome.action.getTitle({}) }))
 
@@ -207,10 +207,10 @@ test.describe('side panel', () => {
     const { page } = await openFixture('article.html')
     const panel = await h.context.newPage()
     await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html`)
-    await panel.locator('.transport').waitFor()
+    await panel.locator('.panel').waitFor()
     await expect(panel.locator('.reader-empty')).toBeVisible()
-    // A side panel click grants no activeTab, so the panel offers no read buttons, only how to start.
-    await expect(panel.getByRole('button', { name: /^Read (page|selection)$/ })).toHaveCount(0)
+    // Idle: the pill offers Play for the active tab, and the hint names the other ways to start.
+    await expect(panel.locator('.rd-pill__main button')).toHaveAttribute('aria-label', 'Play')
     await expect(panel.locator('.reader-start')).toContainText('Alt+A')
 
     await page.bringToFront()
@@ -218,7 +218,7 @@ test.describe('side panel', () => {
     const sentences = panel.locator('button[data-index]')
     await expect(sentences).toHaveText(ARTICLE, { timeout: 5000 })
     await expect(panel.locator('[aria-current="true"]')).toHaveText(ARTICLE[0]!)
-    await expect(panel.locator('.transport')).toHaveAttribute('data-status', 'playing')
+    await expect(panel.locator('.panel')).toHaveAttribute('data-status', 'playing')
 
     // The controller keeps the window [index, index + 3) synthesized: sentences 0-2 are fetched while 0 plays, so
     // the jump to 2 plays cached audio and the mock's next synthesis is sentence 3 (the window moving to [2, 5)).
@@ -240,14 +240,39 @@ test.describe('side panel', () => {
     await page.bringToFront()
     await command('toggle-play')
     await expect(panel.locator('button[data-index]')).toHaveCount(ARTICLE.length, { timeout: 5000 })
-    await panel.getByRole('button', { name: 'Stop' }).click()
-    await expect(panel.locator('.transport')).toHaveAttribute('data-status', 'idle')
+    await panel.getByRole('button', { name: 'Close player' }).click()
+    await expect(panel.locator('.panel')).toHaveAttribute('data-status', 'idle')
     const calls = h.mock.calls.length
     await panel.locator('button[data-index]').nth(3).click()
     await expect(panel.locator('.reader-hint')).toBeVisible()
     await panel.waitForTimeout(800)
     expect(h.mock.calls.length).toBe(calls)
     expect(await panel.locator('[aria-current="true"]').count()).toBe(0)
+  })
+})
+
+test.describe('the toolbar button', () => {
+  type ClickHook = { onActionClicked(tab: { id: number; url: string }): void }
+
+  test('shows the on-page layer on a web page without disturbing it', async () => {
+    h = await launchWithExtension()
+    const { page, tabId } = await openFixture('article.html')
+    const errors: Error[] = []
+    page.on('pageerror', (e) => errors.push(e))
+    // Playwright cannot click the toolbar button: sidePanel.open is refused without the gesture, the rest runs.
+    await h.sw.evaluate(
+      ([id, url]) => (globalThis as unknown as { __openspeech: ClickHook }).__openspeech.onActionClicked({ id, url }),
+      [tabId, page.url()] as const,
+    )
+    // The content script is in place: it answers an extraction without being injected again.
+    await expect
+      .poll(() => h.sw.evaluate(async (id) =>
+        ((await chrome.tabs.sendMessage(id, { type: 'content/extract', mode: 'page' }).catch(() => undefined)) as
+          | { items: { text: string }[] }
+          | undefined)?.items[0]?.text, tabId))
+      .toBe(ARTICLE[0])
+    expect(h.mock.calls).toEqual([]) // showing the layer reads nothing
+    expect(errors).toEqual([])
   })
 })
 

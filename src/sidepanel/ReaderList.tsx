@@ -2,7 +2,7 @@
 // marked. Props-driven: no chrome.* here.
 //
 // Large documents (thousands of sentences): a plain nested list, each paragraph memoised so moving the mark only
-// re-renders the two paragraphs involved, and `content-visibility: auto` (in index.html) so Chrome skips layout and
+// re-renders the two paragraphs involved, and `content-visibility: auto` (in sidepanel.css) so Chrome skips layout and
 // paint of off-screen paragraphs. No windowing: the full text stays in the DOM, searchable with Ctrl+F.
 import { memo } from 'preact/compat'
 import { useEffect, useMemo, useRef } from 'preact/hooks'

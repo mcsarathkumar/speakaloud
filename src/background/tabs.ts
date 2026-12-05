@@ -1,6 +1,6 @@
 // Service-worker helpers for talking to tabs (content script injection, extraction, event relay).
 // Side-effect free so unit tests can import constants without registering listeners.
-import type { ContentRequest, ContentResult, PlaybackEvent } from '../shared/messages'
+import type { ContentRequest, ContentResult, ExtractMode, PlaybackEvent } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import type { ErrorInfo, PlaybackState } from '../shared/types'
 
@@ -41,7 +41,7 @@ export function clearTab(tabId: number, s: Settings): Promise<unknown> {
  * Inject the content script (it guards against running twice) and ask it for the text.
  * Pages the extension may not script (chrome://, the Web Store, …) yield UNREADABLE instead of throwing.
  */
-export async function extractFromTab(tabId: number, mode: ContentRequest['mode']): Promise<ContentResult> {
+export async function extractFromTab(tabId: number, mode: ExtractMode): Promise<ContentResult> {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT] })
     const r = (await chrome.tabs.sendMessage(tabId, { type: 'content/extract', mode } satisfies ContentRequest)) as
@@ -51,6 +51,16 @@ export async function extractFromTab(tabId: number, mode: ContentRequest['mode']
     return r
   } catch {
     return { items: [], error: UNREADABLE }
+  }
+}
+
+/** Inject the content script and have it show its on-page layer. Never rejects (a page that cannot be scripted). */
+export async function showOnTab(tabId: number): Promise<void> {
+  try {
+    await chrome.scripting.executeScript({ target: { tabId }, files: [CONTENT_SCRIPT] })
+    await sendToTab(tabId, { type: 'content/show' })
+  } catch {
+    /* chrome://, the Web Store, a closed tab, … */
   }
 }
 

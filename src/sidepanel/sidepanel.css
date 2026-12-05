@@ -1,0 +1,38 @@
+/* Side panel styles. Tokens only (see src/ui-kit/tokens.css).
+   WARNING: no transform, filter, will-change, contain, container-type, perspective or backdrop-filter on the panel,
+   the dock or the pill: the pill's popovers are position: fixed in viewport coordinates (see .os-popover). */
+html, body, #app { height: 100%; }
+body { margin: 0; font: 13px/1.4 var(--os-font); color: var(--os-text); background: var(--os-bg); }
+.panel { display: flex; flex-direction: column; height: 100%; }
+
+.panel-top { flex: 0 1 auto; max-height: 55%; overflow-y: auto; padding: var(--os-space-3); background: var(--os-surface); border-bottom: 1px solid var(--os-border); }
+.panel-actions__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--os-space-2); }
+.panel-actions__settings { margin-left: auto; }
+.panel-btn, .health-actions button { font: inherit; min-height: 32px; padding: var(--os-space-1) var(--os-space-4); cursor: pointer; color: var(--os-text); background: var(--os-surface-raised); border: 1px solid var(--os-text-muted); border-radius: 999px; }
+.panel-btn:hover:not(:disabled), .health-actions button:hover { background: var(--os-hover); }
+.panel-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.panel-btn--accent, .panel-btn--accent:hover:not(:disabled) { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
+.panel-link { font: inherit; margin-top: var(--os-space-2); padding: 0; color: var(--os-accent); text-decoration: underline; background: none; border: 0; cursor: pointer; }
+.panel-note { margin: var(--os-space-2) 0 0; color: var(--os-text-muted); }
+
+.health-banner, .panel-error { padding: var(--os-space-2) var(--os-space-3); border: 1px solid var(--os-border); border-left: 4px solid var(--os-danger); border-radius: var(--os-radius-md); }
+.health-banner { margin-bottom: var(--os-space-3); }
+.panel-error { margin-top: var(--os-space-2); }
+.health-banner p, .panel-error p { margin: var(--os-space-1) 0; }
+.health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--os-space-2); }
+.health-fix, .panel-fix { margin: var(--os-space-2) 0; padding: var(--os-space-2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--os-surface-raised); border-radius: var(--os-radius-sm); }
+
+/* The reading itself: scrolls on its own so the controls stay in view. */
+.reader-empty { flex: 1; margin: 0; padding: var(--os-space-3); color: var(--os-text-muted); }
+.reader { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: var(--os-space-3); list-style: none; font-size: 15px; line-height: 1.6; }
+/* Off-screen paragraphs skip layout and paint (documents may hold thousands of sentences). */
+.reader-paragraph { content-visibility: auto; contain-intrinsic-size: auto 4em; margin: 0 0 0.9em; }
+.reader-sentences { display: inline; margin: 0; padding: 0; list-style: none; }
+.reader-sentences > li { display: inline; }
+.sentence { display: inline; padding: 0 1px; margin: 0; border: 0; border-radius: 3px; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.sentence:hover { background: var(--os-hover); }
+.sentence:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 1px; }
+.sentence.current { background: var(--os-reading-band); box-shadow: inset 0 -2px 0 var(--os-accent); }
+
+.panel-dock { flex: none; display: flex; justify-content: center; padding: var(--os-space-3) var(--os-space-2); background: var(--os-surface); border-top: 1px solid var(--os-border); }
+.panel-dock .rd-pill { box-sizing: border-box; max-width: 100%; }

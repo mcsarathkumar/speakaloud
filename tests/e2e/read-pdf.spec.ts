@@ -102,19 +102,19 @@ test.describe('reading a PDF in the viewer', () => {
     expect(errors).toEqual([])
   })
 
-  test('the popup on the viewer tab hides "Read page" and its pause controls the viewer reading', async () => {
+  test('the side panel on the viewer tab hides "Read selection" and its pause controls the viewer reading', async () => {
     h = await launchWithExtension({ audioMs: 4000 })
     const { page, tabId } = await openViewer(h.pageUrl('text.pdf'))
     await expect(mainButton(page)).toBeEnabled()
     await mainButton(page).click()
     await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
 
-    const popup = await h.context.newPage()
-    await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
-    await expect(popup.getByText('Use the controls in the PDF tab.')).toBeVisible()
-    await expect(popup.locator('button[aria-label="Read selection"]')).toHaveCount(0)
-    await expect(popup.locator('button[data-main]')).toHaveText('Pause')
-    await popup.locator('button[data-main]').click()
+    const panel = await h.context.newPage()
+    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+    await expect(panel.getByText('Use the controls in the PDF tab.')).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Read selection' })).toHaveCount(0)
+    await expect(panel.locator('.rd-pill__main button')).toHaveAttribute('aria-label', 'Pause')
+    await panel.locator('.rd-pill__main button').click()
     await expect.poll(() => status(page)).toBe('paused')
     await expect(mainButton(page)).toHaveAttribute('aria-label', 'Resume')
   })
@@ -224,7 +224,7 @@ test.describe('viewer robustness', () => {
   })
 })
 
-test.describe('popup "Read this PDF"', () => {
+test.describe('side panel "Read this PDF"', () => {
   test('opens a localhost .pdf tab in the viewer without asking for a permission it already has', async () => {
     h = await launchWithExtension()
     const pdfUrl = h.pageUrl('text.pdf')
@@ -234,11 +234,11 @@ test.describe('popup "Read this PDF"', () => {
       .poll(() => h.sw.evaluate(async (id) => (await chrome.tabs.get(id)).url, tabId), { timeout: 5000 })
       .toBe(pdfUrl)
 
-    const popup = await h.context.newPage()
-    await popup.goto(`chrome-extension://${h.extensionId}/src/popup/index.html?tabId=${tabId}`)
-    const button = popup.getByRole('button', { name: 'Read this PDF' })
+    const panel = await h.context.newPage()
+    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+    const button = panel.getByRole('button', { name: 'Read this PDF' })
     await expect(button).toBeVisible()
-    await popup.evaluate(() => {
+    await panel.evaluate(() => {
       const w = window as unknown as { __perm: { contains: unknown[]; request: unknown[] } }
       w.__perm = { contains: [], request: [] }
       const p = chrome.permissions
@@ -251,7 +251,7 @@ test.describe('popup "Read this PDF"', () => {
     await expect
       .poll(() => h.sw.evaluate(async (id) => (await chrome.tabs.get(id)).url, tabId), { timeout: 5000 })
       .toBe(viewerUrl(pdfUrl))
-    const perm = await popup.evaluate(() => (window as unknown as { __perm: unknown }).__perm)
+    const perm = await panel.evaluate(() => (window as unknown as { __perm: unknown }).__perm)
     expect(perm).toEqual({ contains: [{ origins: [`${new URL(pdfUrl).origin}/*`] }], request: [] })
   })
 })

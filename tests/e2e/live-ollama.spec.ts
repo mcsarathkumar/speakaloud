@@ -35,9 +35,9 @@ test.beforeAll(async () => {
   }
 })
 
-// The popup's Transport or the PDF viewer's reader shell (one of them per page).
-const status = (p: Page) => p.locator('.transport, .rd-shell').first().getAttribute('data-status')
-const mainButton = (p: Page) => p.locator('button[data-main], .rd-pill__main button').first()
+// The side panel or the PDF viewer's reader shell (one of them per page).
+const status = (p: Page) => p.locator('.panel, .rd-shell').first().getAttribute('data-status')
+const mainButton = (p: Page) => p.locator('.rd-pill__main button')
 const sentences = (p: Page) => p.evaluate(() => (window as unknown as { __sentences: number[] }).__sentences)
 const snapshot = (p: Page) => p.evaluate(() => chrome.runtime.sendMessage({ type: 'cmd/get-snapshot' })) as Promise<Snapshot>
 const audioState = () =>
@@ -61,7 +61,7 @@ async function recordSentences(p: Page): Promise<void> {
 
 /** The extension's error, with the fix it would show, as an actionable test failure message. */
 async function describeError(p: Page): Promise<string> {
-  const kind = (await p.locator('.transport, .rd-shell').first().getAttribute('data-error-kind')) as ErrorKind | null
+  const kind = (await p.locator('.panel, .rd-shell').first().getAttribute('data-error-kind')) as ErrorKind | null
   const alert = await p.getByRole('alert').first().textContent().catch(() => null)
   return `The extension reported an error (${kind ?? 'unknown'}): ${alert ?? ''}` + (kind ? `\nFix: ${fixFor(kind, PLATFORM)}` : '')
 }
@@ -97,12 +97,12 @@ async function openFixture(name: string): Promise<{ page: Page; tabId: number }>
   return { page, tabId }
 }
 
-async function openPopup(tabId: number): Promise<Page> {
-  const popup = await h!.context.newPage()
-  await popup.goto(`chrome-extension://${h!.extensionId}/src/popup/index.html?tabId=${tabId}`)
-  await popup.locator('.transport').waitFor()
-  await recordSentences(popup)
-  return popup
+async function openPanel(tabId: number): Promise<Page> {
+  const panel = await h!.context.newPage()
+  await panel.goto(`chrome-extension://${h!.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+  await panel.locator('.panel').waitFor()
+  await recordSentences(panel)
+  return panel
 }
 
 const highlights = (p: Page) => p.evaluate(() => (window as unknown as { __highlights: string[] }).__highlights)
@@ -137,10 +137,10 @@ test.describe('live Ollama', () => {
     h = await launchWithOllama(BASE_URL)
     await h.setSettings({ voice: 'Freya', speed: 1 })
     const { page, tabId } = await openFixture('live-article.html')
-    const popup = await openPopup(tabId)
+    const panel = await openPanel(tabId)
     const t0 = Date.now()
-    await mainButton(popup).click()
-    await waitForStatus(popup, 'playing', FIRST_AUDIO_MS)
+    await mainButton(panel).click()
+    await waitForStatus(panel, 'playing', FIRST_AUDIO_MS)
     const firstAudioMs = Date.now() - t0
 
     // The <audio> clock moves while playing.
@@ -149,7 +149,7 @@ test.describe('live Ollama', () => {
       .toBe(true)
 
     // The highlighted sentence moves on at least twice (three distinct sentences seen).
-    await expect.poll(async () => new Set(await sentences(popup)).size, { timeout: 30_000 }).toBeGreaterThanOrEqual(3)
+    await expect.poll(async () => new Set(await sentences(panel)).size, { timeout: 30_000 }).toBeGreaterThanOrEqual(3)
     await expect.poll(async () => (await highlights(page)).length, { timeout: 5_000 }).toBeGreaterThanOrEqual(3)
 
     // Speed 2 mid-sentence: playbackRate changes and the sentence is not restarted.
@@ -157,24 +157,27 @@ test.describe('live Ollama', () => {
       .poll(async () => { const a = await audioState(); return !a.paused && a.currentTime > 0.1 }, { timeout: 10_000 })
       .toBe(true)
     const before = await audioState()
-    await popup.getByLabel('Speed').fill('2')
+    await panel.locator('.rd-pill button[aria-label^="Speed:"]').click()
+    await panel.getByRole('dialog', { name: 'Playback speed' }).getByRole('button', { name: '2×', exact: true }).click()
+    await panel.keyboard.press('Escape')
     await expect.poll(async () => (await audioState()).playbackRate, { timeout: 5_000 }).toBe(2)
     const after = await audioState()
     if (after.state.index === before.state.index) expect(after.currentTime).toBeGreaterThanOrEqual(before.currentTime)
-    const log = await sentences(popup)
+    const log = await sentences(panel)
     for (let i = 1; i < log.length; i++) expect(log[i], `sentence ${log[i]} was started twice`).toBeGreaterThan(log[i - 1]!)
 
     // Voice change: later sentences are synthesized with Hadley; reading carries on with no error.
-    const atVoice = (await sentences(popup)).at(-1)!
-    await popup.getByLabel('Voice').selectOption('Hadley')
+    const atVoice = (await sentences(panel)).at(-1)!
+    await panel.locator('.rd-pill button[aria-label^="Voice:"]').click()
+    await panel.getByRole('dialog', { name: 'Voices' }).getByRole('button', { name: 'Hadley' }).click()
     await expect.poll(async () => (await audioState()).state.voice, { timeout: 5_000 }).toBe('Hadley')
     await expect
       .poll(async () => {
-        if ((await status(popup)) === 'error') throw new Error(await describeError(popup))
-        return (await sentences(popup)).at(-1)!
+        if ((await status(panel)) === 'error') throw new Error(await describeError(panel))
+        return (await sentences(panel)).at(-1)!
       }, { timeout: 30_000 })
       .toBeGreaterThanOrEqual(atVoice + 2)
-    expect(await status(popup)).not.toBe('error')
+    expect(await status(panel)).not.toBe('error')
     expect((await audioState()).playbackRate).toBe(2)
     test.info().annotations.push({ type: 'timing', description: `first audio after ${firstAudioMs} ms` })
   })
@@ -183,40 +186,40 @@ test.describe('live Ollama', () => {
     h = await launchWithOllama(BASE_URL)
     await h.setSettings({ voice: 'Freya', speed: 1 })
     const { tabId } = await openFixture('live-article.html')
-    const popup = await openPopup(tabId)
-    await mainButton(popup).click()
-    await waitForStatus(popup, 'playing', FIRST_AUDIO_MS)
-    await expect.poll(async () => (await sentences(popup)).at(-1) ?? -1, { timeout: 30_000 }).toBeGreaterThanOrEqual(1)
+    const panel = await openPanel(tabId)
+    await mainButton(panel).click()
+    await waitForStatus(panel, 'playing', FIRST_AUDIO_MS)
+    await expect.poll(async () => (await sentences(panel)).at(-1) ?? -1, { timeout: 30_000 }).toBeGreaterThanOrEqual(1)
 
-    await mainButton(popup).click()
-    await waitForStatus(popup, 'paused', 5_000)
-    await popup.waitForTimeout(600) // a queued `ended` and in-flight prefetches settle
-    const index = (await snapshot(popup)).state.index
+    await mainButton(panel).click()
+    await waitForStatus(panel, 'paused', 5_000)
+    await panel.waitForTimeout(600) // a queued `ended` and in-flight prefetches settle
+    const index = (await snapshot(panel)).state.index
 
     let closedAfterMs: number | null = null
     const pausedAt = Date.now()
     while (Date.now() - pausedAt < 35_000) {
       if (closedAfterMs === null && !(await hasOffscreen())) closedAfterMs = Date.now() - pausedAt
-      await popup.waitForTimeout(1_000)
+      await panel.waitForTimeout(1_000)
     }
-    expect(await status(popup)).toBe('paused')
+    expect(await status(panel)).toBe('paused')
     console.log(
       closedAfterMs === null
         ? 'live (c): the offscreen document stayed open during the 35 s pause; checked resume only'
         : `live (c): Chrome closed the offscreen document ~${(closedAfterMs / 1000).toFixed(0)} s into the pause; checked snapshot restore`,
     )
 
-    const seen = (await sentences(popup)).length
-    await mainButton(popup).click() // Resume
-    await waitForStatus(popup, 'playing', FIRST_AUDIO_MS)
+    const seen = (await sentences(panel)).length
+    await mainButton(panel).click() // Resume
+    await waitForStatus(panel, 'playing', FIRST_AUDIO_MS)
     if (closedAfterMs !== null) {
       // Restored from the snapshot: the paused sentence is synthesized and played again from its start.
-      await expect.poll(async () => (await sentences(popup))[seen], { timeout: FIRST_AUDIO_MS }).toBe(index)
+      await expect.poll(async () => (await sentences(panel))[seen], { timeout: FIRST_AUDIO_MS }).toBe(index)
     }
     await expect
       .poll(async () => {
-        if ((await status(popup)) === 'error') throw new Error(await describeError(popup))
-        return (await sentences(popup)).at(-1) ?? -1
+        if ((await status(panel)) === 'error') throw new Error(await describeError(panel))
+        return (await sentences(panel)).at(-1) ?? -1
       }, { timeout: 30_000 })
       .toBeGreaterThan(index)
   })

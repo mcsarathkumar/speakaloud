@@ -34,6 +34,17 @@ beforeEach(() => {
   handler = createContentHandler({ doc: document, loadOptions, makeHighlighter: async () => hl as HighlightLike })
 })
 
+describe('content/show and content/hide', () => {
+  it.each(['content/show', 'content/hide'])('%s is accepted: no reply, no error, the page untouched', async (type) => {
+    const before = document.body.innerHTML
+    const reply = vi.fn()
+    expect(handler.handle({ type }, reply)).toBeUndefined()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(reply).not.toHaveBeenCalled()
+    expect(document.body.innerHTML).toBe(before)
+  })
+})
+
 describe('content/extract', () => {
   it('answers asynchronously with the items only (no ranges, nothing else)', async () => {
     const { returned, reply } = await call({ type: 'content/extract', mode: 'page' })

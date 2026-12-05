@@ -137,15 +137,6 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
   font: 600 14px var(--os-font); color: var(--os-accent-contrast); background: var(--os-accent);
   border: 0; border-radius: 999px; box-shadow: var(--os-shadow-2); cursor: pointer;
 }
-/* The full pill is about 386px wide (+16px host margins: it is squeezed below ~402px, more with a wide speed value);
-   the compact layout takes over below 440px so the full one always has room. */
-@media (max-width: 440px) {
-  /* Compact pill: every control stays, smaller and closer together (fits 320px). */
-  .rd-pill { gap: 2px; padding: var(--os-space-1) var(--os-space-2); }
-  .rd-pill .os-iconbtn, .rd-pill__voice, .rd-pill__speed { min-width: 32px; min-height: 32px; }
-  .rd-pill .os-iconbtn { width: 32px; height: 32px; }
-  .rd-pill .rd-pill__main .os-iconbtn { width: 44px; height: 44px; }
-  .rd-pill__voice { padding: 0; }
-  .rd-pill__speed { padding: 0 var(--os-space-2); }
+@media (max-width: 440px) { /* the compact pill itself: src/reader/reader.css */
   .rd-header { padding: 0 var(--os-space-2); }
 }

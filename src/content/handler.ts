@@ -1,6 +1,6 @@
 // Content-script message handling, free of chrome.* so it can be unit tested with jsdom.
 // Page text leaves the page only as the reply to 'content/extract' (to the extension's own worker).
-import type { ContentRequest, ContentResult, PlaybackEvent } from '../shared/messages'
+import type { ContentResult, ExtractMode, PlaybackEvent } from '../shared/messages'
 import type { SentenceItem } from '../shared/types'
 import { extractPage, extractSelection, type ExtractOptions } from '../text/extract'
 
@@ -25,7 +25,7 @@ export function createContentHandler(deps: ContentDeps) {
     try { fn() } catch { /* highlighting must never break the page or playback */ }
   }
 
-  async function extract(mode: ContentRequest['mode'], reply: Reply): Promise<void> {
+  async function extract(mode: ExtractMode, reply: Reply): Promise<void> {
     let options: ExtractOptions = {}
     try {
       options = await deps.loadOptions()
@@ -64,10 +64,11 @@ export function createContentHandler(deps: ContentDeps) {
     handle(msg: unknown, reply: Reply): true | undefined {
       const type = (msg as { type?: unknown } | null)?.type
       if (type === 'content/extract') {
-        const mode = (msg as ContentRequest).mode === 'selection' ? 'selection' : 'page'
+        const mode = (msg as { mode?: unknown }).mode === 'selection' ? 'selection' : 'page'
         void extract(mode, reply).catch(() => reply({ items: [], error: { kind: 'no-text', message: 'This page cannot be read.' } }))
         return true
       }
+      // 'content/show' and 'content/hide' (the on-page layer) are accepted without a reply.
       if (type === 'evt/sentence' || type === 'evt/state') onEvent(msg as PlaybackEvent)
       return undefined
     },

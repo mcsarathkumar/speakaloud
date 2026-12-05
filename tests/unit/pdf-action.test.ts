@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { openInPdfReader, originPattern, pdfActionFor, viewerUrl } from '../../src/popup/pdf-action'
+import { openInPdfReader, originPattern, pdfActionFor, viewerUrl } from '../../src/sidepanel/pdf-action'
 
 const OWN = 'chrome-extension://abcdefghijklmnop'
 
@@ -26,7 +26,7 @@ describe('pdfActionFor', () => {
     expect(pdfActionFor('not a url', OWN)).toBe('none')
     expect(pdfActionFor('chrome://newtab/', OWN)).toBe('none')
     expect(pdfActionFor('file:///Users/me/notes.txt', OWN)).toBe('none')
-    expect(pdfActionFor(`${OWN}/src/popup/index.html`, OWN)).toBe('none')
+    expect(pdfActionFor(`${OWN}/src/sidepanel/index.html`, OWN)).toBe('none')
   })
 })
 

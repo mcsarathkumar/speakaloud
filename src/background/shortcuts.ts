@@ -11,7 +11,7 @@ const MENU_MODES: Record<string, ReadMode> = { [MENU_READ_SELECTION]: 'selection
 export interface ShortcutDeps {
   /** Current playback state: the live document's if one is open, else what the stored snapshot implies. */
   state(): Promise<Pick<PlaybackState, 'status' | 'total'>>
-  /** The same flow as the popup's tab/read. */
+  /** The same flow as the side panel's tab/read. */
   readTab(tabId: number, mode: ReadMode): Promise<void>
   /** Delivers a command to the offscreen document (creating it, and restoring the snapshot, when needed). */
   deliver(cmd: PlaybackCommand): Promise<void>

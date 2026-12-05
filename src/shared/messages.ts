@@ -30,7 +30,11 @@ export type PlaybackEvent =
   // audio, duration is null until known. For UI pages estimating the current word; never stored or relayed to a tab.
   | { type: 'evt/timing'; index: number; duration: number | null; position: number; rate: number; at: number
       playing: boolean; speechStart?: number; speechEnd?: number; sourceTabId: number | null }
-export type ContentRequest = { type: 'content/extract'; mode: 'page' | 'selection' }
+/** worker → content script. 'content/extract' is answered with a ContentResult; show/hide (the on-page layer) are not. */
+export type ContentRequest =
+  | { type: 'content/extract'; mode: 'page' | 'selection' }
+  | { type: 'content/show' } | { type: 'content/hide' }
+export type ExtractMode = Extract<ContentRequest, { type: 'content/extract' }>['mode']
 export type ContentResult = { items: SentenceItem[]; error?: ErrorInfo }
 export interface Snapshot { state: PlaybackState; items: SentenceItem[]; sourceTabId: number | null }
 /**

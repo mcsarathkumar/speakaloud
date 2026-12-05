@@ -32,6 +32,18 @@
 @media (prefers-reduced-motion: reduce) { .rd-pill__main[data-busy="true"]::after { animation: none; border-color: var(--os-accent); } }
 .rd-sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
+/* The full pill is about 386px wide (+16px host margins: it is squeezed below ~402px, more with a wide speed value);
+   the compact layout takes over below 440px so the full one always has room. */
+@media (max-width: 440px) {
+  /* Compact pill: every control stays, smaller and closer together (fits 320px). */
+  .rd-pill { gap: 2px; padding: var(--os-space-1) var(--os-space-2); }
+  .rd-pill .os-iconbtn, .rd-pill__voice, .rd-pill__speed { min-width: 32px; min-height: 32px; }
+  .rd-pill .os-iconbtn { width: 32px; height: 32px; }
+  .rd-pill .rd-pill__main .os-iconbtn { width: 44px; height: 44px; }
+  .rd-pill__voice { padding: 0; }
+  .rd-pill__speed { padding: 0 var(--os-space-2); }
+}
+
 /* Voice menu */
 .rd-voices { display: flex; flex-direction: column; gap: var(--os-space-2); width: 260px; }
 .rd-voices__search { box-sizing: border-box; width: 100%; font: inherit; color: var(--os-text); background: var(--os-surface-raised); border: 1px solid var(--os-border); border-radius: var(--os-radius-md); padding: var(--os-space-2) var(--os-space-3); }

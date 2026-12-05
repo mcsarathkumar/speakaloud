@@ -158,6 +158,14 @@ function Options() {
           />
           Scroll to follow the reading
         </label>
+        <label class="check">
+          <input
+            type="checkbox"
+            checked={settings.skipClutter}
+            onChange={(e) => update({ skipClutter: (e.currentTarget as HTMLInputElement).checked })}
+          />
+          Skip citations, references and infoboxes
+        </label>
       </section>
 
       <section aria-labelledby="keys-h">

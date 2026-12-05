@@ -1,8 +1,8 @@
 // Reading PDFs saved on this computer (file: URLs) in the viewer, and turning any load failure into the notice the
 // viewer shows. Chrome lets an extension page read a file: URL only when "Allow access to file URLs" is on AND the
-// extension holds a host permission matching file:///* (asked for at the popup click, or with the notice's button).
+// extension holds a host permission matching file:///* (asked for at the side panel click, or with the notice's button).
 // The Chrome APIs are injected so this stays testable.
-import { FILE_PATTERN, originPattern } from '../popup/pdf-action'
+import { FILE_PATTERN, originPattern } from '../sidepanel/pdf-action'
 import { describeLoadError, type FileAccess } from './pdf-errors'
 import type { Notice } from './notice'
 
