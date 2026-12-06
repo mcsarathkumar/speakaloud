@@ -241,7 +241,9 @@ The PDF viewer is a themed reader. What is listed here is what exists.
   close. While a read is loaded, a thin accent line along the pill's top edge shows the reading progress (sentence n
   of total). Closing stops the read and collapses the pill into a round **Listen** button (accessible name "Listen
   (show player)") that brings it back. Below 440 px of window width the pill switches to smaller controls.
-- **Voice:** opens a list of your Ollama voices with a search box.
+- **Voice:** opens a list of your Ollama voices with a search box, filter chips, favourites, recents and a preview
+  (see "Choosing a voice" below).
+- **Header tools:** thumbnails, page number and zoom, and search sit beside the file title (see below).
 - **Speed:** the number in the pill opens the speed panel: a minus/plus stepper (0.05 steps), preset chips 0.8×, 1×,
   1.2×, 1.5×, 2× and 2.5×, a vertical slider from 0.5× to 3× filled up to the current value, an estimate of the time
   left, and a close button. **Speed up automatically** raises the speed by 0.05× every 650 words read, up to 2.5×.
@@ -270,6 +272,51 @@ The PDF viewer is a themed reader. What is listed here is what exists.
   view. When you scroll away yourself, following pauses until you press the tab, use the player's
   resume/next/previous controls, click a sentence, or scroll back to the reading.
 - **Where Play starts:** Play begins at the first sentence of the first page in view, not always at page 1.
+
+### Zoom and go to page
+
+- **Page field:** the header shows the page in view as "Page [n] / total". Type a number and press Enter to go there
+  (a number outside the document is moved to the nearest page; Escape or leaving the field puts the current page back).
+- **Zoom:** a drop-down with **Fit** (the width of the window, never larger than the normal reading size), 50%, 75%,
+  90%, 100%, 125%, 150% and 200%. 100% is the page's real size (a US Letter page is about 816 px wide). The place you
+  were reading stays in view when you change zoom, and the reading band and word box are redrawn on the new size.
+  Fit follows the window as you resize it.
+
+### Search in the file
+
+Press the search button in the header, or **Cmd+F** (macOS) / **Ctrl+F** (Windows, Linux), to open the search bar. It
+searches the whole file as you type (after a short pause), ignoring upper and lower case and treating any run of
+spaces or line breaks as one space, so a phrase that wraps onto a second line is found. The bar shows "current/total".
+
+- **Enter** or **Next match** goes to the next match, **Shift+Enter** or **Previous match** to the one before.
+  Matches are marked on the page (the current one in orange, the others in yellow-green) and the page scrolls to the
+  current one.
+- **Escape** or **Close search** closes the bar and removes the marks. Searching does not stop or move a read, and a
+  match you have scrolled to does not take the reading away: use the "scroll to listening" tab to return to it.
+- Cmd/Ctrl+F is left to the browser while the settings menu or the shortcuts dialog is open.
+- Searching a PDF with no text layer finds nothing.
+
+### Page thumbnails
+
+The panel-left button in the header opens a strip of page thumbnails down the left side; click one to go to that
+page. The page in view is marked and the strip follows it (it stops following for a few seconds after you scroll the
+strip yourself). Tab reaches the current thumbnail, the arrow keys move between thumbnails, Escape closes the strip,
+and Space on a thumbnail opens that page (Space elsewhere still plays and pauses). On a wide window the page narrows to
+make room (and **Fit** follows); on a narrow window (up to 440 px) the strip floats over the page. Thumbnails are drawn
+only for the pages near the strip's view, so a long PDF stays responsive.
+
+### Choosing a voice
+
+The pill's voice button opens the voice list. It has a search box and filter chips: **All**, **Favourites**,
+**Standard**, **Character** (and **Unlabelled** only if some voice is neither). Each voice has two buttons:
+
+- **Favourite** (heart): adds or removes the voice from **Favourites**.
+- **Preview** (play): speaks "Hello, this is how I sound." in that voice, using Ollama. Starting a preview pauses a
+  read in progress (it is not resumed for you), pressing the button again stops it, only one preview plays at a time,
+  and previewing never changes your voice. If Ollama cannot make it, the list says "Could not preview this voice".
+
+The last five voices you chose are listed under **Recent** (when the filter is **All** and the search box is empty).
+These lists are kept on this computer only.
 
 ### Settings menu
 
@@ -306,15 +353,25 @@ is open. The speed keys save the speed like the speed panel does. The Alt shortc
 
 Limits of the PDF reader:
 
-- No search inside the document, no zoom, thumbnails or go-to-page.
-- No voice filters or favourites. The voice list is a plain searchable list.
 - The current-word box is an estimate (see above), not a timing from the voice.
 - The reader is designed for Chrome 124 and later. The vertical speed slider relies on `writing-mode` for range
   inputs (Chrome 124+). On Chrome 116 to 123 it is expected to fall back to a short horizontal slider (about 40 px
   wide), which is hard to drag; use the stepper or the preset chips there. This fallback was not checked in a real
   Chrome 116-123.
-- The bands are measured when they are drawn. There is no zoom yet; a later zoom must redraw them after any layout
-  change.
+- **Zoom is not remembered.** Each time a PDF opens it starts at **Fit**.
+- **Search** looks for your words inside one paragraph. A phrase that runs from one paragraph or page into the next is
+  not found. A hyphen you type can miss a word that the PDF split with a hyphen at the end of a line (search for the
+  whole word without the hyphen, or for one part of it). It does not offer case or whole-word options, shows at most
+  2000 matches, and finds text only on pages that have a text layer.
+- **Thumbnails** are drawn again each time you scroll them into view (they are not kept), and whether the panel is open
+  is not remembered. In a window between about 441 and 600 px wide the panel stays beside the page and the player
+  pill can sit over its lower thumbnails (below 441 px the panel floats over the page).
+- **Voice labels** are only **Standard** and **Character** (a voice that is neither shows as **Unlabelled**). Ollama
+  reports voice names only, so there is no language, accent or gender label.
+- **Favourite and recent voices** are kept on this computer only (`chrome.storage.local`). They are not synced to
+  your other devices, and the list of favourites has no size limit.
+- At a high zoom on a large or high-density screen, a page takes a lot of memory. To limit it the viewer keeps fewer
+  pages drawn at once (down to one), and a page can flash white for a moment while it is redrawn after a zoom.
 - Word counts and the time estimate assume about 150 words per minute at 1×. They undercount languages written
   without spaces (Chinese, Japanese).
 - Speed is applied in the browser (see Limitations below).
