@@ -2,7 +2,7 @@
 // in a page where it is while the pages change size (zoom).
 import type { FollowScroll } from './follow-scroll'
 
-/** The sticky header's bottom edge (its height before it is rendered). */
+/** The fixed header's bottom edge (its height before it is rendered). */
 export function headerBottom(): number {
   return document.querySelector('.rd-header')?.getBoundingClientRect().bottom ?? 48
 }

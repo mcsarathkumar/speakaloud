@@ -1,5 +1,5 @@
 // The viewer's header (the file title, the page and zoom controls, the Settings button), the settings menu and the dialog it opens. The
-// menu and the dialog are rendered outside the sticky header: the header makes its own stacking context (z-index 20),
+// menu and the dialog are rendered outside the fixed header: the header makes its own stacking context (z-index 20),
 // which would put them under the player pill (30). Settings change through the saved settings only (useSettings).
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'

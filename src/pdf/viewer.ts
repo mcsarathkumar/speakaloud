@@ -61,7 +61,7 @@ async function main(): Promise<void> {
     items: null,
     notice: { kind: 'loading', message: 'Opening the PDF…' },
     localState: null,
-    // Play (and Alt+A) starts at the first sentence of the first page in view, under the sticky header.
+    // Play (and Alt+A) starts at the first sentence of the first page in view, under the fixed header.
     startIndexForPlay: () => {
       if (!pages) return 0
       const top = document.querySelector('.rd-header')?.getBoundingClientRect().bottom ?? 0

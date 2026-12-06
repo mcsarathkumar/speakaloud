@@ -180,4 +180,32 @@ describe('voice menu preview', () => {
     setup()
     for (const n of ['Preview Delia', 'Favourite Delia']) expect(btn(n).tagName).toBe('BUTTON')
   })
+
+  it('the read starting again stops the preview, in flight or playing', async () => {
+    const p = setup({ reading: true })
+    click('Preview Delia') // pauses the read
+    reopen({ ...p, reading: false }, true)
+    held[0]!(wav()); await flush()
+    expect(audios).toHaveLength(1)
+    reopen({ ...p, reading: true }, true) // resumed elsewhere
+    expect(signals[0]!.aborted).toBe(true)
+    expect(audios[0]!.pause).toHaveBeenCalled()
+    expect(btn('Preview Delia').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('the read starting again aborts a request still in flight', () => {
+    const p = setup({ reading: false })
+    click('Preview Delia')
+    reopen({ ...p, reading: true }, true)
+    expect(signals[0]!.aborted).toBe(true)
+  })
+
+  it('the error line clears when the menu closes', async () => {
+    const p = setup()
+    click('Preview Delia')
+    held[0]!(new Response('x', { status: 500 })); await flush()
+    expect(root.textContent).toContain('Could not preview this voice')
+    reopen(p, false); reopen(p, true)
+    expect(root.textContent).not.toContain('Could not preview')
+  })
 })

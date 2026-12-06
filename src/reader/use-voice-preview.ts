@@ -29,8 +29,11 @@ export function useVoicePreview(baseUrl: string, reading: boolean, pauseRead: ()
     if (r.url) URL.revokeObjectURL(r.url)
     if (run.current === r) { run.current = null; setActive(null) }
   }, [])
-  const stop = useCallback((): void => end(run.current), [end])
+  const stop = useCallback((): void => { end(run.current); setFailed(false) }, [end])
   useEffect(() => stop, [stop])
+  // The read starting again (Alt+A, Resume, the side panel) ends the preview: starting one pauses the read, so this
+  // only fires on a later false -> true change, never from the preview itself.
+  useEffect(() => { if (reading) stop() }, [reading, stop])
 
   const toggle = useCallback((voice: string): void => {
     const was = run.current

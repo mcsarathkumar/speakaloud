@@ -1,5 +1,5 @@
 // "Scroll to listening" for the reader shell: watches the first text-layer span of the sentence being read with an
-// IntersectionObserver (viewport root, below the sticky header), re-attached when the sentence changes or when a
+// IntersectionObserver (viewport root, below the fixed header), re-attached when the sentence changes or when a
 // page's text layer is built; a sentence whose page has no text layer yet counts as out of view. The button shows
 // while reading (playing, paused or loading) with the sentence out of view AND either the user scrolled it away
 // (follow-scroll paused, see follow-scroll.ts) or the viewer is not following (follow-scroll or the highlight off).
@@ -9,7 +9,7 @@ import { useEffect, useState } from 'preact/hooks'
 import type { FollowScroll } from './follow-scroll'
 import type { SentenceTargets } from './sentence-pointer'
 
-/** The sticky header's height: a sentence under it is not in view. */
+/** The fixed header's height: a sentence under it is not in view. */
 const HEADER_PX = 48
 
 export interface ScrollToListeningOptions {
