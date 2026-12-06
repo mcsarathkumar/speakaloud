@@ -76,6 +76,15 @@ describe('page field', () => {
     }
   })
 
+  it('after Enter the field keeps focus with its text selected, so the next typing replaces it', () => {
+    mount()
+    type('5')
+    press('Enter')
+    expect(document.activeElement).toBe(field())
+    expect([field().selectionStart, field().selectionEnd]).toEqual([0, field().value.length])
+    expect(field().value).not.toBe('')
+  })
+
   it('text that is not a number jumps nowhere and the page in view comes back', () => {
     mount()
     type('abc')

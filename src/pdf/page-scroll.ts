@@ -91,6 +91,9 @@ export function resizeInPlace(anchor: Element, reading: Element | undefined, fol
   window.scrollBy({ top: after.top - y, behavior: 'instant' })
   if (!reading || !seen || follow.paused) return
   const now = reading.getBoundingClientRect()
-  // Not under the header, nor down where the player is.
-  if (now.top < top || now.bottom > window.innerHeight * 0.8) follow.scrollIntoView(reading)
+  // Not under the header, nor down where the player is. Instant, like the scroll above: a smooth one after it would be
+  // taken for the user's once the first scroll's scrollend ended our window.
+  if (now.top >= top && now.bottom <= window.innerHeight * 0.8) return
+  follow.expectOwnScroll()
+  reading.scrollIntoView({ block: 'center', behavior: 'instant' })
 }

@@ -1,7 +1,7 @@
 // The header's page field ("3 / 20": shows the page in view, Enter jumps, Escape restores) and zoom select. Both are
 // native controls, so the reader's keys leave them alone (reader-keys.ts). Zoom is not stored.
 import type { JSX } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ZOOM_STEPS, type Zoom } from './zoom'
 
 /** What the header drives (PdfPages). */
@@ -19,6 +19,12 @@ export function PageControls({ nav }: { nav: PageNav }): JSX.Element {
   const [zoom, setZoom] = useState<Zoom>('fit')
   useEffect(() => nav.onPageInView(setPage), [nav])
   const count = nav.pageCount
+  const field = useRef<HTMLInputElement>(null)
+  /** Enter presses: after each, once the field shows the page again, its text is selected for the next typing. */
+  const [entered, setEntered] = useState(0)
+  useLayoutEffect(() => {
+    if (entered) field.current?.select()
+  }, [entered])
 
   const onKeyDown = (e: KeyboardEvent): void => {
     if (e.key !== 'Enter' && e.key !== 'Escape') return
@@ -26,12 +32,14 @@ export function PageControls({ nav }: { nav: PageNav }): JSX.Element {
     const typed = draft?.trim() ?? ''
     if (e.key === 'Enter' && /^\d+$/.test(typed)) nav.goToPage(Math.min(Math.max(1, Number(typed)), count))
     setDraft(null)
+    if (e.key === 'Enter') setEntered((n) => n + 1)
   }
 
   return (
     <>
       <span class="rd-page">
         <input
+          ref={field}
           type="text"
           inputMode="numeric"
           autoComplete="off"

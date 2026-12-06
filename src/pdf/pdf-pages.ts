@@ -5,7 +5,7 @@ import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } 
 import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import type { Settings } from '../shared/settings'
 import type { FollowScroll } from './follow-scroll'
-import { LiveCanvases, MAX_LIVE_CANVASES } from './page-cache'
+import { canvasRatio, LiveCanvases, liveCanvasLimit } from './page-cache'
 import type { PdfSentenceSpan } from './pdf-items'
 import type { SentenceSpan } from './sentence-map'
 import { headerBottom, PageTracker, resizeInPlace } from './page-scroll'
@@ -35,7 +35,7 @@ interface PageView {
 /**
  * The rendered pages and the reading highlight. Text layers are built once per page and kept (highlighting needs
  * them); canvases are drawn for pages near the viewport or being read and released again, least recently needed
- * first, beyond MAX_LIVE_CANVASES (page-cache.ts). A released page keeps its size (the page element is sized) and
+ * first, beyond what page-cache.ts allows for their size. A released page keeps its size (the page element is sized) and
  * redraws when it comes back near the viewport.
  */
 export class PdfPages {
@@ -48,7 +48,7 @@ export class PdfPages {
   private observer: IntersectionObserver
   private near = new Set<number>()
   private reading: number | null = null
-  private live = new LiveCanvases(MAX_LIVE_CANVASES)
+  private live = new LiveCanvases()
   private zoom: Zoom = 'fit'
   /** What the reading band and the word box show, to draw them again at a new size. */
   private band: { parts: BandPart[]; sentence: number } | null = null
@@ -191,6 +191,8 @@ export class PdfPages {
     const keep = new Set(this.near)
     if (this.reading !== null) keep.add(this.reading)
     keep.add(view.num)
+    const size = view.page.getViewport({ scale: view.scale })
+    this.live.maxLive = liveCanvasLimit(size.width * size.height * (window.devicePixelRatio || 1) ** 2)
     for (const n of this.live.use(view.num, keep)) this.releaseCanvas(n)
     if (view.canvas) return
     const canvas = document.createElement('canvas')
@@ -202,12 +204,12 @@ export class PdfPages {
       const page = await this.doc.getPage(view.num)
       if (view.canvas !== canvas) return // released before it was drawn
       const viewport = page.getViewport({ scale: view.scale })
-      const dpr = window.devicePixelRatio || 1
-      canvas.width = Math.floor(viewport.width * dpr)
-      canvas.height = Math.floor(viewport.height * dpr)
+      const ratio = canvasRatio(viewport.width, viewport.height, window.devicePixelRatio || 1)
+      canvas.width = Math.floor(viewport.width * ratio)
+      canvas.height = Math.floor(viewport.height * ratio)
       canvas.style.width = `${Math.floor(viewport.width)}px`
       canvas.style.height = `${Math.floor(viewport.height)}px`
-      view.task = page.render({ canvas, viewport, transform: dpr === 1 ? undefined : [dpr, 0, 0, dpr, 0, 0] })
+      view.task = page.render({ canvas, viewport, transform: ratio === 1 ? undefined : [ratio, 0, 0, ratio, 0, 0] })
       await view.task.promise.catch(() => {}) // cancelled when released
       if (view.canvas === canvas) view.task = null
     })().catch(() => {})

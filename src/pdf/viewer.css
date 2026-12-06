@@ -5,6 +5,9 @@ html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 1
 /* Header: file title, page and zoom controls, the Settings button. Fixed (not sticky), so it also stays when a zoomed
    page scrolls the window sideways; the body keeps its room. */
 body { padding-top: 48px; }
+/* The scrollbar is always there: one that takes width and came and went with a short document's height would make
+   "Fit" resize the pages back and forth forever. */
+html { overflow-y: scroll; }
 .rd-header {
   position: fixed; top: 0; left: 0; right: 0; z-index: 20; box-sizing: border-box; height: 48px;
   display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3);

@@ -1,5 +1,6 @@
 // The PDF viewer's tools in real Chrome (mock Ollama): zoom and go to page.
 import { expect, test, type Page } from '@playwright/test'
+import { extensionLaunchOptions } from '../../playwright.config'
 import { pdfBandText } from './bands'
 import { launchWithExtension } from './fixtures'
 
@@ -81,9 +82,39 @@ test('zooming in while reading far down a page brings the sentence back on scree
   await expect.poll(() => pdfBandText(page), { timeout: 5000 }).toContain('Sentence 6')
   const band = page.locator('.os-bands--reading .os-band').first()
   await expect(band).toBeInViewport()
+  // The zoom's own scrolling is never taken for the user's: "Scroll to listening" does not even flash.
+  await page.evaluate(() => {
+    const w = window as unknown as { __offered: boolean }
+    w.__offered = false
+    new MutationObserver(() => {
+      if (document.querySelector('.rd-scroll-to')) w.__offered = true
+    }).observe(document.body, { childList: true, subtree: true })
+  })
   await zoom(page).selectOption('200')
   await expect(band).toBeInViewport()
   await expect.poll(() => pdfBandText(page)).toContain('Sentence 6')
+  await page.waitForTimeout(1500)
+  expect(await page.evaluate(() => (window as unknown as { __offered: boolean }).__offered)).toBe(false)
+  await expect(page.locator('.rd-scroll-to')).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('Fit settles on a short document with a scrollbar that takes width', async () => {
+  // Playwright hides scrollbars by default; this needs one that takes width, as classic scrollbars do.
+  h = await launchWithExtension({}, { ...extensionLaunchOptions, ignoreDefaultArgs: ['--hide-scrollbars'] })
+  // 600x925: the page fitted to the whole width just overflows the window, fitted beside a 15px scrollbar it does not.
+  const { page, errors } = await open('shared-line.pdf', { width: 600, height: 925 })
+  await page.addStyleTag({ content: '::-webkit-scrollbar { width: 15px; height: 15px }' })
+  await page.waitForTimeout(600)
+  const resizes = await page.evaluate(async () => {
+    let n = 0
+    const observer = new MutationObserver((records) => (n += records.length))
+    observer.observe(document.querySelector('.os-page')!, { attributes: true, attributeFilter: ['style'] })
+    await new Promise((r) => setTimeout(r, 1500))
+    observer.disconnect()
+    return n
+  })
+  expect(resizes).toBe(0)
   expect(errors).toEqual([])
 })
 
@@ -96,6 +127,12 @@ test('the page field goes to a page and shows the page in view', async () => {
   await expect.poll(async () => Math.round((await pageBox(page, 3)).y)).toBe(56) // just under the 48px header
   await expect(pageField(page)).toHaveValue('3')
   await expect(page.locator('.os-page[data-page="3"] canvas')).toHaveCount(1)
+  // The field's text is selected after Enter: typing again replaces it.
+  await page.keyboard.type('5')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => Math.round((await pageBox(page, 5)).y)).toBe(56)
+  await pageField(page).fill('3')
+  await pageField(page).press('Enter')
   // Zooming keeps that page at the top.
   await zoom(page).selectOption('50')
   await expect.poll(async () => Math.round((await pageBox(page, 3)).y)).toBe(56)
