@@ -263,6 +263,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
             wordsLeft={wordsLeft}
             voices={voices}
             voice={s.voice}
+            baseUrl={s.baseUrl}
             hasDocument={!!p.items && p.items.length > 0}
             onCommand={(c) => {
               if (RESUMES_FOLLOWING.has(c.type)) follow.resume()

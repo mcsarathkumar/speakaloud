@@ -128,7 +128,7 @@ test.describe('controls mid-read', () => {
     const n = h.mock.calls.length
 
     await voiceChip(panel).click()
-    await panel.getByRole('dialog', { name: 'Voices' }).getByRole('button', { name: 'marius' }).click()
+    await panel.getByRole('dialog', { name: 'Voices' }).getByRole('button', { name: 'marius', exact: true }).click()
     await expect.poll(async () => (await audioState()).state.voice).toBe('marius')
     await expect.poll(() => h.mock.calls.length).toBeGreaterThan(n)
     for (const c of h.mock.calls.slice(n)) expect(c.voice).toBe('marius')

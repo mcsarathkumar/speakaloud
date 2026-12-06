@@ -15,7 +15,7 @@ const mount = (ui: preact.ComponentChild) => act(() => { render(ui, root) })
 const VOICES = ['Alloy', 'Nova', 'Echo-One', 'shimmer']
 
 function setup(over: Partial<Parameters<typeof VoiceMenu>[0]> = {}) {
-  const props = { open: true, onClose: vi.fn(), anchor, voices: VOICES, voice: 'Nova', onVoice: vi.fn<(v: string) => void>(), ...over }
+  const props = { open: true, onClose: vi.fn(), anchor, voices: VOICES, voice: 'Nova', baseUrl: 'http://ollama.test', reading: false, onPause: vi.fn(), onVoice: vi.fn<(v: string) => void>(), ...over }
   mount(<VoiceMenu {...props} />)
   return props
 }

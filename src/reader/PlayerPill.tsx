@@ -14,6 +14,8 @@ export interface PlayerPillProps {
   wordsLeft: number
   voices: string[]
   voice: string
+  /** The configured Ollama address (voice previews are fetched from it). */
+  baseUrl: string
   /** false while loading / nothing to read. */
   hasDocument: boolean
   onCommand(c: PlaybackCommand): void
@@ -102,7 +104,8 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
       </button>
       <IconButton icon="x" label="Close player" disabled={p.closeDisabled} onClick={() => { if (active) p.onCommand({ type: 'cmd/stop' }); p.onClose() }} />
       <span class="rd-sr-only" role="status" aria-live="polite">{announce}</span>
-      <VoiceMenu open={menu === 'voice'} onClose={() => setMenu(null)} anchor={voiceBtn} avoid={pill} voices={p.voices} voice={p.voice} onVoice={p.onVoice} />
+      <VoiceMenu open={menu === 'voice'} onClose={() => setMenu(null)} anchor={voiceBtn} avoid={pill} voices={p.voices} voice={p.voice} onVoice={p.onVoice}
+        baseUrl={p.baseUrl} reading={status === 'playing' || status === 'loading'} onPause={() => p.onCommand({ type: 'cmd/pause' })} />
       <SpeedPopover
         open={menu === 'speed'} onClose={() => setMenu(null)} anchor={speedBtn} avoid={pill} speed={speed} onSpeed={p.onSpeed}
         wordsLeft={p.wordsLeft} autoSpeed={p.autoSpeed} onAutoSpeed={p.onAutoSpeed} hideAutoSpeed={p.hideAutoSpeed}

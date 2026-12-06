@@ -14,7 +14,7 @@ const st = (over: Partial<PlaybackState> = {}): PlaybackState => ({ status: 'idl
 
 function setup(state: Partial<PlaybackState> = {}, over: Record<string, unknown> = {}) {
   const props = {
-    state: st(state), muted: false, autoSpeed: false, wordsLeft: 500, voices: ['Alloy', 'Nova', 'Echo'], voice: 'Nova', hasDocument: true,
+    state: st(state), muted: false, autoSpeed: false, wordsLeft: 500, voices: ['Alloy', 'Nova', 'Echo'], voice: 'Nova', baseUrl: 'http://ollama.test', hasDocument: true,
     onCommand: vi.fn(), onPlayFromStart: vi.fn(), onMuted: vi.fn(), onSpeed: vi.fn(), onAutoSpeed: vi.fn(), onVoice: vi.fn(), onClose: vi.fn(),
     ...over,
   }
@@ -214,4 +214,18 @@ describe('PlayerPill controls', () => {
     }
   })
 
+})
+
+describe('PlayerPill voice preview', () => {
+  it('previewing while playing sends cmd/pause only: no resume, no set-voice', () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})))
+    const p = setup({ status: 'playing', total: 3 })
+    click('Voice: Nova')
+    click('Preview Echo')
+    expect((p.onCommand as ReturnType<typeof vi.fn>).mock.calls.map((c) => (c[0] as { type: string }).type)).toEqual(['cmd/pause'])
+    click('Preview Echo')
+    expect(p.onCommand).toHaveBeenCalledTimes(1)
+    expect(p.onVoice).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
 })

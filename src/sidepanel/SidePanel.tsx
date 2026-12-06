@@ -110,6 +110,7 @@ export function SidePanel() {
           wordsLeft={wordsLeft}
           voices={health?.ok ? health.voices : [s.voice]}
           voice={s.voice}
+          baseUrl={s.baseUrl}
           hasDocument={tab.id !== null}
           onCommand={send}
           onPlayFromStart={() => { if (tab.id !== null) send({ type: 'tab/read', tabId: tab.id, mode: 'page' }) }}

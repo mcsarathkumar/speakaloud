@@ -481,7 +481,7 @@ test.describe('reader shell: the pill\'s popovers', () => {
     await expect(dialog.locator('.rd-voices__item')).toHaveCount(3) // the mock's voices
     await dialog.getByRole('searchbox', { name: 'Search voices' }).fill('mar')
     await expect(dialog.locator('.rd-voices__item .rd-voices__name')).toHaveText(['marius'])
-    await dialog.getByRole('button', { name: 'marius' }).click()
+    await dialog.getByRole('button', { name: 'marius', exact: true }).click()
     await expect.poll(async () => (await settings()).voice).toBe('marius')
     await expect(voiceChip(page)).toHaveAttribute('aria-label', 'Voice: marius')
     await mainButton(page).click()

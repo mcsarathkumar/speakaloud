@@ -16,7 +16,7 @@
 
 .os-chip { border-radius: 999px; background: var(--os-surface-raised); border-color: var(--os-text-muted); padding: var(--os-space-1) var(--os-space-3); min-height: 32px; }
 .os-chip:hover { background: var(--os-hover); }
-.os-chip[aria-pressed="true"] { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
+.os-chip[aria-pressed="true"], .os-chip[aria-pressed="true"]:hover { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
 
 .os-toggle { display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3); width: 100%; background: transparent; padding: var(--os-space-2) 0; text-align: left; }
 .os-toggle__text { display: flex; flex-direction: column; }
