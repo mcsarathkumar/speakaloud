@@ -524,8 +524,7 @@ being read, and no new runtime dependencies without a good reason.
 The built extension includes these licenses in `dist/licenses/` and lists them, with versions, in
 `dist/THIRD_PARTY_NOTICES.txt`.
 
-This project is not affiliated with Speechify, Ollama or Gradium. Its feature set was inspired by text-to-speech
-reader extensions, but it contains none of their code, assets or branding.
+This project is not affiliated with Ollama or Gradium.
 
 ## License
 
