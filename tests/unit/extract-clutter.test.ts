@@ -194,3 +194,22 @@ describe('blocks', () => {
     expect(d.blocks[1]).toBe(document.querySelector('p'))
   })
 })
+
+describe('a standfirst outside the article body', () => {
+  const para = (n: number) => `<p>Paragraph ${n} says something long enough to count as real article text, with commas, clauses and a full stop.</p>`
+  const PAGE = '<main><article><div class="sp-hd"><div class="sp-cn js-ad-section"><h1>Headline of the story</h1>' +
+    '<h2 class="sp-descp">The dispute is before the Supreme Court. Hearings resume in January.</h2>' +
+    '<div id="TxSS_selct"><div class="body">' + [1, 2, 3, 4, 5, 6].map(para).join('') + '</div></div></div></div></article></main>'
+
+  it('is read between the title and the body', () => {
+    const t = read(PAGE)
+    expect(t[0]).toBe('Headline of the story')
+    expect(t.slice(1, 3)).toEqual(['The dispute is before the Supreme Court.', 'Hearings resume in January.'])
+    expect(t[3]).toMatch(/^Paragraph 1/)
+  })
+
+  it('does not bring in a heading from below the body', () => {
+    const t = read(PAGE.replace('</article>', '</article><h2>Trending News</h2>'))
+    expect(t).not.toContain('Trending News')
+  })
+})

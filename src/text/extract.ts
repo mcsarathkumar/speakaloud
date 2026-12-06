@@ -160,7 +160,10 @@ function articleOnly(doc: Document, groups: Group[]): Group[] {
     for (let el: Element | null = element; el && !holders.has(el); el = el.parentElement) holders.add(el)
   }
   const title = doc.querySelector('h1')
-  const article = groups.filter((g) => holders.has(g.block) || title?.contains(g.block))
+  const first = groups.findIndex((g) => holders.has(g.block))
+  // A standfirst (an h2 between the title and the body) often sits outside the block Readability picks.
+  const lead = (g: Group, i: number) => i < first && /^h[2-6]$/.test(g.block.localName) && !!title && !!(title.compareDocumentPosition(g.block) & 4)
+  const article = groups.filter((g, i) => holders.has(g.block) || title?.contains(g.block) || lead(g, i))
   return textLength(article) * 2 < textLength(groups) ? groups : article
 }
 
