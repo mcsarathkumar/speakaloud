@@ -42,14 +42,17 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
   useEffect(() => {
     if (!search) return
     const onKey = (e: KeyboardEvent): void => {
-      if (e.code !== 'KeyF' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.isComposing) return
+      const mac = currentPlatform() === 'mac'
+      if (e.key.toLowerCase() !== 'f' || !(mac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey) || e.altKey || e.shiftKey || e.isComposing) return
+      // Not while the settings menu or a dialog is open, or the key is typed in one: the key goes on.
+      if (menuOpen || shortcutsOpen || document.querySelector('[aria-modal="true"]') || (e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]'))) return
       e.preventDefault()
       if (searchOpen) searchInput.current?.select()
       else setSearchOpen(true)
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [search, searchOpen])
+  }, [search, searchOpen, menuOpen, shortcutsOpen])
   const closeSearch = (): void => {
     setSearchOpen(false)
     search?.close()

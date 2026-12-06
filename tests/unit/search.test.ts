@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findMatches, MAX_MATCHES, nearestMatch } from '../../src/pdf/search'
-import type { PdfParagraph } from '../../src/pdf/pdf-text'
+import { groupIntoParagraphs, type PdfParagraph } from '../../src/pdf/pdf-text'
+import { sentenceParts } from '../../src/pdf/text-offsets'
 
 const para = (page: number, text: string): PdfParagraph => ({ page, text, itemIndexes: [] })
 
@@ -34,6 +35,22 @@ describe('findMatches', () => {
   it('keeps offsets right when lower-casing would change a letter\'s length', () => {
     const [m] = findMatches([para(1, 'İ x İ y')], 'y')
     expect(m!.start).toBe(6)
+  })
+})
+
+describe('a phrase across a word hyphenated at a line end', () => {
+  const item = (str: string, y: number) => ({ str, transform: [12, 0, 0, 12, 72, y], width: str.length * 6, height: 12 })
+
+  it('matches the joined word and maps back to the raw text of both lines', () => {
+    const paras = groupIntoParagraphs(1, [item('This is an exam-', 700), item('ple of it.', 686)])
+    expect(paras[0]!.text).toBe('This is an example of it.')
+    const [m] = findMatches(paras, 'Example of')
+    expect([m!.start, m!.end]).toEqual([11, 21])
+    // The first line's part runs to its end, the dropped hyphen included; the second starts at its first letter.
+    expect(sentenceParts(paras[0]!.ranges!, m!.start, m!.end)).toEqual([
+      { itemIndex: 0, from: 11, to: 16 },
+      { itemIndex: 1, from: 0, to: 6 },
+    ])
   })
 })
 

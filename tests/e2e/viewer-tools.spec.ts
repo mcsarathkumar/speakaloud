@@ -255,5 +255,6 @@ test('searching while reading pauses follow-scroll and never changes playback', 
   const calls = h.mock.calls.length
   await expect.poll(() => h.mock.calls.length, { timeout: 10_000 }).toBeGreaterThan(calls + 1) // still reading
   await expect(page.locator('.os-page[data-page="12"] .os-bands--search-current .os-band')).toBeInViewport()
+  await expect(page.locator('.rd-shell')).toHaveAttribute('data-status', /playing|loading/) // the read goes on
   expect(errors).toEqual([])
 })

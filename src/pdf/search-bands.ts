@@ -50,8 +50,9 @@ export class PdfSearch {
     if (!n) return this.state()
     const before = this.matches[this.at]!.page
     this.at = (this.at + dir + n) % n
-    this.drawPage(before)
-    this.drawPage(this.matches[this.at]!.page)
+    const after = this.matches[this.at]!.page
+    if (before !== after) this.drawPage(before)
+    this.drawPage(after)
     void this.reveal()
     return this.state()
   }
@@ -94,8 +95,7 @@ export class PdfSearch {
       const group = bandParts({ page: m.page, itemIndexes: parts.map((p) => p.itemIndex), parts }, divs)
       ;(i === this.at ? current : others).push(group)
     }
-    setPageBands(el, 'search', others)
-    setPageBands(el, 'search-current', current)
+    setPageBands(el, [['search', others], ['search-current', current]])
   }
 
   /** Scrolls the current match to the middle of the window, drawing its page first when it has no text layer yet. */

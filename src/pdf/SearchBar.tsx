@@ -24,7 +24,10 @@ export function SearchBar(p: { nav: SearchNav; onClose(): void; input: RefObject
   const [result, setResult] = useState<SearchState>(NONE)
   /** The query `result` is for. */
   const applied = useRef<string | null>(null)
+  /** The pending (debounced) search, cancelled when a query is applied at once. */
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const apply = (q: string): void => {
+    clearTimeout(timer.current)
     applied.current = q
     setResult(nav.search(q))
   }
@@ -33,8 +36,8 @@ export function SearchBar(p: { nav: SearchNav; onClose(): void; input: RefObject
   }, [])
   useEffect(() => {
     if (applied.current === query) return
-    const timer = setTimeout(() => apply(query), query.trim() ? SEARCH_DELAY_MS : 0)
-    return () => clearTimeout(timer)
+    timer.current = setTimeout(() => apply(query), query.trim() ? SEARCH_DELAY_MS : 0)
+    return () => clearTimeout(timer.current)
   }, [query, nav])
 
   const go = (dir: 1 | -1): void => {
@@ -45,7 +48,7 @@ export function SearchBar(p: { nav: SearchNav; onClose(): void; input: RefObject
     if (e.key === 'Escape') {
       e.preventDefault()
       p.onClose()
-    } else if (e.key === 'Enter' && e.target === p.input.current) {
+    } else if (e.key === 'Enter' && !e.isComposing && e.target === p.input.current) {
       e.preventDefault()
       go(e.shiftKey ? -1 : 1)
     }

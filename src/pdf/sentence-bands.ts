@@ -128,26 +128,29 @@ export function clearBands(root: ParentNode, kind: BandKind): void {
 }
 
 /**
- * Replaces page `pageEl`'s `kind` layer with one box set per group (a search match each, so two matches on a line stay
- * two boxes), padded like the word box. Other pages keep theirs.
+ * Replaces page `pageEl`'s layers of the given kinds, each with one box set per group (a search match each, so two
+ * matches on a line stay two boxes), padded like the word box. Other pages keep theirs. All the measuring (the parts'
+ * rects and the page origin, once) comes before the first change to the DOM, so many matches cost one layout.
  */
-export function setPageBands(pageEl: HTMLElement, kind: BandKind, groups: BandPart[][]): void {
-  layerOf(pageEl, kind).replaceChildren()
-  for (const group of groups) addBands(pageEl, kind, lineBoxes(group.flatMap(partRects), WORD_PAD_X, WORD_PAD_Y))
+export function setPageBands(pageEl: HTMLElement, sets: [BandKind, BandPart[][]][]): void {
+  const measured = sets.map(([kind, groups]) => [kind, groups.flatMap((g) => lineBoxes(g.flatMap(partRects), WORD_PAD_X, WORD_PAD_Y))] as const)
+  const origin = pageEl.getBoundingClientRect()
+  for (const [kind, boxes] of measured) layerOf(pageEl, kind).replaceChildren(...boxes.map((b) => bandEl(b, origin)))
 }
 
 function addBands(pageEl: HTMLElement, kind: BandKind, boxes: Box[]): void {
   const origin = pageEl.getBoundingClientRect()
-  const layer = layerOf(pageEl, kind)
-  for (const b of boxes) {
-    const band = document.createElement('div')
-    band.className = 'os-band'
-    band.style.left = `${round(b.left - origin.left)}px`
-    band.style.top = `${round(b.top - origin.top)}px`
-    band.style.width = `${round(b.right - b.left)}px`
-    band.style.height = `${round(b.bottom - b.top)}px`
-    layer.append(band)
-  }
+  layerOf(pageEl, kind).append(...boxes.map((b) => bandEl(b, origin)))
+}
+
+function bandEl(b: Box, origin: { left: number; top: number }): HTMLElement {
+  const band = document.createElement('div')
+  band.className = 'os-band'
+  band.style.left = `${round(b.left - origin.left)}px`
+  band.style.top = `${round(b.top - origin.top)}px`
+  band.style.width = `${round(b.right - b.left)}px`
+  band.style.height = `${round(b.bottom - b.top)}px`
+  return band
 }
 
 const round = (v: number): number => Math.round(v * 100) / 100
