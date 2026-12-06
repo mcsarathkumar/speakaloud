@@ -110,6 +110,12 @@
   --os-cursor-swatch: #b65a00;
 }
 
+/* Search matches on the white PDF page (both themes), multiplied over it: the current one orange, the others yellow-green. */
+:root {
+  --os-page-search: #dcee8c;
+  --os-page-search-current: #ffa03c;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root {
     --os-motion: 0s;

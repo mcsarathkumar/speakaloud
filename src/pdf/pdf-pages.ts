@@ -1,6 +1,5 @@
-// The PDF viewer's pages: lazily rendered canvases and text layers, the reading highlight (moved out of viewer.ts),
-// zoom and go to page. Scrolling to the sentence being read goes through FollowScroll, so it never counts as the
-// user's.
+// The PDF viewer's pages: lazily rendered canvases and text layers, the reading highlight, zoom and go to page.
+// Scrolling to the sentence being read goes through FollowScroll, so it never counts as the user's.
 import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist'
 import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import type { Settings } from '../shared/settings'
@@ -55,6 +54,8 @@ export class PdfPages {
   private word: { parts: BandPart[]; sentence: number } | null = null
   private tracker = new PageTracker(() => this.container.children) // only the page elements are in it
   private resizeTimer: ReturnType<typeof setTimeout> | undefined
+  /** Search (search-bands.ts) draws its matches: on a page whose text layer is ready (`num`), and on all after a zoom. */
+  onLayout: ((num?: number) => void) | null = null
 
   constructor(
     private container: HTMLElement,
@@ -164,7 +165,11 @@ export class PdfPages {
     this.targets.relayout() // clears the hover tint
     if (this.band) setBand(this.container, 'reading', this.band.parts, this.band.sentence)
     if (this.word) setBand(this.container, 'word', this.word.parts, this.word.sentence)
+    this.onLayout?.()
   }
+
+  /** Page `num`'s text-layer spans (span i = item i), or null until its text layer is built. */
+  textDivsOf = (num: number): HTMLElement[] | null => this.views[num]?.textDivs ?? null
 
   /** Makes sure page `num` has its text layer and a canvas; resolves with its text-layer spans (item i = span i). */
   ensureRendered(num: number): Promise<HTMLElement[]> {
@@ -182,6 +187,7 @@ export class PdfPages {
       view.textDivs = textLayer.textDivs
       this.targets.register(num, view.textDivs) // hover and click-to-jump
       view.el.dataset.rendered = 'true'
+      this.onLayout?.(num)
       return view.textDivs
     })()
     return view.textLayer

@@ -4,11 +4,12 @@
 // the span's text node (text-offsets.ts gives the offsets), so a band starts at the sentence's first word and ends
 // after its last character, mid-line, even when two sentences share a line. The text-layer spans keep their os-hover /
 // os-reading classes (tests and the follow-scroll target use them); only the drawing lives here. The estimated current
-// word (use-word-highlight.ts) is a third layer above the reading band, redrawn on its own as the word moves.
+// word (use-word-highlight.ts) is a third layer above the reading band, redrawn on its own as the word moves. Search
+// matches (search-bands.ts) are two more, drawn one page at a time (setPageBands).
 import type { SentenceSpan } from './sentence-map'
 
 export interface Box { left: number; top: number; right: number; bottom: number }
-export type BandKind = 'hover' | 'reading' | 'word'
+export type BandKind = 'hover' | 'reading' | 'word' | 'search' | 'search-current'
 
 /** Padding around a line's text, in CSS pixels. */
 export const BAND_PAD_X = 4
@@ -17,7 +18,8 @@ export const BAND_PAD_Y = 3
 export const WORD_PAD_X = 2
 export const WORD_PAD_Y = 1
 
-const KINDS: BandKind[] = ['hover', 'reading', 'word'] // drawing order: the word above the reading band above the hover tint
+// Drawing order, bottom first: the hover tint, the reading band, the search matches (the current one above the others), the word.
+const KINDS: BandKind[] = ['hover', 'reading', 'search', 'search-current', 'word']
 
 /** A text-layer span, or the characters [from, to) of its text node. */
 export interface BandPart { el: HTMLElement; from?: number; to?: number }
@@ -97,7 +99,7 @@ const state = new WeakMap<ParentNode, Record<'hover' | 'reading', Shown>>()
  * both redrawn on a change of either (a sentence is a few parts); a word redraws only the word layer.
  */
 export function setBand(root: ParentNode, kind: BandKind, parts: BandPart[], sentence?: number): void {
-  if (kind === 'word') return draw(root, 'word', parts)
+  if (kind !== 'hover' && kind !== 'reading') return draw(root, kind, parts)
   const none: Shown = { parts: [], sentence: undefined }
   const s = state.get(root) ?? { hover: none, reading: none }
   s[kind] = { parts, sentence }
@@ -108,7 +110,7 @@ export function setBand(root: ParentNode, kind: BandKind, parts: BandPart[], sen
 }
 
 function draw(root: ParentNode, kind: BandKind, parts: BandPart[]): void {
-  for (const layer of root.querySelectorAll(`.os-bands--${kind}`)) layer.replaceChildren()
+  clearBands(root, kind)
   const byPage = new Map<HTMLElement, Box[]>()
   for (const part of parts) {
     const pageEl = part.el.closest<HTMLElement>('.os-page')
@@ -117,18 +119,34 @@ function draw(root: ParentNode, kind: BandKind, parts: BandPart[]): void {
     list.push(...partRects(part))
     byPage.set(pageEl, list)
   }
-  for (const [pageEl, boxes] of byPage) {
-    const origin = pageEl.getBoundingClientRect()
-    const layer = layerOf(pageEl, kind)
-    for (const b of kind === 'word' ? lineBoxes(boxes, WORD_PAD_X, WORD_PAD_Y) : lineBoxes(boxes)) {
-      const band = document.createElement('div')
-      band.className = 'os-band'
-      band.style.left = `${round(b.left - origin.left)}px`
-      band.style.top = `${round(b.top - origin.top)}px`
-      band.style.width = `${round(b.right - b.left)}px`
-      band.style.height = `${round(b.bottom - b.top)}px`
-      layer.append(band)
-    }
+  for (const [pageEl, boxes] of byPage) addBands(pageEl, kind, kind === 'word' ? lineBoxes(boxes, WORD_PAD_X, WORD_PAD_Y) : lineBoxes(boxes))
+}
+
+/** Empties the `kind` layer of every page under `root`. */
+export function clearBands(root: ParentNode, kind: BandKind): void {
+  for (const layer of root.querySelectorAll(`.os-bands--${kind}`)) layer.replaceChildren()
+}
+
+/**
+ * Replaces page `pageEl`'s `kind` layer with one box set per group (a search match each, so two matches on a line stay
+ * two boxes), padded like the word box. Other pages keep theirs.
+ */
+export function setPageBands(pageEl: HTMLElement, kind: BandKind, groups: BandPart[][]): void {
+  layerOf(pageEl, kind).replaceChildren()
+  for (const group of groups) addBands(pageEl, kind, lineBoxes(group.flatMap(partRects), WORD_PAD_X, WORD_PAD_Y))
+}
+
+function addBands(pageEl: HTMLElement, kind: BandKind, boxes: Box[]): void {
+  const origin = pageEl.getBoundingClientRect()
+  const layer = layerOf(pageEl, kind)
+  for (const b of boxes) {
+    const band = document.createElement('div')
+    band.className = 'os-band'
+    band.style.left = `${round(b.left - origin.left)}px`
+    band.style.top = `${round(b.top - origin.top)}px`
+    band.style.width = `${round(b.right - b.left)}px`
+    band.style.height = `${round(b.bottom - b.top)}px`
+    layer.append(band)
   }
 }
 

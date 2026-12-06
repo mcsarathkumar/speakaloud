@@ -1,4 +1,4 @@
-// The PDF viewer's tools in real Chrome (mock Ollama): zoom and go to page.
+// The PDF viewer's tools in real Chrome (mock Ollama): zoom, go to page and search in the file.
 import { expect, test, type Page } from '@playwright/test'
 import { extensionLaunchOptions } from '../../playwright.config'
 import { pdfBandText } from './bands'
@@ -159,5 +159,101 @@ test('go to page while reading is the user scrolling: follow pauses and "Scroll 
   const calls = h.mock.calls.length
   await expect.poll(() => h.mock.calls.length, { timeout: 10_000 }).toBeGreaterThan(calls + 1)
   await expect(pageField(page)).toHaveValue('12') // not yanked back by the next sentences
+  expect(errors).toEqual([])
+})
+
+const searchField = (p: Page) => p.getByRole('textbox', { name: 'Search in this file' })
+const searchStatus = (p: Page) => p.getByRole('status').filter({ hasText: /^\d+\/\d+$/ })
+
+/** The text under the current-match band, measured on screen like pdfBandText. */
+const matchText = (p: Page, kind: 'search' | 'search-current') =>
+  p.evaluate((k) => {
+    const bands = [...document.querySelectorAll(`.os-bands--${k} .os-band`)].map((b) => b.getBoundingClientRect())
+    const range = document.createRange()
+    const out: string[] = []
+    for (const span of document.querySelectorAll('.textLayer span')) {
+      const node = span.firstChild as Text | null
+      let line = ''
+      for (let i = 0; i < (node?.length ?? 0); i++) {
+        range.setStart(node!, i)
+        range.setEnd(node!, i + 1)
+        const r = range.getClientRects()[0]
+        if (r && bands.some((b) => r.left + r.width / 2 >= b.left && r.left + r.width / 2 <= b.right && r.top + r.height / 2 >= b.top && r.top + r.height / 2 <= b.bottom)) line += node!.data[i]
+      }
+      if (line) out.push(line.trim())
+    }
+    return out.join('|')
+  }, kind)
+
+test('search finds a word on a page that is not drawn yet, in orange, and the others in yellow-green', async () => {
+  h = await launchWithExtension()
+  const { page, errors } = await open('many-pages.pdf')
+  await expect(page.locator('.os-page[data-page="15"]')).not.toHaveAttribute('data-rendered', 'true')
+  await page.getByRole('button', { name: 'Search in file' }).click()
+  await expect(searchField(page)).toBeFocused()
+  await searchField(page).fill('PAGE 15 of')
+  await expect(searchStatus(page)).toHaveText('1/1')
+  await expect(page.locator('.os-page[data-page="15"] .os-bands--search-current .os-band')).toHaveCount(1)
+  await expect(page.locator('.os-page[data-page="15"] .os-bands--search-current .os-band')).toBeInViewport()
+  expect(await matchText(page, 'search-current')).toBe('page 15 of')
+  const colour = await page.locator('.os-bands--search-current .os-band').evaluate((el) => getComputedStyle(el).backgroundColor)
+  expect(colour).toBe('rgb(255, 160, 60)')
+  // A word on every page: 20 matches, the current one orange, the drawn others yellow-green; pages far away are not drawn for it.
+  await pageField(page).fill('1') // the first match is the one nearest the page in view
+  await pageField(page).press('Enter')
+  await searchField(page).fill('document')
+  await expect(searchStatus(page)).toHaveText('1/20')
+  const others = await page.locator('.os-bands--search .os-band').count()
+  expect(others).toBeGreaterThan(0)
+  expect(others).toBeLessThan(19)
+  expect(await page.locator('.os-page[data-rendered="true"]').count()).toBeLessThan(20)
+  // Next wraps; a page drawn by scrolling gets its matches.
+  await page.getByRole('button', { name: 'Previous match' }).click()
+  await expect(searchStatus(page)).toHaveText('20/20')
+  await expect(page.locator('.os-page[data-page="20"] .os-bands--search-current .os-band')).toHaveCount(1)
+  await searchField(page).press('Enter')
+  await expect(searchStatus(page)).toHaveText('1/20')
+  expect(await page.locator('.os-page[data-page="1"] .os-bands--search-current .os-band').count()).toBe(1)
+  expect(await page.locator('.os-page[data-page="20"] .os-bands--search .os-band').count()).toBe(1)
+  // Close removes every highlight.
+  await searchField(page).press('Escape')
+  await expect(searchField(page)).toHaveCount(0)
+  expect(await page.locator('.os-bands--search .os-band, .os-bands--search-current .os-band').count()).toBe(0)
+  expect(errors).toEqual([])
+})
+
+test('Ctrl/Cmd+F opens the search, Space types in it, and zooming keeps the matches on their words', async () => {
+  h = await launchWithExtension()
+  const { page, errors } = await open('shared-line.pdf')
+  await page.keyboard.press('ControlOrMeta+f')
+  await expect(searchField(page)).toBeFocused()
+  await page.keyboard.type('is the')
+  await expect(searchField(page)).toHaveValue('is the')
+  await expect(searchStatus(page)).not.toHaveText('0/0')
+  const text = await matchText(page, 'search-current')
+  expect(text).toMatch(/is the/)
+  for (const value of ['200', '50', 'fit']) {
+    await zoom(page).selectOption(value)
+    await expect.poll(() => matchText(page, 'search-current'), { timeout: 5000 }).toMatch(/is the/)
+  }
+  await page.keyboard.press('Escape')
+  await expect(searchField(page)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('searching while reading pauses follow-scroll and never changes playback', async () => {
+  h = await launchWithExtension({ audioMs: 1500 })
+  const { page, errors } = await open('many-pages.pdf')
+  await page.locator('.rd-pill__main button').click()
+  await expect(page.locator('.os-bands--reading .os-band').first()).toBeVisible({ timeout: 5000 })
+  await page.getByRole('button', { name: 'Search in file' }).click()
+  await searchField(page).fill('page 12 of')
+  await expect(searchStatus(page)).toHaveText('1/1')
+  await expect(page.locator('.rd-scroll-to')).toBeVisible()
+  await page.keyboard.type(' ') // a space in the field is a space, not play/pause
+  await expect(searchField(page)).toHaveValue('page 12 of ')
+  const calls = h.mock.calls.length
+  await expect.poll(() => h.mock.calls.length, { timeout: 10_000 }).toBeGreaterThan(calls + 1) // still reading
+  await expect(page.locator('.os-page[data-page="12"] .os-bands--search-current .os-band')).toBeInViewport()
   expect(errors).toEqual([])
 })

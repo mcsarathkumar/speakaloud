@@ -19,6 +19,7 @@ import { buildPdfItems, type PdfSentenceSpan } from './pdf-items'
 import { renderShell, type ReaderShellProps } from './reader-shell'
 import { FollowScroll } from './follow-scroll'
 import { PdfPages } from './pdf-pages'
+import { PdfSearch } from './search-bands'
 import { firstSentenceOnPage } from './sentence-map'
 import { SentenceTargets } from './sentence-pointer'
 
@@ -49,6 +50,8 @@ const pagesEl = document.getElementById('pages')!
 async function main(): Promise<void> {
   let pages: PdfPages | null = null
   let spans: PdfSentenceSpan[] = []
+  /** The page of the sentence being read (search starts from it); null when nothing is. */
+  let readingPage: number | null = null
   const targets = new SentenceTargets()
   const follow = new FollowScroll()
   const props: ReaderShellProps = {
@@ -63,8 +66,14 @@ async function main(): Promise<void> {
       const top = document.querySelector('.rd-header')?.getBoundingClientRect().bottom ?? 0
       return firstSentenceOnPage(spans, pages.firstVisiblePage(top))
     },
-    onSentence: (index, s, follows) => void pages?.highlight(index, spans[index], s, follows),
-    onIdle: () => pages?.clear(),
+    onSentence: (index, s, follows) => {
+      readingPage = spans[index]?.page ?? null
+      void pages?.highlight(index, spans[index], s, follows)
+    },
+    onIdle: () => {
+      readingPage = null
+      pages?.clear()
+    },
     spanAt: (index) => spans[index],
     drawWord: (index, span, from, to) => void pages?.highlightWord(index, span, from, to),
     clearWord: () => pages?.clearWord(),
@@ -114,7 +123,17 @@ async function main(): Promise<void> {
     show({ notice: { kind: 'other', message: describeLoadError(err, src, chrome.runtime.id).message } })
     return
   }
-  show({ view: pages })
+  const search = new PdfSearch(pagesEl, pages, paragraphs, follow, () => readingPage)
+  const view = pages
+  show({
+    view: {
+      pageCount: view.pageCount,
+      goToPage: (n) => view.goToPage(n),
+      setZoom: (z) => view.setZoom(z),
+      onPageInView: (cb) => view.onPageInView(cb),
+      search: { search: (q) => search.search(q), step: (d) => search.step(d), close: () => search.close() },
+    },
+  })
   const built = buildPdfItems(paragraphs)
   spans = built.spans
   targets.setSpans(spans)

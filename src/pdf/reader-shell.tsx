@@ -26,8 +26,7 @@ import type { Notice } from './notice'
 import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
 import type { PdfSentenceSpan } from './pdf-items'
-import type { PageNav } from './PageControls'
-import { ReaderHeader } from './ReaderHeader'
+import { ReaderHeader, type ViewerNav } from './ReaderHeader'
 import type { ReaderKeyAction } from './reader-keys'
 import { useReaderKeys } from './use-reader-keys'
 import { useScrollToListening } from './use-scroll-to-listening'
@@ -61,7 +60,7 @@ export interface ReaderShellProps {
   drawWord?(index: number, span: PdfSentenceSpan, from: number, to: number): void
   clearWord?(): void
   /** The pages, for the header's page and zoom controls (null until they are all there). */
-  view?: PageNav | null
+  view?: ViewerNav | null
   /** Follow-scroll state shared with the viewer's own scrolling (created here when not given). */
   follow?: FollowScroll
   /** Tests only: see CLICK_DELAY_MS. */
