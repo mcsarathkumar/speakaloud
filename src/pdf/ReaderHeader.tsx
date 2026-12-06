@@ -11,6 +11,7 @@ import { currentPlatform } from '../ui/platform'
 import { IconButton } from '../ui-kit/components'
 import { PageControls, type PageNav } from './PageControls'
 import { SearchBar, type SearchNav } from './SearchBar'
+import { Thumbnails, type ThumbSource } from './Thumbnails'
 
 /** The shortcuts dialog with the user's current play/pause shortcut and platform. */
 export function ShortcutsHost(p: { open: boolean; onClose(): void }): JSX.Element {
@@ -18,8 +19,8 @@ export function ShortcutsHost(p: { open: boolean; onClose(): void }): JSX.Elemen
   return <ShortcutsDialog open={p.open} onClose={p.onClose} togglePlayShortcut={shortcut} mac={currentPlatform() === 'mac'} />
 }
 
-/** What the header drives: the page and zoom controls, and the search in the file. */
-export type ViewerNav = PageNav & { search?: SearchNav }
+/** What the header drives: the page and zoom controls, the search in the file and the thumbnails. */
+export type ViewerNav = PageNav & { search?: SearchNav; thumbs?: ThumbSource }
 
 export interface ReaderHeaderProps {
   /** The file name. */
@@ -38,6 +39,18 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
   const [searchOpen, setSearchOpen] = useState(false)
   const searchInput = useRef<HTMLInputElement>(null)
   const searchButton = useRef<HTMLDivElement>(null)
+  const thumbs = p.view?.thumbs
+  const [thumbsOpen, setThumbsOpen] = useState(false)
+  const thumbsButton = useRef<HTMLDivElement>(null)
+  // The pages make room for the panel (viewer.css), so "Fit" follows.
+  useEffect(() => {
+    document.body.classList.toggle('rd-thumbs-open', thumbsOpen)
+    return () => document.body.classList.remove('rd-thumbs-open')
+  }, [thumbsOpen])
+  const closeThumbs = (): void => {
+    setThumbsOpen(false)
+    thumbsButton.current?.querySelector('button')?.focus()
+  }
   // Cmd/Ctrl+F opens the bar (or goes back to its field) instead of Chrome's own find, here only: this is the viewer page.
   useEffect(() => {
     if (!search) return
@@ -64,6 +77,11 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
         <h1 class="rd-header__title" title={p.title}>{p.title}</h1>
         {p.view && (
           <div class="rd-header__tools">
+            {thumbs && (
+              <div ref={thumbsButton} class="rd-header__thumbs">
+                <IconButton icon="panel-left" label="Thumbnails" pressed={thumbsOpen} onClick={() => (thumbsOpen ? closeThumbs() : setThumbsOpen(true))} />
+              </div>
+            )}
             <PageControls nav={p.view} />
             {search && (
               <div ref={searchButton} class="rd-header__search">
@@ -76,6 +94,7 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
           <IconButton icon="ellipsis" label="Settings" hasPopup="dialog" expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} />
         </div>
       </header>
+      {p.view && thumbs && thumbsOpen && <Thumbnails nav={p.view} source={thumbs} onClose={closeThumbs} />}
       {search && searchOpen && <SearchBar nav={search} input={searchInput} onClose={closeSearch} />}
       <SettingsMenu
         open={menuOpen}

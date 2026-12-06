@@ -175,3 +175,27 @@ html { overflow-y: scroll; }
 .os-bands--search .os-band { background: var(--os-page-search); }
 .os-bands--search-current .os-band { background: var(--os-page-search-current); }
 @media (max-width: 440px) { .rd-search { right: var(--os-space-2); } .rd-search input { width: 150px; } }
+
+/* Thumbnails (Thumbnails.tsx): a panel under the header at the left. On a wide window the pages make room for it, so
+   "Fit" narrows them; on a narrow one it overlays them (and closes after a click). The bottom padding keeps the last
+   thumbnails clear of the player pill. */
+.rd-thumbs {
+  position: fixed; top: 48px; left: 0; bottom: 0; z-index: 19; box-sizing: border-box; width: 160px; overflow-y: auto;
+  padding: var(--os-space-3) 0 112px; background: var(--os-surface); border-right: 1px solid var(--os-border);
+}
+.rd-thumbs ul { display: flex; flex-direction: column; align-items: center; gap: var(--os-space-1); margin: 0; padding: 0; list-style: none; }
+.rd-thumb {
+  display: flex; flex-direction: column; align-items: center; gap: var(--os-space-1); padding: var(--os-space-1) var(--os-space-1) var(--os-space-1);
+  font: inherit; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--os-text-muted); background: transparent;
+  border: 2px solid transparent; border-radius: var(--os-radius-sm); cursor: pointer;
+}
+.rd-thumb:hover { background: var(--os-hover); }
+.rd-thumb:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 1px; }
+.rd-thumb[aria-current="page"] { border-color: var(--os-accent); background: var(--os-reading-band); color: var(--os-text); font-weight: 600; }
+.rd-thumb__img { position: relative; display: block; background: #fff; border-radius: 2px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.rd-thumb__img canvas { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 2px; }
+body.rd-thumbs-open { padding-left: 160px; }
+@media (max-width: 440px) {
+  body.rd-thumbs-open { padding-left: 0; }
+  .rd-thumbs { box-shadow: var(--os-shadow-2); }
+}

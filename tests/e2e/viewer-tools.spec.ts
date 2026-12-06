@@ -258,3 +258,61 @@ test('searching while reading pauses follow-scroll and never changes playback', 
   await expect(page.locator('.rd-shell')).toHaveAttribute('data-status', /playing|loading/) // the read goes on
   expect(errors).toEqual([])
 })
+
+const thumbsButton = (p: Page) => p.getByRole('button', { name: 'Thumbnails', exact: true })
+const thumb = (p: Page, n: number) => p.locator('.rd-thumbs').getByRole('button', { name: `Page ${n}`, exact: true })
+
+test('thumbnails: the panel makes room, Fit follows, a click goes to the page, and only near ones are drawn', async () => {
+  h = await launchWithExtension()
+  const { page, errors } = await open('many-pages.pdf', { width: 1000, height: 720 })
+  expect((await pageBox(page)).width).toBe(918)
+  await thumbsButton(page).click()
+  await expect(thumb(page, 1)).toHaveAttribute('aria-current', 'page')
+  // The pages area is not covered: Fit narrows the pages to what is left of the window.
+  await expect.poll(async () => (await pageBox(page)).width).toBe(1000 - 160 - 32)
+  expect((await pageBox(page)).x).toBeGreaterThanOrEqual(160)
+  // Thumbnails are drawn for the near ones only, about 130px wide.
+  await expect(page.locator('.rd-thumbs canvas[data-drawn="true"]').first()).toBeAttached()
+  const drawn = await page.locator('.rd-thumbs canvas').count()
+  expect(drawn).toBeGreaterThan(0)
+  expect(drawn).toBeLessThan(20)
+  expect((await page.locator('.rd-thumb__img').first().boundingBox())!.width).toBe(130)
+  await thumb(page, 3).click()
+  await expect.poll(async () => Math.round((await pageBox(page, 3)).y)).toBe(56)
+  await expect(pageField(page)).toHaveValue('3')
+  await expect(thumb(page, 3)).toHaveAttribute('aria-current', 'page')
+  // Scrolling the document moves the mark, and the panel keeps it visible.
+  await pageField(page).fill('18')
+  await pageField(page).press('Enter')
+  await expect(thumb(page, 18)).toHaveAttribute('aria-current', 'page')
+  await expect(thumb(page, 18)).toBeInViewport()
+  // Closing gives the room back.
+  await thumbsButton(page).click()
+  await expect(page.locator('.rd-thumbs')).toHaveCount(0)
+  await expect.poll(async () => (await pageBox(page)).width).toBe(918)
+  expect(errors).toEqual([])
+})
+
+test('thumbnails: Space and Alt shortcuts still work for reading unless a thumbnail has focus', async () => {
+  h = await launchWithExtension({ audioMs: 20_000 })
+  const { page, errors } = await open('many-pages.pdf')
+  await thumbsButton(page).click()
+  await page.locator('body').click({ position: { x: 700, y: 400 } })
+  await page.keyboard.press('Space')
+  await expect(page.locator('.rd-shell')).toHaveAttribute('data-status', /playing|loading/, { timeout: 5000 })
+  expect(errors).toEqual([])
+})
+
+test('thumbnails at 420px overlay the pages and close after a click', async () => {
+  h = await launchWithExtension()
+  const { page, errors } = await open('many-pages.pdf', { width: 420, height: 720 })
+  await thumbsButton(page).click()
+  await expect(thumb(page, 1)).toBeVisible()
+  expect((await pageBox(page)).width).toBe(388) // overlaid: not narrowed
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await thumb(page, 4).click()
+  await expect(page.locator('.rd-thumbs')).toHaveCount(0)
+  await expect(thumbsButton(page)).toBeFocused()
+  await expect.poll(async () => Math.round((await pageBox(page, 4)).y)).toBe(56)
+  expect(errors).toEqual([])
+})

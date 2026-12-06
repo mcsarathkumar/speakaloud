@@ -22,6 +22,7 @@ import { PdfPages } from './pdf-pages'
 import { PdfSearch } from './search-bands'
 import { firstSentenceOnPage } from './sentence-map'
 import { SentenceTargets } from './sentence-pointer'
+import { ThumbnailRenderer } from './thumbnail-renderer'
 
 GlobalWorkerOptions.workerSrc = workerSrc
 
@@ -110,12 +111,16 @@ async function main(): Promise<void> {
 
   pages = new PdfPages(pagesEl, doc, targets, follow)
   const paragraphs: PdfParagraph[] = []
+  /** Each page's height over its width, for the thumbnails' room before they are drawn. */
+  const ratios: number[] = []
   const count = Math.min(doc.numPages, MAX_PAGES)
   try {
     for (let n = 1; n <= count; n++) {
       const page = await doc.getPage(n)
       const text = await page.getTextContent()
       pages.add(page, text)
+      const box = page.getViewport({ scale: 1 })
+      ratios[n] = box.height / box.width
       // Marked content is excluded (the default), so item i is text-layer span i.
       paragraphs.push(...groupIntoParagraphs(n, text.items as PdfTextItem[]))
     }
@@ -125,12 +130,14 @@ async function main(): Promise<void> {
   }
   const search = new PdfSearch(pagesEl, pages, paragraphs, follow, () => readingPage)
   const view = pages
+  const renderer = new ThumbnailRenderer(doc)
   show({
     view: {
       pageCount: view.pageCount,
       goToPage: (n) => view.goToPage(n),
       setZoom: (z) => view.setZoom(z),
       onPageInView: (cb) => view.onPageInView(cb),
+      thumbs: { draw: (n, canvas) => renderer.draw(n, canvas), ratio: (n) => ratios[n] ?? 1.3 },
       search: { search: (q) => search.search(q), step: (d) => search.step(d), close: () => search.close() },
     },
   })
