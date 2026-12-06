@@ -48,21 +48,27 @@ export class FollowScroll {
   /** Listens for user scrolling; returns the cleanup. */
   attach(): () => void {
     const w = this.win
-    const user = (): void => this.setManual(true)
+    // The thumbnails panel scrolls itself (its scroll events reach this capturing listener too): not the document.
+    const inPanel = (e: Event): boolean => e.target instanceof Element && e.target.closest('.rd-thumbs') !== null
+    const user = (e?: Event): void => {
+      if (!e || !inPanel(e)) this.setManual(true)
+    }
     const onKey = (e: KeyboardEvent): void => {
+      if (inPanel(e)) return
       if (!SCROLL_KEYS.has(e.key)) return
       // Keys typed in a control that owns them scroll nothing of ours, and a claimed Space (the play/pause shortcut) or
       // one already prevented (the shortcut hook ran first) does not scroll at all: none of them is the user scrolling.
       if (isKeyOwner(e.target) || claimsKey(e) || e.defaultPrevented) return
       user()
     }
-    const onScroll = (): void => {
+    const onScroll = (e: Event): void => {
+      if (inPanel(e)) return
       const t = this.now()
       if (t < this.programmaticUntil) {
         this.programmaticUntil = t + PROGRAMMATIC_MS // our (smooth) scroll is still going
         return
       }
-      user()
+      user(e)
     }
     const onScrollEnd = (): void => {
       this.programmaticUntil = -Infinity

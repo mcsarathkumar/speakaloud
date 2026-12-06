@@ -316,3 +316,18 @@ test('thumbnails at 420px overlay the pages and close after a click', async () =
   await expect.poll(async () => Math.round((await pageBox(page, 4)).y)).toBe(56)
   expect(errors).toEqual([])
 })
+
+test('thumbnails opened by keyboard focus the current thumbnail; by pointer the toggle keeps focus', async () => {
+  h = await launchWithExtension()
+  const { page, errors } = await open('many-pages.pdf')
+  await thumbsButton(page).click()
+  await expect(thumbsButton(page)).toBeFocused()
+  await expect(thumbsButton(page)).toHaveAttribute('aria-controls', 'rd-thumbs')
+  await thumbsButton(page).press('Enter') // closes
+  await expect(page.locator('.rd-thumbs')).toHaveCount(0)
+  await thumbsButton(page).press('Enter') // opens by keyboard
+  await expect(thumb(page, 1)).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(thumbsButton(page)).toBeFocused()
+  expect(errors).toEqual([])
+})

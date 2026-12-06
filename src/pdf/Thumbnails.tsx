@@ -14,18 +14,38 @@ export interface ThumbSource {
 
 /** Thumbnails this far (px) outside the panel's viewport are drawn already. */
 const NEAR = '300px 0px'
+/** How long (ms) the panel leaves its scroll alone after the user's own wheel, pointer or keys in it. */
+const QUIET_MS = 4000
 /** The window width up to which the panel overlays the pages. */
 export const NARROW = '(max-width: 440px)'
 
-export function Thumbnails(p: { nav: Pick<PageNav, 'pageCount' | 'goToPage' | 'onPageInView'>; source: ThumbSource; onClose(): void }): JSX.Element {
+export function Thumbnails(p: { nav: Pick<PageNav, 'pageCount' | 'goToPage' | 'onPageInView'>; source: ThumbSource; onClose(): void; focusCurrent?: boolean }): JSX.Element {
   const { nav, source } = p
   const panel = useRef<HTMLElement>(null)
   const [current, setCurrent] = useState(1)
   useEffect(() => nav.onPageInView(setCurrent), [nav])
 
+  // The user's own wheel, pointer or keys in the panel keep it from scrolling by itself for a while; the same outside it
+  // (the page field, the document) end that, and so does a click on a thumbnail (pick).
+  const quietUntil = useRef(0)
+  useEffect(() => {
+    const note = (e: Event): void => {
+      quietUntil.current = e.target instanceof Node && panel.current?.contains(e.target) ? Date.now() + QUIET_MS : 0
+    }
+    const types = ['wheel', 'pointerdown', 'keydown'] as const
+    for (const t of types) document.addEventListener(t, note, { capture: true, passive: true })
+    return () => {
+      for (const t of types) document.removeEventListener(t, note, { capture: true })
+    }
+  }, [])
+  useEffect(() => {
+    if (p.focusCurrent) panel.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus({ preventScroll: true })
+  }, [])
+
   // The page in view stays visible in the panel.
   useEffect(() => {
     const box = panel.current
+    if (Date.now() < quietUntil.current) return
     const el = box?.querySelector<HTMLElement>('[aria-current="page"]')
     if (!box || !el) return
     const top = el.offsetTop - 12
@@ -66,6 +86,7 @@ export function Thumbnails(p: { nav: Pick<PageNav, 'pageCount' | 'goToPage' | 'o
   }, [source, nav.pageCount])
 
   const pick = (num: number): void => {
+    quietUntil.current = 0
     nav.goToPage(num)
     if (window.matchMedia(NARROW).matches) p.onClose()
   }
@@ -85,7 +106,7 @@ export function Thumbnails(p: { nav: Pick<PageNav, 'pageCount' | 'goToPage' | 'o
 
   const pages = Array.from({ length: nav.pageCount }, (_, i) => i + 1)
   return (
-    <nav ref={panel} class="rd-thumbs" aria-label="Thumbnails" onKeyDown={onKeyDown}>
+    <nav ref={panel} id="rd-thumbs" class="rd-thumbs" aria-label="Thumbnails" onKeyDown={onKeyDown}>
       <ul>
         {pages.map((n) => (
           // Only the page in view is a tab stop: 500 buttons are not 500 Tabs. The arrow keys move between them.

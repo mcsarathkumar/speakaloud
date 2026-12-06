@@ -10,6 +10,8 @@ export interface IconButtonProps {
   /** A button that opens something: aria-haspopup, with `expanded` for whether it is open. */
   hasPopup?: 'dialog'
   expanded?: boolean
+  /** The id of the element this button shows or hides (aria-controls). */
+  controls?: string
   size?: 'sm' | 'md' | 'lg'
   variant?: 'plain' | 'solid' | 'accent'
   id?: string
@@ -29,6 +31,7 @@ export function IconButton(p: IconButtonProps): JSX.Element {
       aria-pressed={p.pressed}
       aria-haspopup={p.hasPopup}
       aria-expanded={p.expanded}
+      aria-controls={p.controls}
       disabled={p.disabled}
       onClick={(e) => { if (!p.disabled) p.onClick(e) }}
     >

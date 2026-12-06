@@ -43,7 +43,7 @@ const nav = {
     return () => {}
   },
 }
-const mount = () => act(() => render(<Thumbnails nav={nav} source={source} onClose={onClose} />, root))
+const mount = (focusCurrent = false) => act(() => render(<Thumbnails nav={nav} source={source} onClose={onClose} focusCurrent={focusCurrent} />, root))
 const io = () => FakeIO.all.at(-1)!
 const button = (n: number) => root.querySelector<HTMLButtonElement>(`button[aria-label="Page ${n}"]`)!
 
@@ -122,21 +122,77 @@ describe('thumbnails panel', () => {
   })
 })
 
+describe('keeping the page in view visible', () => {
+  let sets: number[]
+  beforeEach(() => {
+    sets = []
+    vi.useFakeTimers({ toFake: ['Date'] })
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', { configurable: true, get: () => 100, set: (v: number) => void sets.push(v) })
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollTop
+  })
+  const panel = () => root.querySelector('.rd-thumbs')!
+
+  it('scrolls to the current page on open and when the page in view changes', () => {
+    mount()
+    expect(sets.length).toBe(1)
+    act(() => setCurrent(9))
+    expect(sets.length).toBe(2)
+  })
+
+  it('leaves the panel alone for a few seconds after the user wheels, presses or types in it, then follows again', () => {
+    mount()
+    let next = 10
+    for (const e of [new WheelEvent('wheel', { bubbles: true }), new MouseEvent('pointerdown', { bubbles: true }), new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })]) {
+      sets.length = 0
+      act(() => void panel().dispatchEvent(e))
+      act(() => setCurrent(next++))
+      expect(sets).toEqual([])
+      vi.setSystemTime(Date.now() + 5000)
+      act(() => setCurrent(next++))
+      expect(sets.length).toBe(1)
+    }
+  })
+
+  it('a click on a thumbnail, or a jump from outside the panel, scrolls at once', () => {
+    mount()
+    act(() => void panel().dispatchEvent(new WheelEvent('wheel', { bubbles: true })))
+    sets.length = 0
+    act(() => button(3).click())
+    act(() => setCurrent(3))
+    expect(sets.length).toBe(1)
+    act(() => void panel().dispatchEvent(new WheelEvent('wheel', { bubbles: true })))
+    act(() => void document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))) // the page field
+    sets.length = 0
+    act(() => setCurrent(14))
+    expect(sets.length).toBe(1)
+  })
+
+  it('focuses the current thumbnail when asked (opened by keyboard)', () => {
+    mount(true)
+    expect(document.activeElement).toBe(button(1))
+  })
+})
+
 describe('thumbnail renderer', () => {
   function fakeDoc() {
     const gates: (() => void)[] = []
     const renders: number[] = []
     const cancels: number[] = []
+    const cleaned: number[] = []
     const doc = {
       getPage: vi.fn(async (num: number) => ({
         getViewport: ({ scale }: { scale: number }) => ({ width: 612 * scale, height: 792 * scale }),
+        cleanup: () => void cleaned.push(num),
         render: () => {
           renders.push(num)
           return { promise: new Promise<void>((r) => gates.push(r)), cancel: () => cancels.push(num) }
         },
       })),
     }
-    return { doc: doc as never, gates, renders, cancels }
+    return { doc: doc as never, gates, renders, cancels, cleaned }
   }
   const flush = () => new Promise((r) => setTimeout(r, 0))
 
@@ -169,5 +225,18 @@ describe('thumbnail renderer', () => {
     f.gates[0]!()
     await flush()
     expect(f.renders).toEqual([1, 3])
+  })
+
+  it('cleans the page up once drawn, and when let go of', async () => {
+    const f = fakeDoc()
+    const r = new ThumbnailRenderer(f.doc)
+    const stop = r.draw(1, document.createElement('canvas'))
+    await flush()
+    expect(f.cleaned).toEqual([])
+    f.gates[0]!()
+    await flush()
+    expect(f.cleaned).toEqual([1])
+    stop()
+    expect(f.cleaned).toEqual([1, 1])
   })
 })

@@ -41,6 +41,8 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
   const searchButton = useRef<HTMLDivElement>(null)
   const thumbs = p.view?.thumbs
   const [thumbsOpen, setThumbsOpen] = useState(false)
+  /** Opened from the keyboard (a click without a pointer): focus goes to the current thumbnail. */
+  const [thumbsByKey, setThumbsByKey] = useState(false)
   const thumbsButton = useRef<HTMLDivElement>(null)
   // The pages make room for the panel (viewer.css), so "Fit" follows.
   useEffect(() => {
@@ -79,7 +81,13 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
           <div class="rd-header__tools">
             {thumbs && (
               <div ref={thumbsButton} class="rd-header__thumbs">
-                <IconButton icon="panel-left" label="Thumbnails" pressed={thumbsOpen} onClick={() => (thumbsOpen ? closeThumbs() : setThumbsOpen(true))} />
+                <IconButton icon="panel-left" label="Thumbnails" pressed={thumbsOpen} controls={thumbsOpen ? 'rd-thumbs' : undefined}
+                  onClick={(e) => {
+                    if (thumbsOpen) return closeThumbs()
+                    setThumbsByKey((e as MouseEvent).detail === 0)
+                    setThumbsOpen(true)
+                  }}
+                />
               </div>
             )}
             <PageControls nav={p.view} />
@@ -94,7 +102,7 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
           <IconButton icon="ellipsis" label="Settings" hasPopup="dialog" expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} />
         </div>
       </header>
-      {p.view && thumbs && thumbsOpen && <Thumbnails nav={p.view} source={thumbs} onClose={closeThumbs} />}
+      {p.view && thumbs && thumbsOpen && <Thumbnails nav={p.view} source={thumbs} onClose={closeThumbs} focusCurrent={thumbsByKey} />}
       {search && searchOpen && <SearchBar nav={search} input={searchInput} onClose={closeSearch} />}
       <SettingsMenu
         open={menuOpen}

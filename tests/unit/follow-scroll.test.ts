@@ -67,6 +67,19 @@ describe('FollowScroll', () => {
     expect(f.userScrolled).toBe(true)
   })
 
+  it('wheel, touch, keys and scrolling inside the thumbnails panel are not the document being scrolled', () => {
+    document.body.insertAdjacentHTML('beforeend', '<nav class="rd-thumbs"><ul><li><span id="t">1</span></li></ul></nav>')
+    const t = document.getElementById('t')!
+    t.dispatchEvent(new WheelEvent('wheel', { deltaY: 100, bubbles: true }))
+    t.dispatchEvent(new Event('touchmove', { bubbles: true }))
+    key('PageDown', t)
+    key('ArrowDown', t)
+    document.querySelector('.rd-thumbs')!.dispatchEvent(new Event('scroll')) // the panel's own scroll, seen by the capturing listener
+    expect(f.userScrolled).toBe(false)
+    wheel()
+    expect(f.userScrolled).toBe(true)
+  })
+
   it('scroll events that follow our own scrollIntoView are ignored (until scrollend or the window ends)', () => {
     const el = document.getElementById('s')!
     el.scrollIntoView = vi.fn()
