@@ -187,14 +187,14 @@ The reader view is opened from the rail only, so with **Side player** off a site
 
 ### Show on every site
 
-Off by default. Turning it on makes Chrome ask for access to all sites; decline and nothing changes. When on, the
-on-page controls appear by themselves on web pages that look like an article (Mozilla Readability's quick check, which
-wants some longer paragraphs) and have at least about 150 words to read, in pages you open or reload from then on.
+On by default: the extension asks for access to all sites when you install it, and uses it only to show its controls
+and read the page when you press Play. When on, the on-page controls appear by themselves on web pages that look like an article (Mozilla Readability's quick check, which
+wants some longer paragraphs) and have at least about 150 words to read, in pages you open or reload.
 Nothing is read until you press Play. The check runs once, when the page has loaded. After you close the
 rail, the controls do not come back by themselves until the page is loaded again.
 
-Turning it off keeps the access you granted (the PDF reader may use it), and tabs that already show the controls keep
-them until reloaded. Removing the access in Chrome also turns the mode off.
+Turning it off keeps the access (the PDF reader uses it), and tabs that already show the controls keep them until
+reloaded. Turning it on again needs the access: Chrome asks if you removed it.
 
 ### Other ways to read
 

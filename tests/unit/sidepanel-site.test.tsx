@@ -96,7 +96,7 @@ describe('show on every site', () => {
     perms().request = request
     await mount()
     await click(EVERY)
-    expect(await loadAllSites()).toBe(false)
+    expect(await chrome.storage.local.get('allSites')).toEqual({}) // nothing saved
     expect(checked(EVERY)).toBe('false')
   })
 

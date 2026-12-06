@@ -58,23 +58,23 @@ describe('per-site settings', () => {
 })
 
 describe('the all-sites flag', () => {
-  it('is off by default, kept in local storage, and its changes are reported', async () => {
-    expect(await loadAllSites()).toBe(false)
+  it('is on by default, kept in local storage, and its changes are reported', async () => {
+    expect(await loadAllSites()).toBe(true)
     const cb = vi.fn()
     const off = onAllSitesChanged(cb)
-    await saveAllSites(true)
-    expect(await chrome.storage.local.get(null)).toEqual({ allSites: true })
-    expect(await stored()).toEqual({})
-    expect(await loadAllSites()).toBe(true)
     await saveAllSites(false)
-    expect(cb.mock.calls).toEqual([[true], [false]])
-    off()
+    expect(await chrome.storage.local.get(null)).toEqual({ allSites: false })
+    expect(await stored()).toEqual({})
+    expect(await loadAllSites()).toBe(false)
     await saveAllSites(true)
+    expect(cb.mock.calls).toEqual([[false], [true]])
+    off()
+    await saveAllSites(false)
     expect(cb).toHaveBeenCalledTimes(2)
   })
 
-  it('anything but true is off', async () => {
-    await chrome.storage.local.set({ allSites: 'yes' })
-    expect(await loadAllSites()).toBe(false)
+  it('only an explicit false is off', async () => {
+    await chrome.storage.local.set({ allSites: 'no' })
+    expect(await loadAllSites()).toBe(true)
   })
 })

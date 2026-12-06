@@ -135,21 +135,6 @@ test.describe('PDFs the viewer cannot read', () => {
     expect(errors).toEqual([])
   })
 
-  test('a file:// PDF without the file:///* permission asks for it (not the file-URL toggle)', async () => {
-    h = await launchWithExtension()
-    const allowed = await h.sw.evaluate(() => chrome.extension.isAllowedFileSchemeAccess())
-    test.skip(!allowed, 'This Chrome does not report "Allow access to file URLs" on for a --load-extension extension')
-    expect(await h.sw.evaluate(() => chrome.permissions.contains({ origins: ['file:///*'] }))).toBe(false)
-    const { page, errors } = await openViewer(FILE_PDF)
-    const notice = page.locator('.pdf-notice[data-notice-kind="file-permission"]')
-    await expect(notice).toContainText('openspeech_phonon needs permission to read local files.')
-    await expect(notice.getByRole('button', { name: 'Allow access to local files' })).toBeVisible()
-    await expect(notice).not.toContainText('Allow access to file URLs')
-    await expect(notice.locator('small')).toContainText('XHR failed')
-    await expect(mainButton(page)).toBeDisabled()
-    expect(errors).toEqual([])
-  })
-
   test('a file:// PDF opens and is read once file:///* is granted (patched copy of dist/)', async () => {
     h = await launchWithExtension({ audioMs: 2500 }, undefined, { extraHostPermissions: ['file:///*'] })
     const allowed = await h.sw.evaluate(() => chrome.extension.isAllowedFileSchemeAccess())

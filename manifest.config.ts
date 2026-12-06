@@ -24,8 +24,8 @@ export default defineManifest({
   options_ui: { page: 'src/options/index.html', open_in_tab: true },
   background: { service_worker: 'src/background/index.ts', type: 'module' },
   permissions: ['activeTab', 'scripting', 'storage', 'contextMenus', 'offscreen', 'sidePanel'],
-  host_permissions: ['http://localhost/*', 'http://127.0.0.1/*'],
-  optional_host_permissions: ['<all_urls>'],
+  // All sites by default: the on-page layer is registered for every http(s) page (background/all-sites.ts).
+  host_permissions: ['<all_urls>'],
   commands: {
     'toggle-play': {
       suggested_key: { default: 'Alt+A' },

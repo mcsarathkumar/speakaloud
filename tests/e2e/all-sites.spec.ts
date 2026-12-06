@@ -1,5 +1,4 @@
-// All-sites mode and the per-site switches. Playwright cannot accept Chrome's permission prompt, so the optional
-// <all_urls> permission is granted by patching a copy of the manifest.
+// All-sites mode (on by default, with the manifest's <all_urls> host permission) and the per-site switches.
 import { expect, test, type Page } from '@playwright/test'
 import { launchWithExtension } from './fixtures'
 
@@ -23,21 +22,18 @@ async function panelFor(url: string): Promise<Page> {
   return panel
 }
 
-test('"Show on every site" shows the layer on long pages only; the site switches apply live', async () => {
-  h = await launchWithExtension(undefined, undefined, { extraHostPermissions: ['<all_urls>'] })
+test('by default the layer shows on long pages only; the site switches apply live', async () => {
+  h = await launchWithExtension()
   const page = await h.context.newPage()
   const errors: Error[] = []
   page.on('pageerror', (e) => errors.push(e))
   const url = h.pageUrl('long-article.html')
   await page.goto(url)
-  expect(await registered()).toEqual([])
+  await expect.poll(registered).toEqual(['openspeech-all'])
 
   const panel = await panelFor(url)
   const every = panel.getByRole('switch', { name: /^Show on every site/ })
-  await expect(every).toHaveAttribute('aria-checked', 'false')
-  await every.click()
   await expect(every).toHaveAttribute('aria-checked', 'true')
-  await expect.poll(registered).toEqual(['openspeech-all'])
 
   // No activation of any kind: the reload alone brings the rail and the bar, and reads nothing.
   await page.bringToFront()
@@ -82,9 +78,9 @@ test('"Show on every site" shows the layer on long pages only; the site switches
   expect(errors).toEqual([])
 })
 
-test('the flag without the <all_urls> permission registers nothing', async () => {
+test('with the flag turned off nothing is registered and no layer shows', async () => {
   h = await launchWithExtension()
-  await h.sw.evaluate(() => chrome.storage.local.set({ allSites: true }))
+  await h.sw.evaluate(() => chrome.storage.local.set({ allSites: false }))
   const page = await h.context.newPage()
   await page.goto(h.pageUrl('long-article.html'))
   await page.waitForTimeout(1500)

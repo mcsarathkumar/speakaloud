@@ -10,7 +10,7 @@ export interface SiteSettings {
 
 export const DEFAULT_SITE: SiteSettings = { sidePlayer: true, listeningBar: true, paragraphPlay: true }
 
-/** The permission all-sites mode needs (the manifest's optional host permission). */
+/** The permission all-sites mode needs (the manifest's host permission). */
 export const ALL_URLS = '<all_urls>'
 export const ALL_SITES_KEY = 'allSites'
 
@@ -55,9 +55,9 @@ export function onSiteChanged(origin: string, cb: (s: SiteSettings) => void): ()
   return onKeyChanged('sync', siteKey(origin), (v) => cb(sanitise(v)))
 }
 
-/** Whether the user asked for the layer on every site. It only takes effect with the ALL_URLS permission. */
+/** Whether the layer is on for every site: yes until the user turns it off. It also needs the ALL_URLS permission. */
 export async function loadAllSites(): Promise<boolean> {
-  return (await chrome.storage.local.get(ALL_SITES_KEY))[ALL_SITES_KEY] === true
+  return (await chrome.storage.local.get(ALL_SITES_KEY))[ALL_SITES_KEY] !== false
 }
 
 export function saveAllSites(on: boolean): Promise<void> {
@@ -65,5 +65,5 @@ export function saveAllSites(on: boolean): Promise<void> {
 }
 
 export function onAllSitesChanged(cb: (on: boolean) => void): () => void {
-  return onKeyChanged('local', ALL_SITES_KEY, (v) => cb(v === true))
+  return onKeyChanged('local', ALL_SITES_KEY, (v) => cb(v !== false))
 }
