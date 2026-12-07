@@ -127,7 +127,7 @@ describe('keeping the page in view visible', () => {
   beforeEach(() => {
     sets = []
     vi.useFakeTimers({ toFake: ['Date'] })
-    Object.defineProperty(HTMLElement.prototype, 'scrollTop', { configurable: true, get: () => 100, set: (v: number) => void sets.push(v) })
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', { configurable: true, get: () => 100, set: (v: number) => { sets.push(v) } })
   })
   afterEach(() => {
     vi.useRealTimers()

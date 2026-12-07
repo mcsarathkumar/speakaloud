@@ -88,7 +88,7 @@ class FakePlayer implements Player {
   pause(): void { this.pauses++ }
   resume(): void { this.resumes++ }
   setRate(rate: number): void { this.rates.push(rate) }
-  stop(): void { this.stops++; for (const p of this.plays) this.stopResolvesEnded ? p.finish() : p.abort() }
+  stop(): void { this.stops++; for (const p of this.plays) { if (this.stopResolvesEnded) p.finish(); else p.abort() } }
   last(): PlayRec { const p = this.plays.at(-1); if (!p) throw new Error('nothing played'); return p }
   labels(): string[] { return this.plays.map((p) => p.label) }
 }

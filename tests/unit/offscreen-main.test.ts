@@ -101,7 +101,6 @@ describe('offscreen cmd/configure', () => {
 
 describe('offscreen cmd/read', () => {
   const items = ['One.', 'Two.', 'Three.', 'Four.'].map((text, id) => ({ id, text, paragraph: id }))
-  const sentMessages = () => (chrome.runtime.sendMessage as unknown as { mock: { calls: [{ type: string }][] } }).mock.calls.map((c) => c[0])
 
   it('without paused it plays from startIndex as before', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => new Promise<Response>(() => {}))

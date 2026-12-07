@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "import", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
+    "import/no-cycle": "error",
+    "max-lines": ["error", { "max": 350, "skipBlankLines": true, "skipComments": true }],
+    "unicorn/no-useless-spread": "off"
+  },
+  "overrides": [
+    {
+      "files": ["src/shared/**"],
+      "rules": { "no-restricted-imports": ["error", { "patterns": [{ "group": ["**/ui-kit/**", "**/ui/**", "**/reader/**", "**/formats/**", "**/viewers/**", "**/library/**", "**/background/**", "**/sidepanel/**", "**/content/**", "**/text/**", "**/ollama/**", "**/offscreen/**", "**/options/**"], "message": "shared/ imports nothing above it." }] }] }
+    },
+    {
+      "files": ["src/reader/**"],
+      "rules": { "no-restricted-imports": ["error", { "patterns": [{ "group": ["**/formats/**", "**/viewers/**"], "message": "The shared reader knows no file format: see docs/ARCHITECTURE.md." }] }] }
+    },
+    {
+      "files": ["src/formats/**"],
+      "rules": { "no-restricted-imports": ["error", { "patterns": [{ "group": ["**/viewers/**", "**/background/**", "**/sidepanel/**", "**/content/**"], "message": "A format only reads files." }] }] }
+    },
+    { "files": ["tests/**", "proxy/*.test.mjs"], "rules": { "max-lines": "off" } }
+  ],
+  "ignorePatterns": ["dist", "node_modules", "docs", "test-results"]
+}

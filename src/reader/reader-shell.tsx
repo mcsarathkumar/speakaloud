@@ -190,7 +190,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     hostRef.current?.querySelector<HTMLElement>(sel)?.focus()
   }, [closed])
 
-  const clickRef = useRef((i: number) => {})
+  const clickRef = useRef<(i: number) => void>(() => {})
   clickRef.current = (i: number) => {
     follow.resume()
     if (isLoaded(stateRef.current)) send({ type: 'cmd/jump', index: i })

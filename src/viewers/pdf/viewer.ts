@@ -8,6 +8,7 @@ import '../../ui-kit/components.css'
 import '../../reader/reader.css'
 import '../../reader/viewer.css'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
+// oxlint-disable-next-line import/default -- Vite's ?url import is the file's address
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom } from '../../formats/pdf/pdf-errors'
 import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from '../../formats/pdf/file-access'

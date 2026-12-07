@@ -28,7 +28,6 @@ const COMFORT = { top: 0.2, bottom: 0.8 }
 
 export function createReaderControl(deps: ReaderControlDeps) {
   const { win, host, shadow } = deps
-  const doc = win.document
   let open = false
   let follow: FollowScroll | null = null
   let detach: (() => void) | null = null

@@ -678,7 +678,7 @@ describe('ReaderShell: Auto-Play', () => {
 
   it('waits for the snapshot reply', async () => {
     await saved({ autoPlay: true })
-    let reply = (_: unknown) => {}
+    let reply: (value: unknown) => void = () => {}
     const send = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>
     send.mockImplementation((m: { type: string }) => {
       sent.push(m)
@@ -693,7 +693,7 @@ describe('ReaderShell: Auto-Play', () => {
 
   it('Play pressed before the snapshot reply is the only read', async () => {
     await saved({ autoPlay: true })
-    let reply = (_: unknown) => {}
+    let reply: (value: unknown) => void = () => {}
     const send = chrome.runtime.sendMessage as unknown as ReturnType<typeof vi.fn>
     send.mockImplementation((m: { type: string }) => {
       sent.push(m)

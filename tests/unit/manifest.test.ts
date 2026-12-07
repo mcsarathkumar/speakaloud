@@ -2,7 +2,10 @@ import { describe, expect, test } from 'vitest'
 import manifest from '../../manifest.config'
 
 // defineManifest may wrap a function; resolve to a plain object for inspection.
-const m: any = typeof manifest === 'function' ? (manifest as any)({ mode: 'test', command: 'build' }) : manifest
+const resolve = manifest as unknown as ((env: { mode: string; command: string }) => unknown) | object
+const m = (typeof resolve === 'function' ? resolve({ mode: 'test', command: 'build' }) : resolve) as Required<Omit<chrome.runtime.ManifestV3, 'commands'>> & {
+  commands: Record<string, { suggested_key: { default: string }; description?: string }>
+}
 
 describe('manifest', () => {
   test('permissions match the spec exactly', () => {
