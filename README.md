@@ -284,6 +284,14 @@ The PDF viewer is a themed reader. What is listed here is what exists.
   you resize it. The browser's own zoom (Cmd/Ctrl + and -) enlarges the whole reader, pages included; a page wider
   than the window then scrolls sideways.
 
+### Resume where you stopped
+
+The viewer remembers the page and sentence you last **listened** to in each PDF. Open the file again (or reload the
+tab or the extension) and it scrolls there and highlights it; Play carries on from that sentence. Scrolling around
+does not move the saved place, and if that sentence is off screen when you press Play, reading starts at the page you
+are looking at. The file is recognised by its content, so renaming or moving it keeps the place. Only the page and
+sentence numbers are stored, in this browser; removing the extension forgets them.
+
 ### Search in the file
 
 Press the search button in the header, or **Cmd+F** (macOS) / **Ctrl+F** (Windows, Linux), to open the search bar. It

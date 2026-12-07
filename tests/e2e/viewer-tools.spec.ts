@@ -364,3 +364,67 @@ test('browser zoom magnifies the page: "Fit" does not shrink it back', async () 
   await expect.poll(cssWidth).toBe(918)
   expect(errors).toEqual([])
 })
+
+const viewerUrl = (fixture: string) =>
+  `chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`
+const play = (p: Page) => p.locator('.rd-pill__main button')
+const next = (p: Page) => p.getByRole('button', { name: 'Next sentence' })
+
+/** Listens from page 3 of long.pdf (from sentence 20) up to sentence 22. */
+async function listenOnPage3(page: Page): Promise<void> {
+  await pageField(page).fill('3')
+  await pageField(page).press('Enter')
+  await play(page).click()
+  await expect.poll(() => pdfBandText(page), { timeout: 5000 }).toContain('Sentence 20')
+  await next(page).click()
+  await next(page).click()
+  await expect.poll(() => pdfBandText(page), { timeout: 5000 }).toContain('Sentence 22')
+}
+
+test('a reopened PDF goes back to the sentence last listened to, and Play starts there', async () => {
+  h = await launchWithExtension({ audioMs: 20_000 })
+  const first = await open('long.pdf')
+  await listenOnPage3(first.page)
+  await first.page.close()
+
+  const page = await h.context.newPage()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(viewerUrl('long.pdf'))
+  await expect.poll(() => pdfBandText(page), { timeout: 10_000 }).toContain('Sentence 22')
+  await expect(page.locator('.os-bands--reading .os-band').first()).toBeInViewport()
+  await expect(pageField(page)).toHaveValue('3')
+  await play(page).click()
+  await next(page).click()
+  await expect.poll(() => pdfBandText(page), { timeout: 5000 }).toContain('Sentence 23')
+
+  // A reload does the same, and scrolling elsewhere never moves the saved place: Play starts where you are looking.
+  await page.reload()
+  await expect.poll(() => pdfBandText(page), { timeout: 10_000 }).toContain('Sentence 23')
+  await pageField(page).fill('1')
+  await pageField(page).press('Enter')
+  await page.reload()
+  await expect.poll(() => pdfBandText(page), { timeout: 10_000 }).toContain('Sentence 23')
+  await pageField(page).fill('1')
+  await pageField(page).press('Enter')
+  await play(page).click()
+  await expect.poll(() => pdfBandText(page), { timeout: 5000 }).toContain('Sentence 0 ')
+
+  // Another PDF has its own place: it opens at the top.
+  const other = await open('shared-line.pdf')
+  await expect(other.page.locator('.os-bands--reading .os-band')).toHaveCount(0)
+  expect(await other.page.evaluate(() => scrollY)).toBe(0)
+  expect(first.errors).toEqual([])
+})
+
+test('with Auto-Play on, a reopened PDF starts reading at the saved sentence', async () => {
+  h = await launchWithExtension({ audioMs: 20_000 })
+  const first = await open('long.pdf')
+  await listenOnPage3(first.page)
+  await first.page.close()
+  await h.setSettings({ autoPlay: true })
+  const page = await h.context.newPage()
+  await page.setViewportSize({ width: 1280, height: 720 })
+  await page.goto(viewerUrl('long.pdf'))
+  await expect(page.locator('.rd-shell')).toHaveAttribute('data-position', '23 / 40', { timeout: 10_000 })
+  await expect.poll(() => pdfBandText(page)).toContain('Sentence 22')
+})

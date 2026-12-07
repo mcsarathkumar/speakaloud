@@ -19,6 +19,8 @@ import { buildPdfItems, type PdfSentenceSpan } from './pdf-items'
 import { renderShell, type ReaderShellProps } from './reader-shell'
 import { FollowScroll } from './follow-scroll'
 import { PdfPages } from './pdf-pages'
+import { loadPosition, positionOf, savePosition, sentenceFor } from './last-position'
+import { headerBottom } from './page-scroll'
 import { PdfSearch } from './search-bands'
 import { firstSentenceOnPage } from './sentence-map'
 import { SentenceTargets } from './sentence-pointer'
@@ -61,6 +63,26 @@ async function main(): Promise<void> {
   let spans: PdfSentenceSpan[] = []
   /** The page of the sentence being read (search starts from it); null when nothing is. */
   let readingPage: number | null = null
+  let sentences = 0
+  /** Names this document in storage (last-position.ts); null until it is open. */
+  let docId: string | null = null
+  /** The sentence listening is at, or was when the file was last open. */
+  let last: number | null = null
+  /** Keeps the place for next time: only listening moves it, never scrolling. */
+  const remember = (index: number): void => {
+    last = index
+    const pos = positionOf(spans, index)
+    if (docId && pos) void savePosition(docId, pos)
+  }
+  /** Where sentence `index` begins on its page; undefined until that page's text is rendered. */
+  const startOf = (index: number): HTMLElement | undefined => {
+    const span = spans[index]
+    return span && pages?.textDivsOf(span.page)?.[span.itemIndexes[0]!]
+  }
+  const onScreen = (index: number): boolean => {
+    const r = startOf(index)?.getBoundingClientRect()
+    return !!r && r.bottom > headerBottom() && r.top < window.innerHeight
+  }
   const targets = new SentenceTargets()
   const follow = new FollowScroll()
   const props: ReaderShellProps = {
@@ -69,14 +91,16 @@ async function main(): Promise<void> {
     items: null,
     notice: { kind: 'loading', message: 'Opening the PDF…' },
     localState: null,
-    // Play (and Alt+A) starts at the first sentence of the first page in view, under the fixed header.
+    // Play (and Alt+A) goes back to where listening was while that is on screen (but not to the document's very last
+    // sentence, where a finished read stops); else it starts at the first sentence of the first page in view.
     startIndexForPlay: () => {
       if (!pages) return 0
-      const top = document.querySelector('.rd-header')?.getBoundingClientRect().bottom ?? 0
-      return firstSentenceOnPage(spans, pages.firstVisiblePage(top))
+      if (last !== null && last < sentences - 1 && onScreen(last)) return last
+      return firstSentenceOnPage(spans, pages.firstVisiblePage(headerBottom()))
     },
     onSentence: (index, s, follows) => {
       readingPage = spans[index]?.page ?? null
+      remember(index)
       void pages?.highlight(index, spans[index], s, follows)
     },
     onIdle: () => {
@@ -154,6 +178,7 @@ async function main(): Promise<void> {
   })
   const built = buildPdfItems(paragraphs)
   spans = built.spans
+  sentences = built.items.length
   targets.setSpans(spans)
   if (built.items.length === 0) {
     // No text at all: say so in this tab's own shell, without starting the reader (Review Focus 2). Nothing is
@@ -162,6 +187,19 @@ async function main(): Promise<void> {
     const state = errorState(await loadSettings(), NO_TEXT_MESSAGE)
     show({ notice: { kind: 'no-text', message: NO_TEXT_MESSAGE }, localState: state })
     return
+  }
+  // Before the items are shown, so that Auto-Play starts from the restored place too. The page count is part of the
+  // name because PDFs without their own ID can share a fingerprint.
+  docId = `${doc.fingerprints[0]}:${doc.numPages}`
+  const stored = await loadPosition(docId)
+  // A sentence of a read this tab already has (reported while the file was loading) comes before the stored place.
+  const at = last ?? (stored && sentenceFor(spans, stored))
+  if (at !== null) {
+    last = at
+    await view.highlight(at, spans[at], { ...(await loadSettings()), highlight: true }, false)
+    // At once, not smoothly: Auto-Play looks at what is on screen as soon as the items are shown.
+    follow.expectOwnScroll()
+    startOf(at)?.scrollIntoView({ block: 'center', behavior: 'instant' })
   }
   const more = doc.numPages > MAX_PAGES ? ` Only the first ${MAX_PAGES} of ${doc.numPages} pages are read.` : ''
   show({ items: built.items, notice: more ? { kind: 'partial', message: more.trim() } : null })
