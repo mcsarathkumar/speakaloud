@@ -7,7 +7,7 @@ export const PDF_VIEWER = 'src/viewers/pdf/viewer.html'
 export const BOOK_VIEWER = 'src/viewers/book/viewer.html'
 export const READER_PAGES = [PDF_VIEWER, BOOK_VIEWER]
 
-export type BookFormat = 'epub' | 'txt' | 'markdown'
+export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx'
 export type Format = 'pdf' | BookFormat
 
 export const FORMATS: Record<Format, { extensions: string[]; page: string }> = {
@@ -15,6 +15,7 @@ export const FORMATS: Record<Format, { extensions: string[]; page: string }> = {
   epub: { extensions: ['.epub'], page: BOOK_VIEWER },
   txt: { extensions: ['.txt'], page: BOOK_VIEWER },
   markdown: { extensions: ['.md', '.markdown'], page: BOOK_VIEWER },
+  docx: { extensions: ['.docx', '.docm', '.dotx'], page: BOOK_VIEWER },
 }
 
 /** What the file picker offers. */
@@ -30,6 +31,10 @@ export function formatOf(name: string): Format | null {
   const lower = bookName(name).toLowerCase()
   return (Object.keys(FORMATS) as Format[]).find((id) => FORMATS[id].extensions.some((e) => lower.endsWith(e))) ?? null
 }
+
+/** What to say about a file the reader does not open, when there is something more useful than the list. */
+export const refusal = (name: string): string | null =>
+  /\.(doc|dot)$/i.test(name) ? 'Old .doc files cannot be read: open it in Word (or Pages) and save it as .docx.' : null
 
 /** The reader page of a file, or null when the reader does not open it. */
 export function readerFor(name: string): string | null {

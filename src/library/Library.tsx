@@ -6,7 +6,7 @@ import { useSettings } from '../ui/hooks'
 import { IconButton } from '../ui-kit/components'
 import { applyTheme } from '../ui-kit/theme'
 import { keepBook, listBooks, removeBook, type Book } from './book-store'
-import { ACCEPT, readerFor } from '../formats/registry'
+import { ACCEPT, readerFor, refusal } from '../formats/registry'
 
 const bookUrl = (reader: string, id: string): string => `${chrome.runtime.getURL(reader)}?book=${id}`
 
@@ -31,7 +31,7 @@ export function Library(): JSX.Element {
   const open = async (file: File | undefined): Promise<void> => {
     if (!file) return
     const reader = readerFor(file.name)
-    if (!reader) return setProblem(`"${file.name}" is not a file the reader opens (${ACCEPT.replaceAll(',', ', ')}).`)
+    if (!reader) return setProblem(refusal(file.name) ?? `"${file.name}" is not a file the reader opens (${ACCEPT.replaceAll(',', ', ')}).`)
     setProblem(null)
     try {
       location.assign(bookUrl(reader, await keepBook(file)))

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { KEPT_BOOKS, toForget } from '../../src/library/book-store'
-import { bookName, readerFor } from '../../src/formats/registry'
+import { bookName, readerFor, refusal } from '../../src/formats/registry'
 import { LIBRARY_PATH, openReader } from '../../src/library/open-reader'
 
 describe('readerFor', () => {
@@ -8,6 +8,9 @@ describe('readerFor', () => {
     expect(readerFor('Book.PDF')).toBe('src/viewers/pdf/viewer.html')
     expect(readerFor('notes.TXT')).toBe('src/viewers/book/viewer.html')
     expect(readerFor('photo.png')).toBeNull()
+    expect(readerFor('old.doc')).toBeNull()
+    expect(refusal('old.doc')).toContain('save it as .docx')
+    expect(refusal('new.docx')).toBeNull()
     expect(readerFor('pdf')).toBeNull()
   })
 
