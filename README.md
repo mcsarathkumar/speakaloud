@@ -131,8 +131,21 @@ Nothing is read until you press Play (in the panel, the rail or the **Listen** b
 ### The reader's home page
 
 **Open reader**, at the top of the side panel or in the toolbar icon's right-click menu, opens the extension's own
-page. **Open file** (or drop a file on the page) reads a PDF from your computer; no "Allow access to file URLs" is
+page. **Open file** (or drop a file on the page) reads a PDF or an EPUB book from your computer; no "Allow access to file URLs" is
 needed this way. The last 10 files you opened are listed under **Recent**, with a button to remove each.
+
+### EPUB books
+
+Open an `.epub` from the reader's home page. The chapters are one scrolling page in the reader's own light or dark
+typography (the book's styling is not used), with the same player, voices, speed, highlight, click to listen, auto-play,
+cursor colour, shortcuts and search as the PDF reader. The differences:
+
+- The page field is a **chapter** field, and the thumbnails button shows the book's **contents**.
+- The slider changes the **text size** (50 to 300%); **Reset** goes back to 100%.
+- A book resumes at the chapter and sentence you last listened to.
+
+Copy-protected (DRM) books cannot be read, and neither can the folder-shaped `.epub` that Apple Books keeps. A book is
+treated as untrusted: none of its scripts, styles, frames or web addresses are used, only its text and pictures.
 
 ### Side panel
 
@@ -415,11 +428,14 @@ Limits of the PDF reader:
   read survive Chrome closing the audio document.
 - Files opened from the reader's home page are **copied into the extension's own storage** (IndexedDB) so they can be
   opened again: the last 10, each removable from the list; removing the extension deletes them all. For each PDF you
-  listen to, the page and sentence reached are kept (`chrome.storage.local`), to resume there. Nothing else is stored.
+  listen to, and each book, the page (or chapter) and sentence reached are kept (`chrome.storage.local`), to resume there. Nothing else is stored.
 - The optional proxy stores audio on disk only if you pass `--cache-dir` (see above). It never logs the text.
 
 ## Limitations (v1)
 
+- The Phonon voices speak English. Text in another script (Tamil, for example) is shown correctly, but what is spoken
+  is not that language.
+- An EPUB's footnotes are shown but not read, and a scanned book with page numbers in its text has them read out.
 - The current-word box is an estimate on web pages too: Phonon gives no word timings.
 - Text extraction targets the main article, and results vary on layout-heavy pages and web apps. On a page without a
   `<main>`, a lone `<article>` is taken for the content even if it is only a teaser. Some footnote markers (a
@@ -516,7 +532,9 @@ src/offscreen/        audio document: playback controller and <audio> engine
 src/content/          content script: extraction and the on-page controls
 src/text/             article extraction and sentence segmentation
 src/ollama/           Ollama client and per-OS fix messages
-src/pdf/              PDF viewer (PDF.js)
+src/pdf/              PDF viewer (PDF.js) and the reader shell both readers use
+src/epub/             EPUB reader: unzip, chapters, safe rendering
+src/library/          the reader's home page and recent books
 src/sidepanel/ src/options/ extension pages
 src/reader/ src/ui/ src/ui-kit/  shared player and UI
 proxy/                optional localhost proxy (standalone Node)
