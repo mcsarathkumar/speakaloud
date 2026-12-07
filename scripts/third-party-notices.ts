@@ -4,7 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import path from 'node:path'
 
 /** Runtime dependencies bundled into dist/ (package.json "dependencies"). */
-export const BUNDLED = ['@mozilla/readability', 'lucide-preact', 'pdfjs-dist', 'preact']
+export const BUNDLED = ['@mozilla/readability', 'lucide-preact', 'marked', 'pdfjs-dist', 'preact']
 
 export function writeThirdPartyNotices(o: { root: string; outDir: string; packages?: string[] }): void {
   const packages = o.packages ?? BUNDLED

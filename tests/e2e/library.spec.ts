@@ -27,7 +27,7 @@ test('a file opened from the home page is read, listed under Recent, opened agai
   page.on('pageerror', (e) => errors.push(e))
   await page.goto(home())
 
-  await page.locator('input[type="file"]').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('x') })
+  await page.locator('input[type="file"]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from('x') })
   await expect(page.getByRole('alert')).toContainText('not a file the reader opens')
 
   await choose(page, pdf('My book.pdf'))

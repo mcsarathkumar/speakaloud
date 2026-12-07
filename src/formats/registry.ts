@@ -7,12 +7,14 @@ export const PDF_VIEWER = 'src/viewers/pdf/viewer.html'
 export const BOOK_VIEWER = 'src/viewers/book/viewer.html'
 export const READER_PAGES = [PDF_VIEWER, BOOK_VIEWER]
 
-export type BookFormat = 'epub'
+export type BookFormat = 'epub' | 'txt' | 'markdown'
 export type Format = 'pdf' | BookFormat
 
 export const FORMATS: Record<Format, { extensions: string[]; page: string }> = {
   pdf: { extensions: ['.pdf'], page: PDF_VIEWER },
   epub: { extensions: ['.epub'], page: BOOK_VIEWER },
+  txt: { extensions: ['.txt'], page: BOOK_VIEWER },
+  markdown: { extensions: ['.md', '.markdown'], page: BOOK_VIEWER },
 }
 
 /** What the file picker offers. */

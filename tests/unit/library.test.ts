@@ -6,7 +6,8 @@ import { LIBRARY_PATH, openReader } from '../../src/library/open-reader'
 describe('readerFor', () => {
   it('names the reader page by the file name, whatever its case', () => {
     expect(readerFor('Book.PDF')).toBe('src/viewers/pdf/viewer.html')
-    expect(readerFor('notes.txt')).toBeNull()
+    expect(readerFor('notes.TXT')).toBe('src/viewers/book/viewer.html')
+    expect(readerFor('photo.png')).toBeNull()
     expect(readerFor('pdf')).toBeNull()
   })
 

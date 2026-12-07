@@ -4,4 +4,6 @@ import type { LoadBook } from '../../formats/types'
 
 export const LOADERS: Record<BookFormat, () => Promise<LoadBook>> = {
   epub: async () => (await import('../../formats/epub')).load,
+  txt: async () => (await import('../../formats/txt')).load,
+  markdown: async () => (await import('../../formats/markdown')).load,
 }
