@@ -22,7 +22,9 @@ async function open(fixture: string, size = { width: 1280, height: 720 }): Promi
   return { page, errors }
 }
 
-const zoom = (p: Page) => p.getByRole('combobox', { name: 'Zoom' })
+const zoom = (p: Page) => p.getByRole('slider', { name: 'Zoom' })
+const zoomTo = (p: Page, value: string) =>
+  value === 'fit' ? p.getByRole('button', { name: 'Fit to width' }).click() : zoom(p).fill(value)
 const pageField = (p: Page) => p.getByRole('textbox', { name: 'Page' })
 const pageBox = async (p: Page, n = 1) => (await p.locator(`.os-page[data-page="${n}"]`).boundingBox())!
 
@@ -30,10 +32,10 @@ test('zoom 200 doubles the page width over 100, and Fit follows the window', asy
   h = await launchWithExtension()
   const { page, errors } = await open('text.pdf')
   expect((await pageBox(page)).width).toBe(918) // Fit on a wide window: 1.5, as before
-  await zoom(page).selectOption('100')
+  await zoomTo(page, '100')
   const at100 = (await pageBox(page)).width
   expect(at100).toBe(816)
-  await zoom(page).selectOption('200')
+  await zoomTo(page, '200')
   expect((await pageBox(page)).width).toBe(at100 * 2)
   await expect(page.locator('.os-page[data-page="1"] canvas')).toHaveJSProperty('style.width', `${at100 * 2}px`)
   // The text layer grew with the page.
@@ -47,7 +49,7 @@ test('zoom 200 doubles the page width over 100, and Fit follows the window', asy
   const wide = await pageBox(page)
   expect(await page.evaluate(() => document.documentElement.clientWidth) - (wide.x + wide.width)).toBeCloseTo(16, 0)
 
-  await zoom(page).selectOption('fit')
+  await zoomTo(page, 'fit')
   await page.setViewportSize({ width: 420, height: 720 })
   await expect.poll(async () => (await pageBox(page)).width).toBe(388)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
@@ -65,7 +67,7 @@ test('zooming mid-read keeps the reading band on its sentence, on screen', async
   const sentence = 'Bravo is the second one.'
   await expect.poll(() => pdfBandText(page), { timeout: 5000 }).toBe(sentence)
   for (const value of ['200', '50', 'fit']) {
-    await zoom(page).selectOption(value)
+    await zoomTo(page, value)
     // At 50% the band's 4px padding reaches the previous sentence's period.
     await expect.poll(() => pdfBandText(page), { timeout: 5000 }).toMatch(/^(\. )?Bravo is the second one\.$/)
     await expect(page.locator('.os-bands--reading .os-band').first()).toBeInViewport()
@@ -90,7 +92,7 @@ test('zooming in while reading far down a page brings the sentence back on scree
       if (document.querySelector('.rd-scroll-to')) w.__offered = true
     }).observe(document.body, { childList: true, subtree: true })
   })
-  await zoom(page).selectOption('200')
+  await zoomTo(page, '200')
   await expect(band).toBeInViewport()
   await expect.poll(() => pdfBandText(page)).toContain('Sentence 6')
   await page.waitForTimeout(1500)
@@ -134,7 +136,7 @@ test('the page field goes to a page and shows the page in view', async () => {
   await pageField(page).fill('3')
   await pageField(page).press('Enter')
   // Zooming keeps that page at the top.
-  await zoom(page).selectOption('50')
+  await zoomTo(page, '50')
   await expect.poll(async () => Math.round((await pageBox(page, 3)).y)).toBe(56)
   await expect(pageField(page)).toHaveValue('3')
   // The last page cannot reach the top; the field still names it. Scrolling then updates the field.
@@ -233,9 +235,10 @@ test('Ctrl/Cmd+F opens the search, Space types in it, and zooming keeps the matc
   const text = await matchText(page, 'search-current')
   expect(text).toMatch(/is the/)
   for (const value of ['200', '50', 'fit']) {
-    await zoom(page).selectOption(value)
+    await zoomTo(page, value)
     await expect.poll(() => matchText(page, 'search-current'), { timeout: 5000 }).toMatch(/is the/)
   }
+  await searchField(page).focus() // the zoom took the focus
   await page.keyboard.press('Escape')
   await expect(searchField(page)).toHaveCount(0)
   expect(errors).toEqual([])

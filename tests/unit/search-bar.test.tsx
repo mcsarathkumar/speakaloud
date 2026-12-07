@@ -187,6 +187,8 @@ describe('keys in the search field', () => {
     pageCount: 3,
     goToPage: vi.fn(),
     setZoom: vi.fn(),
+    percentOf: () => 100,
+    onResize: () => () => {},
     onPageInView: (cb) => (cb(1), () => {}),
     search: fakeNav(2),
   }

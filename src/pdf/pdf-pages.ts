@@ -11,7 +11,7 @@ import { headerBottom, PageTracker, resizeInPlace } from './page-scroll'
 import { bandParts, setBand, type BandPart } from './sentence-bands'
 import type { SentenceTargets } from './sentence-pointer'
 import { sentenceParts } from './text-offsets'
-import { scaleFor, type Zoom } from './zoom'
+import { CSS_PER_PT, scaleFor, type Zoom } from './zoom'
 
 /** How long the window must keep its width before "Fit" redraws the pages. */
 const RESIZE_MS = 100
@@ -50,6 +50,7 @@ export class PdfPages {
   private live = new LiveCanvases()
   private zoom: Zoom = 'fit'
   private browserZoom = 1
+  private readonly resizeListeners = new Set<() => void>()
   /** What the reading band and the word box show, to draw them again at a new size. */
   private band: { parts: BandPart[]; sentence: number } | null = null
   private word: { parts: BandPart[]; sentence: number } | null = null
@@ -141,6 +142,15 @@ export class PdfPages {
     this.tracker.pin(page)
   }
 
+  percentOf(num: number): number {
+    return Math.round(((this.views[num]?.scale ?? CSS_PER_PT) / CSS_PER_PT) * 100)
+  }
+
+  onResize(cb: () => void): () => void {
+    this.resizeListeners.add(cb)
+    return () => void this.resizeListeners.delete(cb)
+  }
+
   setZoom(zoom: Zoom): void {
     this.zoom = zoom
     this.relayout()
@@ -160,6 +170,7 @@ export class PdfPages {
     })
     this.redraw()
     this.tracker.refresh()
+    for (const cb of this.resizeListeners) cb()
   }
 
   /** New canvases for the pages in or near view (others redraw when they come near), and the bands again. */

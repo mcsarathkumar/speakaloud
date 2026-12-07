@@ -145,6 +145,8 @@ async function main(): Promise<void> {
       pageCount: view.pageCount,
       goToPage: (n) => view.goToPage(n),
       setZoom: (z) => view.setZoom(z),
+      percentOf: (n) => view.percentOf(n),
+      onResize: (cb) => view.onResize(cb),
       onPageInView: (cb) => view.onPageInView(cb),
       thumbs: { draw: (n, canvas) => renderer.draw(n, canvas), ratio: (n) => ratios[n] ?? 1.3 },
       search: { search: (q) => search.search(q), step: (d) => search.step(d), close: () => search.close() },

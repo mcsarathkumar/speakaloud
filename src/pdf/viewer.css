@@ -18,12 +18,23 @@ html { overflow-y: scroll; }
 .rd-header__tools { flex: none; display: flex; align-items: center; gap: var(--os-space-3); }
 .rd-page { display: flex; align-items: center; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rd-page__count { color: var(--os-text-muted); }
-.rd-page input, .rd-zoom {
+.rd-page input {
   box-sizing: border-box; height: 30px; margin: 0; font: inherit; color: var(--os-text); background-color: var(--os-surface-raised);
   border: 1px solid var(--os-text-muted); border-radius: var(--os-radius-sm);
 }
 .rd-page input { padding: 0 var(--os-space-1); text-align: center; }
-.rd-zoom { padding: 0 var(--os-space-1); cursor: pointer; }
+.rd-zoom { display: flex; align-items: center; gap: var(--os-space-1); }
+.rd-zoom__slider { width: 110px; }
+.rd-zoom__btn {
+  box-sizing: border-box; min-width: 28px; height: 28px; margin: 0; padding: 0 var(--os-space-1); font: inherit; color: var(--os-text);
+  background: transparent; border: 1px solid transparent; border-radius: var(--os-radius-sm); cursor: pointer;
+}
+.rd-zoom__btn:hover:enabled { background: var(--os-hover); }
+.rd-zoom__btn:disabled { color: var(--os-text-muted); cursor: default; }
+.rd-zoom__fit { border-color: var(--os-text-muted); }
+.rd-zoom__fit[aria-pressed="true"] { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
+.rd-zoom__value { min-width: 4.5ch; text-align: right; color: var(--os-text-muted); font-variant-numeric: tabular-nums; }
+@media (max-width: 700px) { .rd-zoom__slider { display: none; } } /* minus and plus stay */
 
 /* Settings menu (SettingsMenu.tsx), inside a .os-popover. The popover's own max-width and max-height leave its padding
    out, so the menu's limits take it off: it fits a 320px (or a short) window and scrolls inside. The 2px padding keeps
@@ -156,6 +167,8 @@ html { overflow-y: scroll; }
 @media (max-width: 440px) { /* the compact pill itself: src/reader/reader.css */
   .rd-header { padding: 0 var(--os-space-2); gap: var(--os-space-2); }
   .rd-header__tools { gap: var(--os-space-2); }
+  .rd-zoom { gap: 0; }
+  .rd-zoom__value { display: none; }
 }
 
 /* Search in the file (SearchBar.tsx): a small bar under the header, at the right. */

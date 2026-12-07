@@ -1,4 +1,4 @@
-// The header's page field and zoom select, and that keys typed in them never reach the reader's shortcuts.
+// The header's page field and zoom slider, and that keys typed in them never reach the reader's shortcuts.
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -9,10 +9,13 @@ import { ReaderShell } from '../../src/pdf/reader-shell'
 const fake = installChromeFake()
 let sent: { type: string }[]
 let root: HTMLElement
+let percent = 113
+let resized: () => void
 let show: (page: number) => void
 let nav: PageNav
 
 beforeEach(() => {
+  percent = 113
   fake.reset()
   sent = []
   const c = globalThis.chrome as unknown as Record<string, unknown>
@@ -33,6 +36,11 @@ beforeEach(() => {
     pageCount: 20,
     goToPage: vi.fn(),
     setZoom: vi.fn(),
+    percentOf: () => percent,
+    onResize: (cb) => {
+      resized = cb
+      return () => {}
+    },
     onPageInView: (cb) => {
       show = cb
       cb(3)
@@ -107,30 +115,58 @@ describe('page field', () => {
   })
 })
 
-describe('zoom select', () => {
-  it('offers Fit (default) and the steps, and applies the choice', () => {
+const slider = () => root.querySelector<HTMLInputElement>('input[type="range"][aria-label="Zoom"]')!
+const button = (name: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
+const shown = () => root.querySelector('.rd-zoom__value')!.textContent
+const click = (name: string) => act(() => button(name).click())
+
+describe('zoom slider', () => {
+  it('starts on Fit, showing how large the page in view is drawn, and follows a resize', () => {
     mount()
-    const select = root.querySelector<HTMLSelectElement>('select[aria-label="Zoom"]')!
-    expect([...select.options].map((o) => o.textContent)).toEqual(['Fit', '50%', '75%', '90%', '100%', '125%', '150%', '200%'])
-    expect(select.value).toBe('fit')
-    for (const [value, zoom] of [['200', 200], ['fit', 'fit']] as const) {
-      act(() => {
-        select.value = value
-        select.dispatchEvent(new Event('change', { bubbles: true }))
-      })
-      expect(nav.setZoom).toHaveBeenLastCalledWith(zoom)
-    }
+    expect(shown()).toBe('113%')
+    expect(button('Fit to width').getAttribute('aria-pressed')).toBe('true')
+    percent = 63
+    act(() => resized())
+    expect(shown()).toBe('63%')
+  })
+
+  it('dragging applies the percentage; Fit puts it back', () => {
+    mount()
+    act(() => {
+      slider().value = '175'
+      slider().dispatchEvent(new Event('input', { bubbles: true }))
+    })
+    expect(nav.setZoom).toHaveBeenLastCalledWith(175)
+    expect(shown()).toBe('175%')
+    expect(button('Fit to width').getAttribute('aria-pressed')).toBe('false')
+    click('Fit to width')
+    expect(nav.setZoom).toHaveBeenLastCalledWith('fit')
+    expect(shown()).toBe('113%')
+  })
+
+  it('minus and plus step by ten and stop at 50 and 300', () => {
+    mount()
+    click('Zoom in')
+    expect(nav.setZoom).toHaveBeenLastCalledWith(120)
+    click('Zoom out')
+    expect(nav.setZoom).toHaveBeenLastCalledWith(110)
+    for (let i = 0; i < 20; i++) click('Zoom out')
+    expect(shown()).toBe('50%')
+    expect(button('Zoom out').disabled).toBe(true)
+    for (let i = 0; i < 30; i++) click('Zoom in')
+    expect(shown()).toBe('300%')
+    expect(button('Zoom in').disabled).toBe(true)
   })
 })
 
 describe('keys in the header controls', () => {
-  it('Space and Alt+W typed in the page field or the zoom select send no command', async () => {
+  it('Space and Alt+W typed in the page field or the zoom slider send no command', async () => {
     act(() => render(
       <ReaderShell title="a.pdf" tabId={12} items={[{ id: 0, text: 'One.', paragraph: 0 }]} notice={null} localState={null}
         startIndexForPlay={() => 0} onSentence={() => {}} onIdle={() => {}} view={nav} />, root))
     await act(async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0)) })
     sent.length = 0
-    for (const el of [field(), root.querySelector('select[aria-label="Zoom"]')!]) {
+    for (const el of [field(), slider()]) {
       expect(press(' ', { code: 'Space' }, el).defaultPrevented).toBe(false)
       expect(press('∑', { code: 'KeyW', altKey: true }, el).defaultPrevented).toBe(false)
     }

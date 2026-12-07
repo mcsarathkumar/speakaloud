@@ -1,14 +1,19 @@
-// The header's page field ("3 / 20": shows the page in view, Enter jumps, Escape restores) and zoom select. Both are
-// native controls, so the reader's keys leave them alone (reader-keys.ts). Zoom is not stored.
+// The header's page field ("3 / 20": shows the page in view, Enter jumps, Escape restores) and the zoom
+// (ZoomControl.tsx). The field is a native control, so the reader's keys leave it alone (reader-keys.ts).
 import type { JSX } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { ZOOM_STEPS, type Zoom } from './zoom'
+import { ZoomControl } from './ZoomControl'
+import type { Zoom } from './zoom'
 
 /** What the header drives (PdfPages). */
 export interface PageNav {
   readonly pageCount: number
   goToPage(num: number): void
   setZoom(zoom: Zoom): void
+  /** How large page `num` is drawn, as a percentage of its real size. */
+  percentOf(num: number): number
+  /** Calls `cb` after the pages change size; returns the unsubscribe. */
+  onResize(cb: () => void): () => void
   onPageInView(cb: (page: number) => void): () => void
 }
 
@@ -16,7 +21,6 @@ export function PageControls({ nav }: { nav: PageNav }): JSX.Element {
   const [page, setPage] = useState(1)
   /** What is being typed; null shows the page in view. */
   const [draft, setDraft] = useState<string | null>(null)
-  const [zoom, setZoom] = useState<Zoom>('fit')
   useEffect(() => nav.onPageInView(setPage), [nav])
   const count = nav.pageCount
   const field = useRef<HTMLInputElement>(null)
@@ -53,20 +57,7 @@ export function PageControls({ nav }: { nav: PageNav }): JSX.Element {
         />
         <span class="rd-page__count">/ {count}</span>
       </span>
-      <select
-        class="rd-zoom"
-        aria-label="Zoom"
-        value={String(zoom)}
-        onChange={(e) => {
-          const v = e.currentTarget.value
-          const next: Zoom = v === 'fit' ? 'fit' : Number(v)
-          setZoom(next)
-          nav.setZoom(next)
-        }}
-      >
-        <option value="fit">Fit</option>
-        {ZOOM_STEPS.map((step) => <option key={step} value={String(step)}>{step}%</option>)}
-      </select>
+      <ZoomControl nav={nav} page={page} />
     </>
   )
 }

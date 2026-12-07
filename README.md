@@ -277,11 +277,12 @@ The PDF viewer is a themed reader. What is listed here is what exists.
 
 - **Page field:** the header shows the page in view as "Page [n] / total". Type a number and press Enter to go there
   (a number outside the document is moved to the nearest page; Escape or leaving the field puts the current page back).
-- **Zoom:** a drop-down with **Fit** (the width of the window, never larger than the normal reading size), 50%, 75%,
-  90%, 100%, 125%, 150% and 200%. 100% is the page's real size (a US Letter page is about 816 px wide). The place you
-  were reading stays in view when you change zoom, and the reading band and word box are redrawn on the new size.
-  Fit follows the window as you resize it. The browser's own zoom (Cmd/Ctrl + and -) enlarges the whole reader,
-  pages included; a page wider than the window then scrolls sideways.
+- **Zoom:** a slider from 50% to 300%, with **−** and **+** (steps of 10), the current percentage, and **Fit** (the
+  width of the window, never larger than the normal reading size). 100% is the page's real size (a US Letter page is
+  about 816 px wide). In a narrow window the slider is hidden and − and + remain. The place you were reading stays in
+  view when you change zoom, and the reading band and word box are redrawn on the new size. Fit follows the window as
+  you resize it. The browser's own zoom (Cmd/Ctrl + and -) enlarges the whole reader, pages included; a page wider
+  than the window then scrolls sideways.
 
 ### Search in the file
 
