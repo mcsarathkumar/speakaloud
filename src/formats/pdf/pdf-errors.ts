@@ -90,13 +90,3 @@ export function pdfTitleFrom(src: URL | string): string {
   }
   return url?.host || DEFAULT_TITLE
 }
-
-/** Runs the viewer start-up; anything it throws becomes a message for `fail` instead of a silent rejected promise. */
-export async function settle(run: () => Promise<void> | void, fail: (message: string) => void): Promise<void> {
-  try {
-    await run()
-  } catch (err) {
-    const why = err instanceof Error && err.message ? `: ${err.message}` : '.'
-    fail(`Could not open this PDF${why}`)
-  }
-}

@@ -2,7 +2,7 @@
 // open: only by listeners on the window, removed on close, so nothing of the page is changed. Focus moves into the view
 // and back, and the page's handlers are not given the keys typed meanwhile.
 import { FollowScroll } from '../../reader/follow-scroll'
-import { isPlainClick } from '../../formats/pdf/sentence-map'
+import { isPlainClick } from '../../reader/sentence-rules'
 import { CLICK_DELAY_MS } from '../../reader/sentence-pointer'
 import type { ReaderDoc } from '../../text/extract'
 import { isTrusted } from './is-trusted'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { groupIntoParagraphs, markerKind, type PdfParagraph, type PdfTextItem } from '../../src/formats/pdf/pdf-text'
-import { buildPdfItems } from '../../src/formats/pdf/pdf-items'
+import { buildPdfItems, paragraphRange } from '../../src/formats/pdf/pdf-items'
 
 /** A text item at (x, y) (PDF user space: y grows upwards), font size `h`, ~0.5 em per character. */
 const item = (str: string, x: number, y: number, h = 12, width = str.length * h * 0.5): PdfTextItem => ({
@@ -449,5 +449,19 @@ describe('buildPdfItems with list markers', () => {
     const para: PdfParagraph = { page: 1, text: 'One.', itemIndexes: [3], ranges: [] }
     const { spans } = buildPdfItems([para])
     expect(spans).toEqual([{ page: 1, itemIndexes: [3], source: { para, start: 0, end: 4, cuts: [] } }])
+  })
+})
+
+describe('paragraphRange: from the spoken sentence to the page text', () => {
+  const text = '\u2022 Alpha beta.'
+  const span = { page: 1, itemIndexes: [0], source: { para: { page: 1, text, itemIndexes: [0] }, start: 0, end: text.length, cuts: [{ start: 0, end: 2 }] } }
+
+  it('shifts past what is not spoken (a bullet)', () => {
+    expect(paragraphRange(span, 'Alpha beta.', 6, 10)).toEqual({ from: 8, to: 12 })
+  })
+
+  it('gives nothing for a sentence the span does not speak', () => {
+    expect(paragraphRange(span, 'Something else.', 0, 9)).toBeNull()
+    expect(paragraphRange(undefined, 'Alpha beta.', 0, 5)).toBeNull()
   })
 })

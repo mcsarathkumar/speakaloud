@@ -3,8 +3,7 @@
 // drawn is cancelled, and the canvas is emptied. The main document's canvases have their own budget (page-cache.ts).
 import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from 'pdfjs-dist'
 
-/** A thumbnail's width in CSS pixels. */
-export const THUMB_WIDTH = 130
+import { THUMB_WIDTH } from '../../reader/Thumbnails'
 
 interface Job {
   num: number

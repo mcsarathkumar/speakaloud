@@ -1,11 +1,10 @@
-// Sentence hover tint and click-to-jump over the PDF text layer. SentenceTargets maps text-layer spans to the
-// sentences they hold (a WeakMap filled as each page's text layer is built, plus the pure reverse index of
-// sentence-map.ts); the sentence under the pointer is the one holding the CHARACTER under it (a caret position from
-// the point), so on a line shared by two sentences each half hovers and jumps to its own sentence. attachSentencePointer
-// adds ONE delegated pointermove/pointerleave/click listener set to the pages container (plus a window scroll listener
-// that re-hit-tests the hover under a still pointer). Pages whose text layer is not built yet have no mapped spans.
-import { bandParts, setBand, type BandPart } from './sentence-bands'
-import { buildSentenceIndex, isPlainClick, sentenceAt, type ItemHit, type SentenceSpan } from '../formats/pdf/sentence-map'
+// Sentence hover tint and click-to-jump. The sentence under the pointer is the one holding the CHARACTER under it (a
+// caret position from the point), so on a line shared by two sentences each half hovers and jumps to its own.
+// attachSentencePointer adds ONE delegated pointermove/pointerleave/click listener set to the pages container (plus a
+// window scroll listener that re-hit-tests the hover under a still pointer). Which element holds which sentence is the
+// viewer's business (ReadingTargets).
+import { setBand, type BandPart } from './sentence-bands'
+import { isPlainClick } from './sentence-rules'
 
 export const HOVER_CLASS = 'os-hover'
 /**
@@ -16,74 +15,15 @@ export const HOVER_CLASS = 'os-hover'
  */
 export const CLICK_DELAY_MS = 300
 
-/** What the reader shell needs to find sentences on the pages: the PDF's text layer, or a book's own spans. */
-export type ReadingTargets = Pick<SentenceTargets, 'onChange' | 'sentenceOf' | 'elementsOf' | 'partsOf' | 'pageOf'>
-
-export class SentenceTargets {
-  private items = new WeakMap<HTMLElement, { page: number; item: number }>()
-  private pages = new Map<number, HTMLElement[]>()
-  private spans: SentenceSpan[] = []
-  private index = new Map<string, ItemHit[]>()
-  private subs = new Set<() => void>()
-
-  /** The sentences' pages and items (known once the whole PDF's text is extracted). */
-  setSpans(spans: SentenceSpan[]): void {
-    this.spans = spans
-    this.index = buildSentenceIndex(spans)
-    this.changed()
-  }
-
-  /** Page `page`'s text-layer spans: span i is text item i (marked content is excluded). */
-  register(page: number, divs: HTMLElement[]): void {
-    this.pages.set(page, divs)
-    divs.forEach((el, item) => this.items.set(el, { page, item }))
-    this.changed()
-  }
-
-  /** The text layers changed size (zoom): what was measured on them is stale. */
-  relayout(): void {
-    this.changed()
-  }
-
-  /** Calls `cb` whenever spans are set, a page's text layer is registered or the pages are resized. */
-  onChange(cb: () => void): () => void {
-    this.subs.add(cb)
-    return () => void this.subs.delete(cb)
-  }
-
-  private changed(): void {
-    for (const cb of [...this.subs]) cb()
-  }
-
-  /**
-   * The sentence read by the text-layer span `target`, if it is one: the one holding raw character `offset` of the
-   * span's text (a caret position), or the span's earliest sentence without an offset.
-   */
-  sentenceOf(target: EventTarget | null, offset?: number): number | undefined {
-    if (!(target instanceof HTMLElement)) return undefined
-    const at = this.items.get(target)
-    return at ? sentenceAt(this.index, at.page, at.item, offset) : undefined
-  }
-
-  /** The page sentence `index` is on (undefined for an unknown sentence). */
-  pageOf(index: number): number | undefined {
-    return this.spans[index]?.page
-  }
-
-  /** The rendered spans of sentence `index` (none while its page has no text layer). */
-  elementsOf(index: number): HTMLElement[] {
-    const span = this.spans[index]
-    const divs = span && this.pages.get(span.page)
-    if (!span || !divs) return []
-    return span.itemIndexes.map((i) => divs[i]).filter((el): el is HTMLElement => !!el)
-  }
-
-  /** The exact parts of sentence `index` to draw (none while its page has no text layer). */
-  partsOf(index: number): BandPart[] {
-    const span = this.spans[index]
-    const divs = span && this.pages.get(span.page)
-    return span && divs ? bandParts(span, divs) : []
-  }
+/** What the reader needs to find sentences on its pages: the PDF's text layer, or a book's own spans. */
+export interface ReadingTargets {
+  /** Calls `cb` whenever the sentences' elements change or move; returns the unsubscribe. */
+  onChange(cb: () => void): () => void
+  /** The sentence read by element `target`; `offset` is the character of its text under the pointer. */
+  sentenceOf(target: EventTarget | null, offset?: number): number | undefined
+  elementsOf(index: number): HTMLElement[]
+  partsOf(index: number): BandPart[]
+  pageOf(index: number): number | undefined
 }
 
 interface CaretDoc {

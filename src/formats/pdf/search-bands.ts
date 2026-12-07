@@ -6,13 +6,12 @@
 import type { FollowScroll } from '../../reader/follow-scroll'
 import type { PdfPages } from './pdf-pages'
 import type { PdfParagraph } from './pdf-text'
-import { findMatches, nearestMatch, type Match } from '../../reader/search'
-import { clearBands, setPageBands, bandParts, type BandPart } from '../../reader/sentence-bands'
+import { findMatches, nearestMatch, type Match, type SearchState } from '../../reader/search'
+import { clearBands, setPageBands, type BandPart } from '../../reader/sentence-bands'
+import { bandParts } from './sentence-targets'
 import { headerBottom } from '../../reader/page-scroll'
 import { sentenceParts } from './text-offsets'
 
-/** What the bar shows: `current` is 1-based, 0 when there is no match. */
-export interface SearchState { count: number; current: number }
 
 export class PdfSearch {
   private matches: Match[] = []

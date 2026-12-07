@@ -4,7 +4,6 @@
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PageNav } from './PageControls'
-import { THUMB_WIDTH } from '../formats/pdf/thumbnail-renderer'
 
 /** What the panel draws with: `draw` puts page `num` in `canvas` and returns the function that lets go of it; `ratio` is a page's height over its width. */
 export interface ThumbSource {
@@ -16,6 +15,8 @@ export interface ThumbSource {
 const NEAR = '300px 0px'
 /** How long (ms) the panel leaves its scroll alone after the user's own wheel, pointer or keys in it. */
 const QUIET_MS = 4000
+/** A thumbnail's width in CSS pixels. */
+export const THUMB_WIDTH = 130
 /** The window width up to which the panel overlays the pages. */
 export const NARROW = '(max-width: 440px)'
 

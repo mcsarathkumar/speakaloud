@@ -6,7 +6,7 @@ import { useSettings } from '../ui/hooks'
 import { IconButton } from '../ui-kit/components'
 import { applyTheme } from '../ui-kit/theme'
 import { keepBook, listBooks, removeBook, type Book } from './book-store'
-import { ACCEPT, readerFor } from './file-types'
+import { ACCEPT, readerFor } from '../formats/registry'
 
 const bookUrl = (reader: string, id: string): string => `${chrome.runtime.getURL(reader)}?book=${id}`
 

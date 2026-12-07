@@ -11,7 +11,7 @@ export interface Book {
 }
 
 /** The most books kept; opening another forgets the least recently opened. */
-import { bookName } from './file-types'
+import { bookName } from '../formats/registry'
 
 export const KEPT_BOOKS = 10
 

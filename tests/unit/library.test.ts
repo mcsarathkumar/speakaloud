@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { KEPT_BOOKS, toForget } from '../../src/library/book-store'
-import { bookName, readerFor } from '../../src/library/file-types'
+import { bookName, readerFor } from '../../src/formats/registry'
 import { LIBRARY_PATH, openReader } from '../../src/library/open-reader'
 
 describe('readerFor', () => {

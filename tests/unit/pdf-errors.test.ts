@@ -1,9 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import {
   describeLoadError,
   parseSrc,
   pdfTitleFrom,
-  settle,
   FILE_ACCESS_HINT,
   FILE_PERMISSION_MESSAGE,
   FILE_UNREADABLE_MESSAGE,
@@ -106,20 +105,5 @@ describe('pdfTitleFrom', () => {
     expect(pdfTitleFrom(new URL('https://e.com'))).toBe('e.com')
     expect(pdfTitleFrom('file:///')).toBe('PDF document')
     expect(pdfTitleFrom('')).toBe('PDF document')
-  })
-})
-
-describe('settle', () => {
-  it('turns anything the viewer start-up throws into a visible message instead of a silent rejection', async () => {
-    const fail = vi.fn()
-    await expect(settle(async () => { throw new URIError('URI malformed') }, fail)).resolves.toBeUndefined()
-    expect(fail).toHaveBeenCalledWith(expect.stringContaining('URI malformed'))
-    await settle(() => { throw 'odd' }, fail)
-    expect(fail).toHaveBeenLastCalledWith(expect.stringContaining('Could not open this PDF'))
-  })
-  it('does not call fail when start-up succeeds', async () => {
-    const fail = vi.fn()
-    await settle(async () => {}, fail)
-    expect(fail).not.toHaveBeenCalled()
   })
 })

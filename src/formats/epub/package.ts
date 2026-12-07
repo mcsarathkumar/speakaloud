@@ -1,16 +1,8 @@
 // What an EPUB says about itself: container.xml names the package file, which lists the chapters in reading order;
 // the contents list is the EPUB 3 navigation document, else the older NCX.
 import { resolvePath } from '../paths'
+import type { TocEntry } from '../types'
 import type { Zip } from '../zip'
-
-export interface TocEntry {
-  label: string
-  /** Index into `chapters`. */
-  chapter: number
-  /** An element's id in that chapter, or null for its start. */
-  anchor: string | null
-  depth: number
-}
 
 export interface EpubPackage {
   title: string
@@ -75,7 +67,7 @@ export async function readPackage(zip: Zip): Promise<EpubPackage> {
   const add: Entry = (label, href, from, depth) => {
     const to = resolvePath(from, href)
     const chapter = to ? chapters.indexOf(to.path) : -1
-    if (label && chapter >= 0) toc.push({ label, chapter, anchor: to!.anchor, depth })
+    if (label && chapter >= 0) toc.push({ label, section: chapter, anchor: to!.anchor, depth })
   }
   const items = [...manifest.values()]
   const nav = items.find((i) => i.properties.split(/\s+/).includes('nav'))

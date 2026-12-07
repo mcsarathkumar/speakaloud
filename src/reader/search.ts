@@ -1,6 +1,9 @@
 // Search in the file: where a query occurs in the paragraphs' text (pure; no DOM). A paragraph's text already has its
 // line breaks as single spaces, so a phrase that wraps onto the next line still matches.
-import type { PdfParagraph } from '../formats/pdf/pdf-text'
+/** A paragraph to search in, on page (or section) `page`. */
+export interface SearchParagraph { page: number; text: string }
+/** Matches found and which is current (from 1; 0 for none). */
+export interface SearchState { count: number; current: number }
 
 /** The characters [start, end) of paragraph `para` (an index into the paragraphs) on page `page`. */
 export interface Match { page: number; para: number; start: number; end: number }
@@ -15,7 +18,7 @@ function fold(text: string): string {
 }
 
 /** Every occurrence of `query` (case-insensitive, whitespace runs count as one space) in document order. Matches do not overlap ("aa" in "aaaa" is two). */
-export function findMatches(paras: readonly PdfParagraph[], query: string): Match[] {
+export function findMatches(paras: readonly SearchParagraph[], query: string): Match[] {
   const needle = fold(query.trim().replace(/\s+/g, ' '))
   if (!needle) return []
   const out: Match[] = []

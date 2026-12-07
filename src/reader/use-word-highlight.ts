@@ -5,21 +5,18 @@
 import { useEffect, useMemo } from 'preact/hooks'
 import { spokenWords, wordIndexAt, type Timing } from './word-timing'
 import type { PlaybackStatus } from '../shared/types'
-import type { PdfSentenceSpan } from '../formats/pdf/pdf-items'
-import { spokenText } from '../formats/pdf/spoken-text'
 
 export interface WordHighlightOptions {
-  /** The highlight setting is on (and the sentence has a source to map words back to). */
+  /** The highlight setting is on and the viewer draws words. */
   enabled: boolean
   /** The sentence being read (evt/sentence). */
   index: number
   status: PlaybackStatus
   /** The latest evt/timing of this tab's current read, or null. */
   timing: Timing | null
-  /** The spoken text of sentence `index`, and its span. */
+  /** The spoken text of sentence `index`. */
   text: string | undefined
-  span: PdfSentenceSpan | undefined
-  /** Draws the word [from, to) of the paragraph text of sentence `index`. */
+  /** Draws the word [from, to) of that text. */
   draw(index: number, from: number, to: number): void
   clear(): void
   now?: () => number
@@ -28,15 +25,7 @@ export interface WordHighlightOptions {
 }
 
 export function useWordHighlight(o: WordHighlightOptions): void {
-  const source = o.span?.source
-  // Words of the spoken text, and where each spoken character is in the paragraph text. A span that does not speak
-  // `text` (items and spans out of step) has no words.
-  const words = useMemo(() => {
-    if (!source || o.text === undefined) return null
-    const spoken = spokenText(source.para.text, source.start, source.end, source.cuts)
-    if (spoken.text !== o.text) return null
-    return spokenWords(spoken.text).map((w) => ({ ...w, from: spoken.offsets[w.start]!, to: spoken.offsets[w.end - 1]! + 1 }))
-  }, [source, o.text])
+  const words = useMemo(() => (o.text === undefined ? null : spokenWords(o.text)), [o.text])
 
   const { enabled, index, status, timing } = o
   const now = o.now ?? (() => Date.now())
@@ -57,7 +46,7 @@ export function useWordHighlight(o: WordHighlightOptions): void {
       const w = wordIndexAt(words, timing, now())
       if (w !== null && w !== shown) {
         shown = w
-        o.draw(index, words[w]!.from, words[w]!.to)
+        o.draw(index, words[w]!.start, words[w]!.end)
       }
       frame = status === 'playing' ? raf(tick) : null
     }

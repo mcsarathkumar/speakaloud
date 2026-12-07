@@ -25,7 +25,6 @@ import { FollowScroll, RESUMES_FOLLOWING } from './follow-scroll'
 import type { Notice } from './notice'
 import { attachSentencePointer, type ReadingTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
-import type { PdfSentenceSpan } from '../formats/pdf/pdf-items'
 import { ReaderHeader, type ViewerNav } from './ReaderHeader'
 import type { ReaderKeyAction } from './reader-keys'
 import { useReaderKeys } from './use-reader-keys'
@@ -55,9 +54,8 @@ export interface ReaderShellProps {
   /** The pages container and its text-layer spans: hover tint and click-to-jump. */
   pages?: HTMLElement | null
   targets?: ReadingTargets | null
-  /** Sentence `index`'s span, and the estimated word box over it (use-word-highlight.ts). */
-  spanAt?(index: number): PdfSentenceSpan | undefined
-  drawWord?(index: number, span: PdfSentenceSpan, from: number, to: number): void
+  /** The estimated word box (use-word-highlight.ts): characters [from, to) of sentence `index`'s text. */
+  drawWord?(index: number, from: number, to: number): void
   clearWord?(): void
   /** The pages, for the header's page and zoom controls (null until they are all there). */
   view?: ViewerNav | null
@@ -217,15 +215,13 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     if (before === undefined || before === highlight || !reading) return
     p.onSentence(index, settingsRef.current, false)
   }, [highlight])
-  const span = p.spanAt?.(index)
   useWordHighlight({
-    enabled: !!highlight && !!span?.source,
+    enabled: !!highlight && !!p.drawWord,
     index,
     status: state.status,
     timing: timing && timing.items === p.items ? timing.t : null,
     text: p.items?.[index]?.text,
-    span,
-    draw: (i, from, to) => span && p.drawWord?.(i, span, from, to),
+    draw: (i, from, to) => p.drawWord?.(i, from, to),
     clear: () => p.clearWord?.(),
   })
   const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])

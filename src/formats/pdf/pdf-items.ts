@@ -15,6 +15,18 @@ export interface SpanSource { para: PdfParagraph; start: number; end: number; cu
 /** One sentence's page, the text-layer items it covers and, with ranges, the exact part of each (text-offsets.ts). */
 export interface PdfSentenceSpan { page: number; itemIndexes: number[]; parts?: ItemPart[]; source?: SpanSource }
 
+/**
+ * Characters [from, to) of sentence `span`'s spoken `text` as a range of its paragraph's text (cuts such as a bullet
+ * shift them); null when the span does not speak that text (items and spans out of step).
+ */
+export function paragraphRange(span: PdfSentenceSpan | undefined, text: string, from: number, to: number): { from: number; to: number } | null {
+  const source = span?.source
+  if (!source) return null
+  const spoken = spokenText(source.para.text, source.start, source.end, source.cuts)
+  if (spoken.text !== text || spoken.offsets[from] === undefined || spoken.offsets[to - 1] === undefined) return null
+  return { from: spoken.offsets[from]!, to: spoken.offsets[to - 1]! + 1 }
+}
+
 const SPEAKABLE = /[\p{L}\p{N}]/u
 
 /** Sentence ranges [start, end) of a paragraph's text; with a marker, the first one starts at 0 (on the marker). */

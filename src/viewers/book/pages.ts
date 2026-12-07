@@ -1,4 +1,4 @@
-// The EPUB reader's chapters: the reading highlight, go to chapter, and the text size.
+// The book viewer's sections: the reading highlight, go to chapter, and the text size.
 import type { FollowScroll } from '../../reader/follow-scroll'
 import { headerBottom, PageTracker, resizeInPlace } from '../../reader/page-scroll'
 import { setBand, type BandPart } from '../../reader/sentence-bands'
@@ -6,7 +6,7 @@ import type { Zoom } from '../../reader/zoom'
 import type { Settings } from '../../shared/settings'
 import type { BookSentences } from './sentences'
 
-export class EpubPages {
+export class BookPages {
   private zoom: Zoom = 'fit'
   private reading: number | null = null
   private word: BandPart[] = []

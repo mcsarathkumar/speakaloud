@@ -1,8 +1,7 @@
 // The book's sentences, each wrapped in spans of our own (the page is built by the reader, so it may be changed). With
 // that, hover, click-to-jump, bands and scrolling work as they do over a PDF's text layer: a span holds one text node.
 import { subRanges } from '../../content/overlay/word'
-import type { PdfSentenceSpan } from '../../formats/pdf/pdf-items'
-import type { SentenceTargets } from '../../reader/sentence-pointer'
+import type { ReadingTargets } from '../../reader/sentence-pointer'
 import type { BandPart } from '../../reader/sentence-bands'
 import type { SentenceItem } from '../../shared/types'
 import { extractElement } from '../../text/extract'
@@ -23,16 +22,16 @@ function slicesOf(range: Range, sentence: number): Slice[] {
     .filter((s) => s.to > s.from)
 }
 
-export class BookSentences implements Pick<SentenceTargets, 'onChange' | 'sentenceOf' | 'elementsOf' | 'partsOf' | 'pageOf'> {
+export class BookSentences implements ReadingTargets {
   readonly items: SentenceItem[] = []
-  /** One per sentence, in the PDF reader's form, so Play-from-page, resume and the word highlight work unchanged. */
-  readonly spans: PdfSentenceSpan[] = []
+  /** The section (from 1) of each sentence. */
+  readonly places: { page: number }[] = []
   private elements: HTMLElement[][] = []
   private owner = new WeakMap<Element, number>()
   private subs = new Set<() => void>()
   private readonly sink = document.implementation.createHTMLDocument()
 
-  /** Extracts chapter number `page`'s sentences (from 1) and wraps them. The chapter must be in the document. */
+  /** Extracts section number `page`'s sentences and wraps them. The section must be in the document. */
   add(chapter: HTMLElement, page: number): void {
     const found = extractElement(chapter)
     const base = this.items.length
@@ -41,8 +40,7 @@ export class BookSentences implements Pick<SentenceTargets, 'onChange' | 'senten
     found.items.forEach((item, i) => {
       const index = base + i
       this.items.push({ id: index, text: item.text, paragraph: paragraphs + item.paragraph })
-      const para = { page, text: item.text, itemIndexes: [] }
-      this.spans.push({ page, itemIndexes: [], source: { para, start: 0, end: item.text.length, cuts: [] } })
+      this.places.push({ page })
       this.elements.push([])
       for (const range of found.ranges[i]!) {
         slices.push(...slicesOf(range, index))
@@ -84,7 +82,7 @@ export class BookSentences implements Pick<SentenceTargets, 'onChange' | 'senten
   }
 
   pageOf(index: number): number | undefined {
-    return this.spans[index]?.page
+    return this.places[index]?.page
   }
 
   partsOf(index: number): BandPart[] {

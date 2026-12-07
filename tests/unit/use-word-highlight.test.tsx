@@ -2,17 +2,11 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PdfSentenceSpan } from '../../src/formats/pdf/pdf-items'
 import { useWordHighlight } from '../../src/reader/use-word-highlight'
 import type { Timing } from '../../src/reader/word-timing'
 import type { PlaybackStatus } from '../../src/shared/types'
 
 const TEXT = 'One two three four.'
-const span: PdfSentenceSpan = {
-  page: 1,
-  itemIndexes: [0],
-  source: { para: { page: 1, text: TEXT, itemIndexes: [0], ranges: [{ itemIndex: 0, start: 0, end: TEXT.length }] }, start: 0, end: TEXT.length, cuts: [] },
-}
 const WORDS: [number, number][] = [[0, 3], [4, 7], [8, 13], [14, 19]]
 
 interface Props { enabled?: boolean; index?: number; status?: PlaybackStatus; timing?: Timing | null }
@@ -32,7 +26,6 @@ function Harness(p: Props) {
     status: p.status ?? 'playing',
     timing: p.timing ?? null,
     text: TEXT,
-    span,
     draw,
     clear,
     now: () => clock,

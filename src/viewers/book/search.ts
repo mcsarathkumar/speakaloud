@@ -1,8 +1,7 @@
 // Search in the book: the same matching as the PDF reader (search.ts) over the paragraphs, drawn over the sentences.
 import { headerBottom } from '../../reader/page-scroll'
 import type { FollowScroll } from '../../reader/follow-scroll'
-import { findMatches, nearestMatch, type Match } from '../../reader/search'
-import type { SearchState } from '../../formats/pdf/search-bands'
+import { findMatches, nearestMatch, type Match, type SearchState } from '../../reader/search'
 import { clearBands, setPageBands, type BandPart } from '../../reader/sentence-bands'
 import type { SearchNav } from '../../reader/SearchBar'
 import type { BookSentences } from './sentences'
@@ -15,11 +14,11 @@ interface Paragraph {
   sentences: { index: number; at: number }[]
 }
 
-export function paragraphsOf(book: Pick<BookSentences, 'items' | 'spans'>): Paragraph[] {
+export function paragraphsOf(book: Pick<BookSentences, 'items' | 'places'>): Paragraph[] {
   const out: Paragraph[] = []
   let last = -1
   for (const item of book.items) {
-    if (item.paragraph !== last) out.push({ page: book.spans[item.id]!.page, text: '', itemIndexes: [], sentences: [] })
+    if (item.paragraph !== last) out.push({ page: book.places[item.id]!.page, text: '', itemIndexes: [], sentences: [] })
     last = item.paragraph
     const p = out[out.length - 1]!
     if (p.text) p.text += ' '
@@ -29,7 +28,7 @@ export function paragraphsOf(book: Pick<BookSentences, 'items' | 'spans'>): Para
   return out
 }
 
-export class EpubSearch implements SearchNav {
+export class BookSearch implements SearchNav {
   private paragraphs: Paragraph[]
   private matches: Match[] = []
   private at = -1

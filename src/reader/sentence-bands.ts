@@ -6,7 +6,6 @@
 // os-reading classes (tests and the follow-scroll target use them); only the drawing lives here. The estimated current
 // word (use-word-highlight.ts) is a third layer above the reading band, redrawn on its own as the word moves. Search
 // matches (search-bands.ts) are two more, drawn one page at a time (setPageBands).
-import type { SentenceSpan } from '../formats/pdf/sentence-map'
 
 export interface Box { left: number; top: number; right: number; bottom: number }
 export type BandKind = 'hover' | 'reading' | 'word' | 'search' | 'search-current'
@@ -23,17 +22,6 @@ const KINDS: BandKind[] = ['hover', 'reading', 'search', 'search-current', 'word
 
 /** A text-layer span, or the characters [from, to) of its text node. */
 export interface BandPart { el: HTMLElement; from?: number; to?: number }
-
-/** Sentence `span`'s band parts over its page's text-layer spans `divs` (span i = item i); missing spans are skipped. */
-export function bandParts(span: SentenceSpan, divs: readonly HTMLElement[]): BandPart[] {
-  const parts = span.parts ?? span.itemIndexes.map((itemIndex) => ({ itemIndex, from: undefined, to: undefined }))
-  const out: BandPart[] = []
-  for (const p of parts) {
-    const el = divs[p.itemIndex]
-    if (el) out.push(p.from === undefined ? { el } : { el, from: p.from, to: p.to })
-  }
-  return out
-}
 
 const boxOf = (r: { left: number; top: number; right: number; bottom: number }): Box => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom })
 

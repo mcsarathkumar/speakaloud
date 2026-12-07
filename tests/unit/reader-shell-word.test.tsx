@@ -4,7 +4,6 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import type { PdfSentenceSpan } from '../../src/formats/pdf/pdf-items'
 import type { PlaybackState, SentenceItem } from '../../src/shared/types'
 
 const { ReaderShell } = await import('../../src/reader/reader-shell')
@@ -17,13 +16,7 @@ let root: HTMLElement
 
 const TEXTS = ['One two.', 'Three four.', 'Five six.']
 const mk = (texts: string[]): SentenceItem[] => texts.map((text, id) => ({ id, text, paragraph: id }))
-const spanOf = (text: string): PdfSentenceSpan => ({
-  page: 1,
-  itemIndexes: [0],
-  source: { para: { page: 1, text, itemIndexes: [0], ranges: [{ itemIndex: 0, start: 0, end: text.length }] }, start: 0, end: text.length, cuts: [] },
-})
 const ITEMS = mk(TEXTS)
-const SPANS = TEXTS.map(spanOf)
 const TAB = 12
 const drawWord = vi.fn()
 const clearWord = vi.fn()
@@ -53,7 +46,7 @@ const settle = () => act(async () => { for (let i = 0; i < 10; i++) await new Pr
 const base = (p: Partial<ShellProps> = {}): ShellProps => ({
   title: 'a.pdf', tabId: TAB, items: ITEMS, notice: null, localState: null,
   startIndexForPlay: () => 0, onSentence: () => {}, onIdle: () => {},
-  spanAt: (i) => SPANS[i], drawWord, clearWord, ...p,
+  drawWord, clearWord, ...p,
 })
 const mount = async (p: Partial<ShellProps> = {}) => {
   act(() => render(<ReaderShell {...base(p)} />, root))
@@ -74,7 +67,7 @@ describe('ReaderShell: estimated word', () => {
   it('draws the first word of the sentence from its timing, and clears when the read ends', async () => {
     await mount()
     playSentence(1)
-    expect(drawWord).toHaveBeenLastCalledWith(1, SPANS[1], 0, 5)
+    expect(drawWord).toHaveBeenLastCalledWith(1, 0, 5)
     clearWord.mockClear()
     evt({ type: 'evt/state', state: state('idle', 0), sourceTabId: TAB })
     expect(clearWord).toHaveBeenCalled()

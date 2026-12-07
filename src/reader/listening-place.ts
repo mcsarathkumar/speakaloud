@@ -2,11 +2,11 @@
 // document is next opened, and where Play goes back to. Only listening moves it, never scrolling.
 import { headerBottom } from './page-scroll'
 import { loadPosition, positionOf, savePosition, sentenceFor } from './last-position'
-import { firstSentenceOnPage, type SentenceSpan } from '../formats/pdf/sentence-map'
+import { firstSentenceOnPage } from './sentence-rules'
 import type { FollowScroll } from './follow-scroll'
 
 export interface PlaceDeps {
-  spans(): readonly SentenceSpan[]
+  spans(): readonly { page: number }[]
   /** Where sentence `index` begins on the page; undefined until that is rendered. */
   startOf(index: number): Element | undefined
   firstVisiblePage(top: number): number
@@ -36,7 +36,7 @@ export function createListeningPlace(deps: PlaceDeps) {
     startIndex(): number {
       const spans = deps.spans()
       if (last !== null && last < spans.length - 1 && onScreen(last)) return last
-      return firstSentenceOnPage([...spans], deps.firstVisiblePage(headerBottom()))
+      return firstSentenceOnPage(spans, deps.firstVisiblePage(headerBottom()))
     },
 
     /**

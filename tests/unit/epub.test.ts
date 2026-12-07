@@ -34,10 +34,10 @@ describe('readPackage', () => {
       expect(p.title).toBe('The Test Book')
       expect(p.chapters).toEqual(['OPS/text/ch 1.xhtml', 'OPS/text/ch 2.xhtml'])
       expect(p.toc).toEqual([
-        { label: 'Chapter 1', chapter: 0, anchor: null, depth: 0 },
-        { label: 'Part two', chapter: 0, anchor: 'part', depth: 1 },
-        { label: 'Chapter 2', chapter: 1, anchor: null, depth: 0 },
-        { label: 'Part two', chapter: 1, anchor: 'part', depth: 1 },
+        { label: 'Chapter 1', section: 0, anchor: null, depth: 0 },
+        { label: 'Part two', section: 0, anchor: 'part', depth: 1 },
+        { label: 'Chapter 2', section: 1, anchor: null, depth: 0 },
+        { label: 'Part two', section: 1, anchor: 'part', depth: 1 },
       ])
     }
   })

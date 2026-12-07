@@ -1,10 +1,8 @@
 // Side panel PDF actions: what the panel offers for its tab, and the "open in the PDF reader" flow. The permission
 // request must run in the panel (it needs the user's click), never in the worker. Pure apart from injected APIs.
+import { PDF_VIEWER, READER_PAGES } from '../formats/registry'
 import type { TabRequest } from '../shared/messages'
 
-export const VIEWER_PATH = 'src/viewers/pdf/viewer.html'
-/** The extension's reader pages (PDF and EPUB): they read themselves, and nothing is put on them. */
-export const READER_PATHS = [VIEWER_PATH, 'src/viewers/book/viewer.html']
 
 export type PdfAction = 'read-pdf' | 'offer-open' | 'viewer' | 'none'
 
@@ -24,7 +22,7 @@ function parse(url: string | undefined): URL | null {
 export function pdfActionFor(tabUrl: string | undefined, ownOrigin: string): PdfAction {
   const u = parse(tabUrl)
   if (!u) return 'none'
-  if (READER_PATHS.some((path) => tabUrl!.startsWith(`${ownOrigin}/${path}`))) return 'viewer'
+  if (READER_PAGES.some((path) => tabUrl!.startsWith(`${ownOrigin}/${path}`))) return 'viewer'
   const web = u.protocol === 'http:' || u.protocol === 'https:'
   if ((web || u.protocol === 'file:') && /\.pdf$/i.test(u.pathname)) return 'read-pdf'
   return web ? 'offer-open' : 'none'
@@ -46,7 +44,7 @@ export function originPattern(url: string): string | null {
 
 /** The viewer page for `src`; `base` is chrome.runtime.getURL('') (with its trailing slash). */
 export function viewerUrl(base: string, src: string): string {
-  return `${base}${VIEWER_PATH}?src=${encodeURIComponent(src)}`
+  return `${base}${PDF_VIEWER}?src=${encodeURIComponent(src)}`
 }
 
 export interface PermissionsApi {
