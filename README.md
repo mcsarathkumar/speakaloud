@@ -1,12 +1,13 @@
 # openspeech_phonon
 
-Read webpages and PDFs aloud in Chrome with your own local text-to-speech: the Ollama `phonon` model.
+Read webpages and documents aloud in Chrome with your own local text-to-speech: the Ollama `phonon` model.
 No accounts, no telemetry. The extension talks only to the Ollama (or proxy) address you configure.
 
 ## What it does
 
 - Reads the current web page (the main article text) or just your selection.
 - Reads PDFs in its own viewer (PDF.js, bundled), from the web or from disk.
+- Reads EPUB books, Word, Markdown and plain text files from your computer in the same kind of reader.
 - A side panel player: play/pause, next/previous sentence, voice, speed, mute, and a clickable list of sentences.
 - Controls on the web page itself: a control rail, a **Listen** bar under the title, play from a paragraph, click a
   sentence to jump there, and a reader view.
@@ -131,8 +132,10 @@ Nothing is read until you press Play (in the panel, the rail or the **Listen** b
 ### The reader's home page
 
 **Open reader**, at the top of the side panel or in the toolbar icon's right-click menu, opens the extension's own
-page. **Open file** (or drop a file on the page) reads a PDF or an EPUB book from your computer; no "Allow access to file URLs" is
-needed this way. The last 10 files you opened are listed under **Recent**, with a button to remove each.
+page. **Open file** (or drop a file on the page) reads a PDF, an EPUB book or a Word, Markdown or text file from your computer; no "Allow access to file URLs" is
+needed this way. The last 10 files you opened are listed under **Recent**, with a button to remove each. The **Home**
+button in a reader's header comes back here. The left pane (thumbnails or contents) is open when there is something to
+show and the window is wide enough.
 
 ### EPUB books
 
@@ -147,6 +150,20 @@ cursor colour, shortcuts and search as the PDF reader. The differences:
 A book that is a folder on disk (as Apple Books keeps them) opens with **Open file**, not by dropping it.
 Copy-protected (DRM) books cannot be read. A book is
 treated as untrusted: none of its scripts, styles, frames or web addresses are used, only its text and pictures.
+
+### Word, Markdown and text files
+
+Open them from the reader's home page. They are shown and read like a book, in the reader's own typography, with a
+**section** field instead of a chapter field. A Word or Markdown file is divided at its headings, which also make the
+**contents**; without headings there is no contents pane.
+
+| File | Shown and read | Left out |
+|---|---|---|
+| Word (`.docx`, `.docm`, `.dotx`) | headings, paragraphs, bold and italic, lists, tables, pictures | Word's layout, headers, footers, footnotes, comments, text boxes, deleted tracked changes, the printed table of contents, macros |
+| Markdown (`.md`, `.markdown`) | what the Markdown describes | code blocks are shown but not read; front matter; pictures kept beside the file (their description is shown) |
+| Text (`.txt`) | paragraphs at blank lines; a short line keeps its line break | |
+
+Old `.doc` files cannot be read: save them as `.docx`. Like a book, these files are treated as untrusted.
 
 ### Side panel
 
@@ -414,8 +431,8 @@ Limits of the PDF reader:
     and the voice name, and asks for the model list and voices;
   - the PDF you chose to read, which the viewer downloads (or reads from disk for `file://`).
 
-  These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/pdf/viewer.ts`,
-  `src/pdf/file-access.ts`).
+  These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/viewers/pdf/viewer.ts`,
+  `src/formats/pdf/file-access.ts`).
   PDF.js is bundled, not loaded from a CDN.
 - The extension's script runs in a web page when you ask for it (toolbar button, a read) or, in all-sites mode, in
   every `http` and `https` page you load, where it looks at the text to decide whether to show the controls. Page text
@@ -429,7 +446,7 @@ Limits of the PDF reader:
   read survive Chrome closing the audio document.
 - Files opened from the reader's home page are **copied into the extension's own storage** (IndexedDB) so they can be
   opened again: the last 10, each removable from the list; removing the extension deletes them all. For each PDF you
-  listen to, and each book, the page (or chapter) and sentence reached are kept (`chrome.storage.local`), to resume there. Nothing else is stored.
+  listen to, and each other file, the page (or chapter or section) and sentence reached are kept (`chrome.storage.local`), to resume there. Nothing else is stored.
 - The optional proxy stores audio on disk only if you pass `--cache-dir` (see above). It never logs the text.
 
 ## Limitations (v1)
@@ -497,6 +514,8 @@ Limits of the PDF reader:
 | `npm run build` | Production build into `dist/`, including `dist/licenses/` and `dist/THIRD_PARTY_NOTICES.txt` |
 | `npm test` | Unit tests (Vitest, jsdom) |
 | `npm run typecheck` | `tsc --noEmit` |
+| `npm run lint` | `oxlint`: the layer rules, no import cycles, no `any`, file length |
+| `npm run check` | Typecheck, lint, unit tests, proxy tests and build: what CI runs |
 | `npm run e2e` | Build, then Playwright end-to-end tests with the extension loaded, against a mock Ollama |
 | `npm run e2e:live` | Build, then the live Playwright tests against your real Ollama (`OLLAMA_URL` overrides the address) |
 | `npm run test:proxy` | Proxy tests (`node --test`) |
@@ -528,25 +547,27 @@ A checklist for what automation cannot cover (real audio, permission prompts, he
 ```
 manifest.config.ts    extension manifest (CRXJS)
 vite.config.ts        build, content-script bundle, third-party notices
-src/background/       service worker: offscreen lifecycle, tabs, menus, shortcuts
+src/background/       service worker: offscreen lifecycle, playback, tabs, menus, shortcuts
 src/offscreen/        audio document: playback controller and <audio> engine
 src/content/          content script: extraction and the on-page controls
 src/text/             article extraction and sentence segmentation
 src/ollama/           Ollama client and per-OS fix messages
-src/pdf/              PDF viewer (PDF.js) and the reader shell both readers use
-src/epub/             EPUB reader: unzip, chapters, safe rendering
-src/library/          the reader's home page and recent books
+src/reader/           the reader every document uses: header, player, highlight, search, resume
+src/formats/          the list of file types, and one folder per format
+src/viewers/          the two reader pages: pdf (rendered pages) and book (flowing text)
+src/library/          the reader's home page and recent files
 src/sidepanel/ src/options/ extension pages
-src/reader/ src/ui/ src/ui-kit/  shared player and UI
+src/shared/ src/ui/ src/ui-kit/  settings and messages; shared UI
 proxy/                optional localhost proxy (standalone Node)
 scripts/              packaging, notices, icon and PDF fixture generators
 tests/                unit, e2e, live, fixtures and test support
 ```
 
+The layers, and how to add a file type, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a PR, run `npm test`, `npm run typecheck`, `npm run e2e` and
-(if you touched `proxy/`) `npm run test:proxy`, and add tests for behaviour you change. Keep the project's
+Issues and pull requests are welcome. Before opening a PR, run `npm run check` and `npm run e2e`, and add tests for behaviour you change. Keep the project's
 constraints: no telemetry, no remote code, no network traffic beyond the configured Ollama address and the PDF
 being read, and no new runtime dependencies without a good reason.
 
@@ -555,6 +576,7 @@ being read, and no new runtime dependencies without a good reason.
 - [PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla (`pdfjs-dist`), Apache-2.0.
 - [Readability](https://github.com/mozilla/readability) by Mozilla (`@mozilla/readability`), Apache-2.0.
 - [Preact](https://preactjs.com), MIT.
+- [marked](https://marked.js.org) (Markdown), MIT.
 - [Lucide](https://lucide.dev) icons through `lucide-preact`, ISC.
 - The Phonon text-to-speech model by Gradium, distributed through Ollama. The model is not included here: you pull it
   with Ollama under its own terms.

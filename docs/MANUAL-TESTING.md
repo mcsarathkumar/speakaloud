@@ -110,6 +110,18 @@ Use real PDFs. Nothing here has been run by a person yet; the automated tests us
 | 72 | **EPUB tools:** open **Contents** and pick entries (also nested ones), type a chapter number, search with Cmd/Ctrl+F, drag the text size slider to 50 % and 300 %, press **Reset**, switch light and dark, and change the cursor colour. Click a link inside the book. | Each goes where it says. Text reflows without a horizontal scroll bar, highlights stay on the right words, both themes stay readable, and a link scrolls without starting or moving the read. |
 | 73 | **EPUB resume and large books:** listen well into a large book, close the tab and open it from **Recent**. | It opens within a few seconds, scrolled to the sentence you were at; Play carries on from there. |
 
+## Word, Markdown and text files
+
+Use your own files. Open each from the reader's home page.
+
+| # | Step | Expected result |
+|---|------|-----------------|
+| 74 | **Home and pane:** in a PDF and in a book, look at the left pane on opening, close it, then press **Home**. Try also in a window about 400 px wide. | The pane is open on a wide window and closed on a narrow one; **Home** returns to the reader's home page in the same tab. |
+| 75 | **Word:** open a real `.docx` with headings, lists, a table and pictures. Press Play and let it run over the table; use the contents. | The text, lists, tables and pictures show in order and are read once. Note anything missing (text boxes, headers and footnotes are left out on purpose). |
+| 76 | **Markdown:** open a `.md` with headings, a list, a table and a code block. Press Play; click a link to a heading. | The Markdown is formatted, the code is shown but not spoken, and the link scrolls to its section. |
+| 77 | **Text:** open a `.txt` with wrapped paragraphs and a short list, and one saved by an old Windows program with accented letters. | Wrapped lines are read as whole sentences, list items one by one, and the letters are correct. |
+| 78 | **Old Word:** open a `.doc`. | A message says to save it as `.docx`. |
+
 ## What to report
 
 For each step: pass or fail, and on failure what you saw (screenshot of the page, side panel or viewer, the text of any banner,
