@@ -138,3 +138,12 @@ describe('segmentText', () => {
     expect(texts(raw, { locale })).toEqual(['Hello world.', 'Bye.'])
   })
 })
+
+describe('line breaks in the source', () => {
+  it('do not end a sentence, and offsets still point into the raw text', () => {
+    const raw = 'This sentence is wrapped\nonto a second\r\nline. Done.'
+    const out = segmentText(raw)
+    expect(out.map((s) => s.text)).toEqual(['This sentence is wrapped onto a second line.', 'Done.'])
+    expect(raw.slice(out[1]!.start, out[1]!.end)).toBe('Done.')
+  })
+})

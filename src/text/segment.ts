@@ -60,7 +60,9 @@ export function segmentText(raw: string, opts: { locale?: string; maxLen?: numbe
     seg = new Intl.Segmenter(undefined, { granularity: 'sentence' }) // malformed locale tag
   }
   const spans: { start: number; end: number }[] = []
-  for (const s of seg.segment(raw)) {
+  // The segmenter ends a sentence at every line break, but a break inside a paragraph is only how the source is wrapped
+  // (a <br> is a boundary of its own, extract.ts). A space instead keeps the offsets.
+  for (const s of seg.segment(raw.replace(/[\r\n]/g, ' '))) {
     const start = s.index
     const end = s.index + s.segment.length
     const prev = spans[spans.length - 1]
