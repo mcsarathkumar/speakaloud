@@ -37,6 +37,15 @@ test('a file opened from the home page is read, listed under Recent, opened agai
   await page.locator('.rd-pill__main button').click()
   await expect.poll(() => pdfBandText(page), { timeout: 5000 }).not.toBe('')
 
+  // The side pane is open from the start; closing it lasts for this document. Home goes back to the home page.
+  const pane = page.locator('.rd-thumbs')
+  await expect(pane).toBeVisible()
+  await page.getByRole('button', { name: 'Thumbnails', exact: true }).click()
+  await expect(pane).toHaveCount(0)
+  await page.getByRole('link', { name: 'Home' }).click()
+  await expect(page).toHaveURL(home())
+  await page.goBack()
+
   // A reload still has the file.
   await page.reload()
   await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 })

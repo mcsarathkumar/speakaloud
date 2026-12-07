@@ -2,16 +2,18 @@
 // menu and the dialog are rendered outside the fixed header: the header makes its own stacking context (z-index 20),
 // which would put them under the player pill (30). Settings change through the saved settings only (useSettings).
 import type { JSX } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { SettingsMenu } from '../reader/SettingsMenu'
 import { ShortcutsDialog } from '../reader/ShortcutsDialog'
 import { useToggleShortcut } from '../reader/use-toggle-shortcut'
 import type { Settings } from '../shared/settings'
 import { currentPlatform } from '../ui/platform'
 import { IconButton } from '../ui-kit/components'
+import { Icon } from '../ui-kit/icons'
+import { LIBRARY_PATH } from '../library/open-reader'
 import { PageControls, type PageNav } from './PageControls'
 import { SearchBar, type SearchNav } from './SearchBar'
-import { Thumbnails, type ThumbSource } from './Thumbnails'
+import { NARROW, Thumbnails, type ThumbSource } from './Thumbnails'
 import { Contents, type ContentsSource } from './Contents'
 
 /** The shortcuts dialog with the user's current play/pause shortcut and platform. */
@@ -41,16 +43,21 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
   const searchInput = useRef<HTMLInputElement>(null)
   const searchButton = useRef<HTMLDivElement>(null)
   const thumbs = p.view?.thumbs
-  const contents = p.view?.contents
-  const [thumbsOpen, setThumbsOpen] = useState(false)
+  const contents = p.view?.contents?.entries.length ? p.view.contents : undefined
+  const hasPanel = !!(thumbs || contents)
+  // Wanted from the start, except where the panel would cover the page; closing it lasts for this document.
+  const [wanted, setThumbsOpen] = useState(() => !window.matchMedia?.(NARROW).matches)
+  const thumbsOpen = wanted && hasPanel
+  // Its room is kept while the document loads, so that the pages are sized once.
+  const room = wanted && (hasPanel || !p.view)
   /** Opened from the keyboard (a click without a pointer): focus goes to the current thumbnail. */
   const [thumbsByKey, setThumbsByKey] = useState(false)
   const thumbsButton = useRef<HTMLDivElement>(null)
   // The pages make room for the panel (viewer.css), so "Fit" follows.
-  useEffect(() => {
-    document.body.classList.toggle('rd-thumbs-open', thumbsOpen)
+  useLayoutEffect(() => {
+    document.body.classList.toggle('rd-thumbs-open', room)
     return () => document.body.classList.remove('rd-thumbs-open')
-  }, [thumbsOpen])
+  }, [room])
   const closeThumbs = (): void => {
     setThumbsOpen(false)
     thumbsButton.current?.querySelector('button')?.focus()
@@ -78,10 +85,13 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
   return (
     <>
       <header class="rd-header">
+        <a class="os-iconbtn os-iconbtn--md os-iconbtn--plain rd-header__home" href={`/${LIBRARY_PATH}`} aria-label="Home" title="Home">
+          <Icon name="home" />
+        </a>
         <h1 class="rd-header__title" title={p.title}>{p.title}</h1>
         {p.view && (
           <div class="rd-header__tools">
-            {(thumbs || contents) && (
+            {hasPanel && (
               <div ref={thumbsButton} class="rd-header__thumbs">
                 <IconButton icon="panel-left" label={contents ? 'Contents' : 'Thumbnails'} pressed={thumbsOpen} controls={thumbsOpen ? 'rd-thumbs' : undefined}
                   onClick={(e) => {

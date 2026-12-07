@@ -13,6 +13,7 @@ html { overflow-y: scroll; }
   display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3);
   padding: 0 var(--os-space-4); background: var(--os-surface); border-bottom: 1px solid var(--os-border);
 }
+.rd-header__home { flex: none; margin-right: calc(-1 * var(--os-space-2)); color: inherit; }
 .rd-header__title { margin: 0 auto 0 0; min-width: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-header__actions { flex: none; display: flex; align-items: center; gap: var(--os-space-2); }
 .rd-header__tools { flex: none; display: flex; align-items: center; gap: var(--os-space-3); }

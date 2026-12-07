@@ -23,7 +23,6 @@ export function Contents(p: { nav: PageNav; source: ContentsSource; onClose(): v
         if (e.key === 'Escape') p.onClose()
       }}
     >
-      {p.source.entries.length === 0 && <p class="rd-contents__empty">This book has no contents list.</p>}
       <ul>
         {p.source.entries.map((entry, i) => (
           <li key={i}>

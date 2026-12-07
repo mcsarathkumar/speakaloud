@@ -61,7 +61,6 @@ test('a book is shown, read sentence by sentence, and a click jumps', async () =
 test('contents, chapter field, search and text size', async () => {
   h = await launchWithExtension()
   const { page, errors } = await openBook()
-  await page.getByRole('button', { name: 'Contents' }).click()
   await page.getByRole('navigation', { name: 'Contents' }).getByRole('button', { name: 'Chapter 3' }).click()
   await expect(chapter(page)).toHaveValue('3')
   await chapter(page).fill('2')

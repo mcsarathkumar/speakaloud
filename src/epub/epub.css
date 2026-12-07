@@ -30,6 +30,5 @@
 .rd-contents ul { align-items: stretch; }
 .rd-contents button { width: 100%; padding-top: var(--os-space-1); padding-bottom: var(--os-space-1); font: inherit; font-size: 13px; text-align: left; color: var(--os-text); background: transparent; border: 0; border-radius: var(--os-radius-sm); cursor: pointer; }
 .rd-contents button:hover { background: var(--os-hover); }
-.rd-contents__empty { color: var(--os-text-muted); }
 body.os-epub.rd-thumbs-open { padding-left: 240px; }
 @media (max-width: 440px) { body.os-epub.rd-thumbs-open { padding-left: 0; } }

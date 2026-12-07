@@ -268,8 +268,6 @@ const thumb = (p: Page, n: number) => p.locator('.rd-thumbs').getByRole('button'
 test('thumbnails: the panel makes room, Fit follows, a click goes to the page, and only near ones are drawn', async () => {
   h = await launchWithExtension()
   const { page, errors } = await open('many-pages.pdf', { width: 1000, height: 720 })
-  expect((await pageBox(page)).width).toBe(918)
-  await thumbsButton(page).click()
   await expect(thumb(page, 1)).toHaveAttribute('aria-current', 'page')
   // The pages area is not covered: Fit narrows the pages to what is left of the window.
   await expect.poll(async () => (await pageBox(page)).width).toBe(1000 - 160 - 32)
@@ -299,7 +297,7 @@ test('thumbnails: the panel makes room, Fit follows, a click goes to the page, a
 test('thumbnails: Space and Alt shortcuts still work for reading unless a thumbnail has focus', async () => {
   h = await launchWithExtension({ audioMs: 20_000 })
   const { page, errors } = await open('many-pages.pdf')
-  await thumbsButton(page).click()
+  await expect(thumb(page, 1)).toBeVisible()
   await page.locator('body').click({ position: { x: 700, y: 400 } })
   await page.keyboard.press('Space')
   await expect(page.locator('.rd-shell')).toHaveAttribute('data-status', /playing|loading/, { timeout: 5000 })
@@ -323,6 +321,7 @@ test('thumbnails at 420px overlay the pages and close after a click', async () =
 test('thumbnails opened by keyboard focus the current thumbnail; by pointer the toggle keeps focus', async () => {
   h = await launchWithExtension()
   const { page, errors } = await open('many-pages.pdf')
+  await thumbsButton(page).click() // open from the start: close it
   await thumbsButton(page).click()
   await expect(thumbsButton(page)).toBeFocused()
   await expect(thumbsButton(page)).toHaveAttribute('aria-controls', 'rd-thumbs')
@@ -350,6 +349,7 @@ test('a fax-compressed image (scanned books) is drawn', async () => {
 test('browser zoom magnifies the page: "Fit" does not shrink it back', async () => {
   h = await launchWithExtension()
   const { page, errors } = await open('text.pdf')
+  await thumbsButton(page).click() // without the side panel, which takes width of its own
   const setZoom = (factor: number) =>
     h.sw.evaluate(async ([url, f]) => {
       const tab = (await chrome.tabs.query({})).find((t) => t.url === url)!
