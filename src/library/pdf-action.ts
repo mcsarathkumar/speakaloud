@@ -1,8 +1,7 @@
-// Side panel PDF actions: what the panel offers for its tab, and the "open in the PDF reader" flow. The permission
+// PDF actions of the side panel and the worker: what the panel offers for its tab, and the "open in the PDF reader" flow. The permission
 // request must run in the panel (it needs the user's click), never in the worker. Pure apart from injected APIs.
 import { PDF_VIEWER, READER_PAGES } from '../formats/registry'
 import type { TabRequest } from '../shared/messages'
-
 
 export type PdfAction = 'read-pdf' | 'offer-open' | 'viewer' | 'none'
 

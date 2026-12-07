@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { openInPdfReader, originPattern, pdfActionFor, viewerUrl } from '../../src/sidepanel/pdf-action'
+import { openInPdfReader, originPattern, pdfActionFor, viewerUrl } from '../../src/library/pdf-action'
 
 const OWN = 'chrome-extension://abcdefghijklmnop'
 

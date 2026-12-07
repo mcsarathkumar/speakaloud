@@ -1,5 +1,6 @@
 // Service-worker helpers for talking to tabs (content script injection, extraction, event relay).
 // Side-effect free so unit tests can import constants without registering listeners.
+import { UNREADABLE } from '../shared/errors'
 import type { ContentRequest, ContentResult, ExtractMode, PlaybackEvent } from '../shared/messages'
 import type { Settings } from '../shared/settings'
 import type { ErrorInfo, PlaybackState } from '../shared/types'
@@ -11,7 +12,6 @@ import type { ErrorInfo, PlaybackState } from '../shared/types'
  */
 export const CONTENT_SCRIPT = 'src/content/content.js'
 
-export const UNREADABLE: ErrorInfo = { kind: 'no-text', message: 'This page cannot be read.' }
 
 const idleState = (s: Settings): PlaybackState => ({ status: 'idle', index: 0, total: 0, voice: s.voice, speed: s.speed })
 

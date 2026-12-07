@@ -1,4 +1,6 @@
-export type ThemeSetting = 'system' | 'light' | 'dark'
+import type { ThemeSetting } from '../shared/settings'
+
+export type { ThemeSetting }
 
 export function resolveTheme(setting: ThemeSetting, prefersDark: boolean): 'light' | 'dark' {
   if (setting === 'system') return prefersDark ? 'dark' : 'light'

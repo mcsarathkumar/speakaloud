@@ -1,4 +1,4 @@
-import type { ThemeSetting } from '../ui-kit/theme'
+export type ThemeSetting = 'system' | 'light' | 'dark'
 
 /** The colour of the reading band in the PDF viewer; the values live in src/ui-kit/tokens.css. */
 export type CursorColor = 'blue' | 'pink' | 'red' | 'green' | 'orange'

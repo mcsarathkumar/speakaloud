@@ -3,7 +3,7 @@
 // mute and auto speed are only ever changed through the saved settings: the worker pushes them to the audio.
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import { UNREADABLE } from '../background/tabs'
+import { UNREADABLE } from '../shared/errors'
 import { wordsRemaining } from '../reader/math'
 import { PlayerPill } from '../reader/PlayerPill'
 import type { PlaybackCommand, TabRequest } from '../shared/messages'
