@@ -98,6 +98,13 @@ function listBuilder(into: HTMLElement, ctx: DocxContext) {
   }
 }
 
+/** Wrappers (content controls, tracked insertions) that can stand around blocks, table rows and table cells. */
+const WRAPPERS = new Set(['sdt', 'sdtContent', 'ins', 'moveTo', 'customXml', 'smartTag'])
+
+/** The `name` elements of `el`, looking through wrappers. */
+const within = (el: Element, name: string): Element[] =>
+  children(el).flatMap((c) => (c.localName === name ? [c] : WRAPPERS.has(c.localName) ? within(c, name) : []))
+
 /** The paragraphs and tables of `el` (the body, or a table cell) into `into`. */
 export function blocks(el: Element, into: HTMLElement, ctx: DocxContext, lists = listBuilder(into, ctx)): void {
   for (const c of children(el)) {
@@ -116,20 +123,15 @@ export function blocks(el: Element, into: HTMLElement, ctx: DocxContext, lists =
     } else if (c.localName === 'tbl') {
       lists.end()
       const body = into.appendChild(document.createElement('table')).appendChild(document.createElement('tbody'))
-      for (const row of children(c, 'tr')) {
+      for (const row of within(c, 'tr')) {
         const tr = body.appendChild(document.createElement('tr'))
-        for (const cell of children(row, 'tc')) {
+        for (const cell of within(row, 'tc')) {
           const td = tr.appendChild(document.createElement('td'))
           const span = Number(val(child(cell, 'tcPr'), 'gridSpan') ?? 1)
           if (span > 1) td.colSpan = span
           blocks(cell, td, ctx)
         }
       }
-    } else if (c.localName === 'sdt') {
-      const content = child(c, 'sdtContent')
-      if (content) blocks(content, into, ctx, lists)
-    } else if (c.localName === 'ins' || c.localName === 'moveTo' || c.localName === 'customXml' || c.localName === 'smartTag') {
-      blocks(c, into, ctx, lists)
-    }
+    } else if (WRAPPERS.has(c.localName)) blocks(c, into, ctx, lists)
   }
 }

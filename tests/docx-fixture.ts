@@ -19,7 +19,7 @@ export const BODY = [
   item('Step one', 2),
   p('Between the steps.'),
   item('Step two', 2),
-  '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell A</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Cell B</w:t></w:r></w:p></w:tc></w:tr></w:tbl>',
+  '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell A</w:t></w:r></w:p></w:tc><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Cell B</w:t></w:r></w:p></w:tc></w:tr><w:sdt><w:sdtContent><w:tr><w:sdt><w:sdtContent><w:tc><w:p><w:r><w:t>Wrapped cell</w:t></w:r></w:p></w:tc></w:sdtContent></w:sdt></w:tr></w:sdtContent></w:sdt></w:tbl>',
   '<w:p><w:r><w:drawing><wp:inline><wp:docPr id="1" name="p" descr="A dot"/><a:graphic><a:graphicData><a:blip r:embed="rId1"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r><w:r><w:drawing><a:blip r:link="rId2"/></w:drawing></w:r></w:p>',
   p('Second part', 'Heading1'),
   `<w:sdt><w:sdtContent><w:p><w:hyperlink w:anchor="_Toc1"><w:r><w:t>Back</w:t></w:r></w:hyperlink><w:r><w:br/><w:t xml:space="preserve">to the </w:t></w:r><w:hyperlink r:id="rId2"><w:r><w:t>web.</w:t></w:r></w:hyperlink></w:p></w:sdtContent></w:sdt>`,

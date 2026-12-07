@@ -43,7 +43,8 @@ describe('Word', () => {
 
   it('builds tables, and takes pictures from the file only', () => {
     const s = sections[1]!
-    expect([...s.querySelectorAll('td')].map((td) => [td.textContent, td.colSpan])).toEqual([['Cell A', 1], ['Cell B', 2]])
+    expect([...s.querySelectorAll('td')].map((td) => [td.textContent, td.colSpan])).toEqual([['Cell A', 1], ['Cell B', 2], ['Wrapped cell', 1]])
+    expect(s.querySelectorAll('tr')).toHaveLength(2)
     expect([...s.querySelectorAll('img')].map((i) => i.alt)).toEqual(['A dot'])
   })
 
