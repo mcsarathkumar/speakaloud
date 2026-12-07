@@ -16,6 +16,9 @@ export const HOVER_CLASS = 'os-hover'
  */
 export const CLICK_DELAY_MS = 300
 
+/** What the reader shell needs to find sentences on the pages: the PDF's text layer, or a book's own spans. */
+export type ReadingTargets = Pick<SentenceTargets, 'onChange' | 'sentenceOf' | 'elementsOf' | 'partsOf' | 'pageOf'>
+
 export class SentenceTargets {
   private items = new WeakMap<HTMLElement, { page: number; item: number }>()
   private pages = new Map<number, HTMLElement[]>()
@@ -117,7 +120,7 @@ export interface PointerOptions {
 }
 
 /** Wires hover and click on `container`; returns a cleanup that removes the listeners and the tint. */
-export function attachSentencePointer(container: HTMLElement, targets: SentenceTargets, o: PointerOptions): () => void {
+export function attachSentencePointer(container: HTMLElement, targets: ReadingTargets, o: PointerOptions): () => void {
   const win = o.win ?? window
   const delay = o.clickDelayMs ?? CLICK_DELAY_MS
   let hovered: number | undefined

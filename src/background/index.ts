@@ -6,7 +6,7 @@ import {
 } from '../shared/messages'
 import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import type { PlaybackState } from '../shared/types'
-import { pdfActionFor, VIEWER_PATH, viewerUrl } from '../sidepanel/pdf-action'
+import { pdfActionFor, READER_PATHS, viewerUrl } from '../sidepanel/pdf-action'
 import { watchAllSites } from './all-sites'
 import { showStateOnBadge } from './badge'
 import { createMenus, createShortcuts } from './shortcuts'
@@ -243,7 +243,7 @@ async function extract(tabId: number, mode: ReadMode): Promise<ContentResult> {
 
 /** The extension's own PDF viewer (query and fragment ignored). Its own pages' URLs are always visible to it. */
 function isViewer(url: string | undefined): boolean {
-  return !!url && url.split(/[?#]/)[0] === chrome.runtime.getURL(VIEWER_PATH)
+  return !!url && READER_PATHS.some((path) => url.split(/[?#]/)[0] === chrome.runtime.getURL(path))
 }
 
 /**
@@ -260,7 +260,7 @@ async function readViewer(tabId: number, mode: ReadMode): Promise<void> {
   } catch {
     /* viewer closed, or not listening yet */
   }
-  const error = { kind: 'no-text' as const, message: 'The PDF viewer is not ready yet. Try again in a moment.' }
+  const error = { kind: 'no-text' as const, message: 'The reader is not ready yet. Try again in a moment.' }
   await broadcast({ type: 'evt/state', state: errorState(await loadSettings(), error), sourceTabId: tabId })
 }
 

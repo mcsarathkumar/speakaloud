@@ -3,6 +3,8 @@
 import type { TabRequest } from '../shared/messages'
 
 export const VIEWER_PATH = 'src/pdf/viewer.html'
+/** The extension's reader pages (PDF and EPUB): they read themselves, and nothing is put on them. */
+export const READER_PATHS = [VIEWER_PATH, 'src/epub/viewer.html']
 
 export type PdfAction = 'read-pdf' | 'offer-open' | 'viewer' | 'none'
 
@@ -22,7 +24,7 @@ function parse(url: string | undefined): URL | null {
 export function pdfActionFor(tabUrl: string | undefined, ownOrigin: string): PdfAction {
   const u = parse(tabUrl)
   if (!u) return 'none'
-  if (tabUrl!.startsWith(`${ownOrigin}/${VIEWER_PATH}`)) return 'viewer'
+  if (READER_PATHS.some((path) => tabUrl!.startsWith(`${ownOrigin}/${path}`))) return 'viewer'
   const web = u.protocol === 'http:' || u.protocol === 'https:'
   if ((web || u.protocol === 'file:') && /\.pdf$/i.test(u.pathname)) return 'read-pdf'
   return web ? 'offer-open' : 'none'

@@ -17,6 +17,7 @@ describe('pdfActionFor', () => {
 
   it('recognises its own viewer page', () => {
     expect(pdfActionFor(`${OWN}/src/pdf/viewer.html?src=x`, OWN)).toBe('viewer')
+    expect(pdfActionFor(`${OWN}/src/epub/viewer.html?book=x`, OWN)).toBe('viewer')
     expect(pdfActionFor('chrome-extension://other/src/pdf/viewer.html?src=x', OWN)).toBe('none')
   })
 

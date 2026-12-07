@@ -92,6 +92,7 @@ export default defineConfig({
         offscreen: 'src/offscreen/offscreen.html',
         pdfViewer: 'src/pdf/viewer.html',
         library: 'src/library/library.html',
+        epubViewer: 'src/epub/viewer.html',
       },
     },
   },

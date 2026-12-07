@@ -13,7 +13,7 @@ export function NoticeCard({ notice }: { notice: Notice }): JSX.Element {
     if (done) void done.then((n) => n && setNote(n))
   }
   return (
-    <section class="rd-card pdf-notice" data-notice-kind={notice.kind} aria-label="PDF status">
+    <section class="rd-card pdf-notice" data-notice-kind={notice.kind} aria-label="Document status">
       <p class="rd-card__message" role={notice.kind === 'loading' ? 'status' : 'alert'}>{notice.message}</p>
       {notice.detail && <p class="pdf-notice-detail">{notice.detail}</p>}
       {notice.action && (

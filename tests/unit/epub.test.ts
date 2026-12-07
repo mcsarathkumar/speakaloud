@@ -87,6 +87,13 @@ describe('renderChapter: a book is untrusted', () => {
     expect(out.querySelector('p')!.dataset.anchor).toBe('here')
   })
 
+  it('keeps an anchor that is not a link as plain text, so its sentence can be clicked', () => {
+    const out = render('<h1><a id="top">Title</a></h1><a href="https://evil.example/">web</a>')
+    expect(out.querySelector('a')).toBeNull()
+    expect(out.querySelector('span')!.dataset.anchor).toBe('top')
+    expect(out.textContent).toContain('web')
+  })
+
   it('survives XHTML that is not well formed', () => {
     const into = document.createElement('div')
     renderChapter('<html><body><p>one<br>two &nbsp; three</body></html>', into, { path: 'a.html', chapters: [], image: () => {} })

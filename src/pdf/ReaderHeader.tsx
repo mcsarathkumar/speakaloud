@@ -12,6 +12,7 @@ import { IconButton } from '../ui-kit/components'
 import { PageControls, type PageNav } from './PageControls'
 import { SearchBar, type SearchNav } from './SearchBar'
 import { Thumbnails, type ThumbSource } from './Thumbnails'
+import { Contents, type ContentsSource } from './Contents'
 
 /** The shortcuts dialog with the user's current play/pause shortcut and platform. */
 export function ShortcutsHost(p: { open: boolean; onClose(): void }): JSX.Element {
@@ -19,8 +20,8 @@ export function ShortcutsHost(p: { open: boolean; onClose(): void }): JSX.Elemen
   return <ShortcutsDialog open={p.open} onClose={p.onClose} togglePlayShortcut={shortcut} mac={currentPlatform() === 'mac'} />
 }
 
-/** What the header drives: the page and zoom controls, the search in the file and the thumbnails. */
-export type ViewerNav = PageNav & { search?: SearchNav; thumbs?: ThumbSource }
+/** What the header drives: the page and zoom controls, the search in the file and the side panel (thumbnails of a PDF, a book's contents). */
+export type ViewerNav = PageNav & { search?: SearchNav; thumbs?: ThumbSource; contents?: ContentsSource }
 
 export interface ReaderHeaderProps {
   /** The file name. */
@@ -40,6 +41,7 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
   const searchInput = useRef<HTMLInputElement>(null)
   const searchButton = useRef<HTMLDivElement>(null)
   const thumbs = p.view?.thumbs
+  const contents = p.view?.contents
   const [thumbsOpen, setThumbsOpen] = useState(false)
   /** Opened from the keyboard (a click without a pointer): focus goes to the current thumbnail. */
   const [thumbsByKey, setThumbsByKey] = useState(false)
@@ -79,9 +81,9 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
         <h1 class="rd-header__title" title={p.title}>{p.title}</h1>
         {p.view && (
           <div class="rd-header__tools">
-            {thumbs && (
+            {(thumbs || contents) && (
               <div ref={thumbsButton} class="rd-header__thumbs">
-                <IconButton icon="panel-left" label="Thumbnails" pressed={thumbsOpen} controls={thumbsOpen ? 'rd-thumbs' : undefined}
+                <IconButton icon="panel-left" label={contents ? 'Contents' : 'Thumbnails'} pressed={thumbsOpen} controls={thumbsOpen ? 'rd-thumbs' : undefined}
                   onClick={(e) => {
                     if (thumbsOpen) return closeThumbs()
                     setThumbsByKey((e as MouseEvent).detail === 0)
@@ -103,6 +105,7 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
         </div>
       </header>
       {p.view && thumbs && thumbsOpen && <Thumbnails nav={p.view} source={thumbs} onClose={closeThumbs} focusCurrent={thumbsByKey} />}
+      {p.view && contents && thumbsOpen && <Contents nav={p.view} source={contents} onClose={closeThumbs} />}
       {search && searchOpen && <SearchBar nav={search} input={searchInput} onClose={closeSearch} />}
       <SettingsMenu
         open={menuOpen}

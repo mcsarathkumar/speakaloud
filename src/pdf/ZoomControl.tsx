@@ -25,8 +25,8 @@ export function ZoomControl({ nav, page }: { nav: PageNav; page: number }): JSX.
       <button type="button" class="rd-zoom__btn" aria-label="Zoom in" disabled={percent >= ZOOM_MAX}
         onClick={() => apply(stepZoom(percent, 1))}>+</button>
       <span class="rd-zoom__value">{percent}%</span>
-      <button type="button" class="rd-zoom__btn rd-zoom__fit" aria-label="Fit to width" aria-pressed={zoom === 'fit'}
-        onClick={() => apply('fit')}>Fit</button>
+      <button type="button" class="rd-zoom__btn rd-zoom__fit" aria-label={nav.fit?.label ?? 'Fit to width'} aria-pressed={zoom === 'fit'}
+        onClick={() => apply('fit')}>{nav.fit?.text ?? 'Fit'}</button>
     </span>
   )
 }

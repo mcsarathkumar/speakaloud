@@ -23,7 +23,7 @@ import { ScrollToListening } from '../reader/ScrollToListening'
 import type { Timing } from '../reader/word-timing'
 import { FollowScroll, RESUMES_FOLLOWING } from './follow-scroll'
 import type { Notice } from './notice'
-import { attachSentencePointer, type SentenceTargets } from './sentence-pointer'
+import { attachSentencePointer, type ReadingTargets } from './sentence-pointer'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
 import type { PdfSentenceSpan } from './pdf-items'
 import { ReaderHeader, type ViewerNav } from './ReaderHeader'
@@ -54,7 +54,7 @@ export interface ReaderShellProps {
   onIdle(): void
   /** The pages container and its text-layer spans: hover tint and click-to-jump. */
   pages?: HTMLElement | null
-  targets?: SentenceTargets | null
+  targets?: ReadingTargets | null
   /** Sentence `index`'s span, and the estimated word box over it (use-word-highlight.ts). */
   spanAt?(index: number): PdfSentenceSpan | undefined
   drawWord?(index: number, span: PdfSentenceSpan, from: number, to: number): void

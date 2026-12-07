@@ -7,14 +7,14 @@
 // its way) does not flash the button.
 import { useEffect, useState } from 'preact/hooks'
 import type { FollowScroll } from './follow-scroll'
-import type { SentenceTargets } from './sentence-pointer'
+import type { ReadingTargets } from './sentence-pointer'
 
 /** The fixed header's height: a sentence under it is not in view. */
 const HEADER_PX = 48
 
 export interface ScrollToListeningOptions {
   follow: FollowScroll
-  targets: SentenceTargets | null | undefined
+  targets: ReadingTargets | null | undefined
   /** The pages container (its `[data-page]` children), for a sentence whose page has no text layer yet. */
   pages: HTMLElement | null | undefined
   /** The sentence being read. */

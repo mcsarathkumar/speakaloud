@@ -111,7 +111,7 @@ test.describe('reading a PDF in the viewer', () => {
 
     const panel = await h.context.newPage()
     await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
-    await expect(panel.getByText('Use the controls in the PDF tab.')).toBeVisible()
+    await expect(panel.getByText('Use the controls in the reader tab.')).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Read selection' })).toHaveCount(0)
     await expect(panel.locator('.rd-pill__main button')).toHaveAttribute('aria-label', 'Pause')
     await panel.locator('.rd-pill__main button').click()

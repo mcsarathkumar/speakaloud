@@ -411,7 +411,7 @@ describe('the extension\'s own PDF viewer tab', () => {
         type: 'evt/state',
         state: expect.objectContaining({
           status: 'error',
-          error: { kind: 'no-text', message: 'The PDF viewer is not ready yet. Try again in a moment.' },
+          error: { kind: 'no-text', message: 'The reader is not ready yet. Try again in a moment.' },
         }),
         sourceTabId: 7,
       },

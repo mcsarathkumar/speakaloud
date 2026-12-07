@@ -61,7 +61,7 @@ export function PanelActions({ tab, send }: PanelActionsProps): JSX.Element {
           Open current tab in PDF reader
         </button>
       )}
-      {pdf === 'viewer' && <p class="panel-note">Use the controls in the PDF tab.</p>}
+      {pdf === 'viewer' && <p class="panel-note">Use the controls in the reader tab.</p>}
       {note && <p class="panel-note" role="status">{note}</p>}
     </div>
   )

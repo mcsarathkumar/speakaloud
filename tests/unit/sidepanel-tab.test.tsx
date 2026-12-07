@@ -93,7 +93,7 @@ describe('the panel tab', () => {
     h.tab = { id: 5, url: `${origin}/src/pdf/viewer.html?src=x` }
     h.snapshot = { state: st('playing', 0), items: [], sourceTabId: 5 }
     await mount()
-    expect(root().textContent).toContain('Use the controls in the PDF tab.')
+    expect(root().textContent).toContain('Use the controls in the reader tab.')
     expect(byText('Read selection')).toBeUndefined()
     expect(main().getAttribute('aria-label')).toBe('Pause')
   })

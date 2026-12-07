@@ -8,6 +8,10 @@ import type { Zoom } from './zoom'
 /** What the header drives (PdfPages). */
 export interface PageNav {
   readonly pageCount: number
+  /** What a "page" is called here ("Page"). */
+  readonly unit?: string
+  /** The button back to the normal size: "Fit" (to the width), or a book's "Reset". */
+  readonly fit?: { text: string; label: string }
   goToPage(num: number): void
   setZoom(zoom: Zoom): void
   /** How large page `num` is drawn, as a percentage of its real size. */
@@ -47,7 +51,7 @@ export function PageControls({ nav }: { nav: PageNav }): JSX.Element {
           type="text"
           inputMode="numeric"
           autoComplete="off"
-          aria-label="Page"
+          aria-label={nav.unit ?? 'Page'}
           style={{ width: `calc(${Math.max(2, String(count).length)}ch + 18px)` }}
           value={draft ?? String(page)}
           onFocus={(e) => e.currentTarget.select()}

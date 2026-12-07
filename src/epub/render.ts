@@ -65,12 +65,14 @@ function copy(node: Node, parent: Node, ctx: ChapterContext): void {
   if (KEEP.has(tag) || AS_DIV.has(tag)) {
     // An aside stays an aside (so it is shown but not read) only when it is a footnote.
     const note = /footnote|endnote|rearnote/.test(epubType(el))
-    const made = document.createElement(AS_DIV.has(tag) || (tag === 'aside' && !note) ? 'div' : tag)
+    // An <a> only stays one for a link within the book: others (anchors, web addresses) must not stop click-to-listen.
+    const to = tag === 'a' ? resolvePath(ctx.path, el.getAttribute('href') ?? '') : null
+    const chapter = to ? ctx.chapters.indexOf(to.path) : -1
+    const as = AS_DIV.has(tag) || (tag === 'aside' && !note) ? 'div' : tag === 'a' && chapter < 0 ? 'span' : tag
+    const made = document.createElement(as)
     copyAttributes(el, made)
     if (tag === 'a') {
       if (/noteref/.test(epubType(el))) made.setAttribute('role', 'doc-noteref')
-      const to = resolvePath(ctx.path, el.getAttribute('href') ?? '')
-      const chapter = to ? ctx.chapters.indexOf(to.path) : -1
       if (chapter >= 0) {
         made.dataset.chapter = String(chapter)
         if (to!.anchor) made.dataset.target = to!.anchor

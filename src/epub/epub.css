@@ -1,0 +1,35 @@
+/* The EPUB reader: chapters as sheets in our own typography. On top of viewer.css (header, pill, panel, bands). */
+.os-epub #pages { --zoom: 1; align-items: stretch; }
+.os-epub .os-chapter {
+  box-sizing: border-box; width: min(44em, 100%); margin: 0 auto; padding: 2.5em clamp(16px, 5%, 3em);
+  font: calc(18px * var(--zoom)) / 1.65 Georgia, "Times New Roman", serif; overflow-wrap: break-word;
+  color: var(--os-text); background: var(--os-surface); box-shadow: var(--os-shadow-1); isolation: isolate;
+}
+.os-epub .os-chapter::after { content: none; }
+.os-epub .os-chapter:empty { display: none; }
+.os-chapter img { max-width: 100%; height: auto; }
+.os-chapter h1, .os-chapter h2, .os-chapter h3 { line-height: 1.25; }
+.os-chapter pre { overflow-x: auto; white-space: pre-wrap; }
+.os-chapter table { border-collapse: collapse; max-width: 100%; }
+.os-chapter td, .os-chapter th { border: 1px solid var(--os-border); padding: 0.25em 0.5em; }
+.os-chapter a[data-chapter] { color: var(--os-accent); }
+.os-s { cursor: pointer; }
+.rd-no-click .os-s { cursor: text; }
+
+/* Bands sit behind the words (the chapter's own stacking context), so they work on a light and on a dark sheet. */
+.os-epub .os-chapter .os-bands { z-index: -1; mix-blend-mode: normal; }
+:root:not([data-theme="light"]) .os-epub {
+  --os-page-hover: rgba(160, 166, 180, 0.18);
+  --os-page-band: color-mix(in srgb, var(--os-cursor-swatch) 45%, transparent);
+  --os-page-word: var(--os-cursor-swatch);
+  --os-page-search: rgba(200, 220, 80, 0.3);
+  --os-page-search-current: rgba(255, 160, 60, 0.55);
+}
+
+.rd-contents { width: 240px; padding-left: var(--os-space-2); padding-right: var(--os-space-2); }
+.rd-contents ul { align-items: stretch; }
+.rd-contents button { width: 100%; padding-top: var(--os-space-1); padding-bottom: var(--os-space-1); font: inherit; font-size: 13px; text-align: left; color: var(--os-text); background: transparent; border: 0; border-radius: var(--os-radius-sm); cursor: pointer; }
+.rd-contents button:hover { background: var(--os-hover); }
+.rd-contents__empty { color: var(--os-text-muted); }
+body.os-epub.rd-thumbs-open { padding-left: 240px; }
+@media (max-width: 440px) { body.os-epub.rd-thumbs-open { padding-left: 0; } }
