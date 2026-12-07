@@ -189,6 +189,12 @@ export function extractPage(doc: Document, opts: ExtractOptions = {}): ReaderDoc
   return result.items.length ? result : noText('Nothing to read on this page.')
 }
 
+/** The sentences of an element of a document the extension built itself (the EPUB reader's chapters). */
+export function extractElement(root: Element): ReaderDoc {
+  const doc = root.ownerDocument
+  return build(doc, collectBlocks(root, doc, { element: (el) => isBaseSkipped(el) || isCitation(el) }))
+}
+
 export function extractSelection(doc: Document, opts: ExtractOptions = {}): ReaderDoc | { error: ErrorInfo } {
   const sel = doc.getSelection()
   if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return noText('Select some text first.')
