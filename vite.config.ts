@@ -91,6 +91,7 @@ export default defineConfig({
       input: {
         offscreen: 'src/offscreen/offscreen.html',
         pdfViewer: 'src/pdf/viewer.html',
+        library: 'src/library/library.html',
       },
     },
   },

@@ -3,6 +3,7 @@ import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import type { PlaybackCommand, TabRequest } from '../shared/messages'
 import { IconButton } from '../ui-kit/components'
+import { openReader } from '../library/open-reader'
 import { openInPdfReader, pdfActionFor } from './pdf-action'
 import type { TargetTab } from './use-target-tab'
 
@@ -31,6 +32,10 @@ export function PanelActions({ tab, send }: PanelActionsProps): JSX.Element {
   return (
     <div class="panel-actions">
       <div class="panel-actions__row">
+        {/* Always there, whatever the tab: the way to the reader's own page. */}
+        <button type="button" class="panel-btn" onClick={() => void openReader()}>
+          Open reader
+        </button>
         {pdf === 'read-pdf' && (
           <button type="button" class="panel-btn panel-btn--accent" data-pdf-action="read-pdf" onClick={openPdf}>
             Read this PDF

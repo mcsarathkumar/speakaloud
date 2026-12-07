@@ -1,0 +1,18 @@
+/* The reader's home page. Tokens only (src/ui-kit/tokens.css). */
+html, body, #app { min-height: 100%; }
+body { margin: 0; font: 14px/1.45 var(--os-font); color: var(--os-text); background: var(--os-bg); }
+.lib { box-sizing: border-box; max-width: 680px; min-height: 100vh; margin: 0 auto; padding: var(--os-space-4); border: 2px dashed transparent; }
+.lib[data-over="true"] { border-color: var(--os-accent); }
+.lib h1 { font-size: 22px; }
+.lib h2 { margin-top: calc(2 * var(--os-space-4)); font-size: 15px; }
+.lib-open { display: flex; flex-wrap: wrap; align-items: center; gap: var(--os-space-3); }
+.lib-open p { margin: 0; color: var(--os-text-muted); }
+.lib-btn { font: inherit; font-weight: 600; min-height: 40px; padding: 0 calc(2 * var(--os-space-4)); cursor: pointer; color: var(--os-accent-contrast); background: var(--os-accent); border: 0; border-radius: 999px; }
+.lib-problem { color: var(--os-danger); }
+.lib-empty { color: var(--os-text-muted); }
+.lib-list { margin: 0; padding: 0; list-style: none; }
+.lib-list li { display: flex; align-items: center; gap: var(--os-space-2); border-bottom: 1px solid var(--os-border); }
+.lib-list a { flex: 1; min-width: 0; display: flex; justify-content: space-between; gap: var(--os-space-3); padding: var(--os-space-3) var(--os-space-1); color: var(--os-text); text-decoration: none; }
+.lib-list a:hover { background: var(--os-hover); }
+.lib-list__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lib-list__size { flex: none; color: var(--os-text-muted); }

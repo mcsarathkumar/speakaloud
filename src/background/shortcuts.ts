@@ -2,9 +2,11 @@
 // plumbing (status, read, deliver) so this file stays free of listeners and can be unit tested through the worker.
 import type { PlaybackCommand, ReadMode } from '../shared/messages'
 import type { PlaybackState } from '../shared/types'
+import { openReader } from '../library/open-reader'
 
 export const MENU_READ_SELECTION = 'read-selection'
 export const MENU_READ_PAGE = 'read-page'
+export const MENU_OPEN_READER = 'open-reader'
 
 const MENU_MODES: Record<string, ReadMode> = { [MENU_READ_SELECTION]: 'selection', [MENU_READ_PAGE]: 'page' }
 
@@ -71,6 +73,7 @@ export function createShortcuts(deps: ShortcutDeps) {
     info: Pick<chrome.contextMenus.OnClickData, 'menuItemId'>,
     tab?: Pick<chrome.tabs.Tab, 'id'>,
   ): Promise<void> {
+    if (info?.menuItemId === MENU_OPEN_READER) return openReader()
     const mode = MENU_MODES[String(info?.menuItemId)]
     if (!mode || !validTab(tab?.id)) return
     await deps.readTab(tab.id, mode)
@@ -88,4 +91,6 @@ export async function createMenus(): Promise<void> {
   await chrome.contextMenus.removeAll()
   chrome.contextMenus.create({ id: MENU_READ_SELECTION, title: 'Read selection aloud', contexts: ['selection'] })
   chrome.contextMenus.create({ id: MENU_READ_PAGE, title: 'Read this page aloud', contexts: ['page'] })
+  // On the toolbar icon's own right-click menu: one step to the reader from any tab.
+  chrome.contextMenus.create({ id: MENU_OPEN_READER, title: 'Open reader', contexts: ['action'] })
 }

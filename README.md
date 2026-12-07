@@ -128,6 +128,12 @@ listened to, so keep that directory private.
 **Start:** open a page and click the toolbar button. The **side panel** opens and the page gets its on-page controls.
 Nothing is read until you press Play (in the panel, the rail or the **Listen** bar).
 
+### The reader's home page
+
+**Open reader**, at the top of the side panel or in the toolbar icon's right-click menu, opens the extension's own
+page. **Open file** (or drop a file on the page) reads a PDF from your computer; no "Allow access to file URLs" is
+needed this way. The last 10 files you opened are listed under **Recent**, with a button to remove each.
+
 ### Side panel
 
 - At the bottom, the player: mute, voice, previous sentence, play/pause, next sentence, speed and close. Close stops
@@ -406,7 +412,10 @@ Limits of the PDF reader:
   to your other signed-in devices. The all-sites choice stays on this device (`chrome.storage.local`).
 - While a read is active, its sentences, the source tab and that tab's URL are kept in `chrome.storage.session`. This
   is held in memory, removed when the read ends or is stopped, and cleared when the browser closes. It lets a paused
-  read survive Chrome closing the audio document. Nothing else is stored.
+  read survive Chrome closing the audio document.
+- Files opened from the reader's home page are **copied into the extension's own storage** (IndexedDB) so they can be
+  opened again: the last 10, each removable from the list; removing the extension deletes them all. For each PDF you
+  listen to, the page and sentence reached are kept (`chrome.storage.local`), to resume there. Nothing else is stored.
 - The optional proxy stores audio on disk only if you pass `--cache-dir` (see above). It never logs the text.
 
 ## Limitations (v1)

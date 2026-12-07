@@ -19,6 +19,8 @@ import { buildPdfItems, type PdfSentenceSpan } from './pdf-items'
 import { renderShell, type ReaderShellProps } from './reader-shell'
 import { FollowScroll } from './follow-scroll'
 import { PdfPages } from './pdf-pages'
+import type { Notice } from './notice'
+import { openBook } from '../library/book-store'
 import { loadPosition, positionOf, savePosition, sentenceFor } from './last-position'
 import { headerBottom } from './page-scroll'
 import { PdfSearch } from './search-bands'
@@ -123,20 +125,30 @@ async function main(): Promise<void> {
 
   const tabId = (await chrome.tabs.getCurrent().catch(() => undefined))?.id ?? null
   show({ tabId })
-  const src = parseSrc(new URLSearchParams(location.search).get('src'))
-  if (!src) {
-    show({ notice: { kind: 'invalid', message: 'No PDF to open: the address is missing or not an http, https or file URL.' } })
+  // Either a file opened from the reader's home page (?book=) or an address (?src=).
+  const params = new URLSearchParams(location.search)
+  const bookId = params.get('book')
+  const book = bookId ? await openBook(bookId) : null
+  const src = bookId ? null : parseSrc(params.get('src'))
+  if (!book && !src) {
+    const message = bookId
+      ? 'This file is no longer in the recent books. Open it again from the reader.'
+      : 'No PDF to open: the address is missing or not an http, https or file URL.'
+    show({ notice: { kind: 'invalid', message } })
     return
   }
-  document.title = `${pdfTitleFrom(src)} – openspeech_phonon`
-  show({ title: pdfTitleFrom(src) })
+  const title = book ? book.name : pdfTitleFrom(src!)
+  document.title = `${title} – openspeech_phonon`
+  show({ title })
 
   let doc: PDFDocumentProxy
   try {
-    const data = await loadBytes(src)
+    const data = book ? new Uint8Array(await book.data.arrayBuffer()) : await loadBytes(src!)
     doc = await getDocument({ data, useWasm: false, wasmUrl: chrome.runtime.getURL('pdfjs-wasm/') }).promise
   } catch (err) {
-    const notice = await loadErrorNoticeOrFallback(err, src, chromeNoticeDeps(chrome, () => location.reload()))
+    const notice: Notice = src
+      ? await loadErrorNoticeOrFallback(err, src, chromeNoticeDeps(chrome, () => location.reload()))
+      : { kind: 'other', message: 'This file could not be read as a PDF.' }
     show({ notice })
     return
   }
@@ -158,7 +170,7 @@ async function main(): Promise<void> {
       paragraphs.push(...groupIntoParagraphs(n, text.items as PdfTextItem[]))
     }
   } catch (err) {
-    show({ notice: { kind: 'other', message: describeLoadError(err, src, chrome.runtime.id).message } })
+    show({ notice: { kind: 'other', message: src ? describeLoadError(err, src, chrome.runtime.id).message : 'This PDF could not be read.' } })
     return
   }
   const search = new PdfSearch(pagesEl, pages, paragraphs, follow, () => readingPage)

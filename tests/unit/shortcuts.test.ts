@@ -97,10 +97,11 @@ describe('context menus', () => {
   it('are created on install with removeAll first, with the right ids, titles and contexts', async () => {
     onInstalled.dispatch({ reason: 'install' })
     await flush()
-    expect(menus().calls).toEqual(['removeAll', 'create:read-selection', 'create:read-page'])
+    expect(menus().calls).toEqual(['removeAll', 'create:read-selection', 'create:read-page', 'create:open-reader'])
     expect(menus().items).toEqual([
       expect.objectContaining({ id: 'read-selection', title: 'Read selection aloud', contexts: ['selection'] }),
       expect.objectContaining({ id: 'read-page', title: 'Read this page aloud', contexts: ['page'] }),
+      expect.objectContaining({ id: 'open-reader', title: 'Open reader', contexts: ['action'] }),
     ])
   })
 
@@ -109,7 +110,7 @@ describe('context menus', () => {
     await flush()
     onInstalled.dispatch({ reason: 'update' })
     await flush()
-    expect(menus().items).toHaveLength(2)
+    expect(menus().items).toHaveLength(3)
   })
 
   it('"Read selection aloud" reads the selection of the clicked tab', async () => {
