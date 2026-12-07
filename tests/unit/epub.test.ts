@@ -16,6 +16,12 @@ describe('openZip', () => {
     await expect(z.read('missing')).rejects.toThrow()
   })
 
+  it('finds a book zipped together with its folder', async () => {
+    const z = openZip(bytes(zip({ 'My Book.epub/mimetype': 'application/epub+zip', 'My Book.epub/META-INF/container.xml': '<c/>' })))
+    expect(await z.text('META-INF/container.xml')).toBe('<c/>')
+    expect(z.has('mimetype')).toBe(true)
+  })
+
   it('refuses what is not a zip', () => {
     expect(() => openZip(new Uint8Array(100))).toThrow()
   })

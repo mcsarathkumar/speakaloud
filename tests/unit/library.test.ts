@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { KEPT_BOOKS, toForget } from '../../src/library/book-store'
-import { readerFor } from '../../src/library/file-types'
+import { bookName, readerFor } from '../../src/library/file-types'
 import { LIBRARY_PATH, openReader } from '../../src/library/open-reader'
 
 describe('readerFor', () => {
@@ -8,6 +8,12 @@ describe('readerFor', () => {
     expect(readerFor('Book.PDF')).toBe('src/pdf/viewer.html')
     expect(readerFor('notes.txt')).toBeNull()
     expect(readerFor('pdf')).toBeNull()
+  })
+
+  it('takes the zip Chrome makes of a folder-style book for the book', () => {
+    expect(readerFor('Permanent Record.epub.zip')).toBe('src/epub/viewer.html')
+    expect(bookName('Permanent Record.epub.zip')).toBe('Permanent Record.epub')
+    expect(readerFor('photos.zip')).toBeNull()
   })
 })
 

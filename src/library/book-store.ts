@@ -11,6 +11,8 @@ export interface Book {
 }
 
 /** The most books kept; opening another forgets the least recently opened. */
+import { bookName } from './file-types'
+
 export const KEPT_BOOKS = 10
 
 export function toForget(books: readonly Pick<Book, 'id' | 'openedAt'>[]): string[] {
@@ -55,7 +57,7 @@ export const removeBook = (id: string): Promise<unknown> => run('readwrite', (s)
 export async function keepBook(file: File): Promise<string> {
   const hash = await crypto.subtle.digest('SHA-256', await file.arrayBuffer())
   const id = [...new Uint8Array(hash)].map((b) => b.toString(16).padStart(2, '0')).join('')
-  await run('readwrite', (s) => s.put({ id, name: file.name, size: file.size, openedAt: Date.now(), data: file } satisfies Book))
+  await run('readwrite', (s) => s.put({ id, name: bookName(file.name), size: file.size, openedAt: Date.now(), data: file } satisfies Book))
   for (const old of toForget(await listBooks())) await removeBook(old)
   return id
 }

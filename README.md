@@ -144,7 +144,8 @@ cursor colour, shortcuts and search as the PDF reader. The differences:
 - The slider changes the **text size** (50 to 300%); **Reset** goes back to 100%.
 - A book resumes at the chapter and sentence you last listened to.
 
-Copy-protected (DRM) books cannot be read, and neither can the folder-shaped `.epub` that Apple Books keeps. A book is
+A book that is a folder on disk (as Apple Books keeps them) opens with **Open file**, not by dropping it.
+Copy-protected (DRM) books cannot be read. A book is
 treated as untrusted: none of its scripts, styles, frames or web addresses are used, only its text and pictures.
 
 ### Side panel

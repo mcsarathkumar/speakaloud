@@ -38,6 +38,12 @@ export function openZip(bytes: Uint8Array): Zip {
     entries.set(name, { method: u16(at + 10), packed: u32(at + 20), size: u32(at + 24), at: u32(at + 42) })
     at += 46 + nameLength + u16(at + 30) + u16(at + 32)
   }
+  // A book that was a folder may be zipped with that folder's name around everything.
+  if (!entries.has('META-INF/container.xml')) {
+    const inner = [...entries.keys()].find((name) => name.endsWith('/META-INF/container.xml') && !name.startsWith('__MACOSX/'))
+    const folder = inner?.slice(0, -'META-INF/container.xml'.length)
+    if (folder) for (const [name, entry] of [...entries]) if (name.startsWith(folder)) entries.set(name.slice(folder.length), entry)
+  }
   const read = async (name: string): Promise<Uint8Array> => {
     const e = entries.get(name)
     if (!e) throw new Error(`Missing from the file: ${name}`)

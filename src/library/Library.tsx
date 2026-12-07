@@ -36,7 +36,7 @@ export function Library(): JSX.Element {
     try {
       location.assign(bookUrl(reader, await keepBook(file)))
     } catch {
-      setProblem(`"${file.name}" could not be opened. A very large file may not fit in the browser's storage.`)
+      setProblem(`"${file.name}" could not be opened. A very large file may not fit in the browser's storage, and a book kept as a folder cannot be dropped: use Open file.`)
     }
   }
 
