@@ -1,3 +1,4 @@
+import { copyFileSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
 import { build, defineConfig, type Plugin } from 'vite'
 import { crx } from '@crxjs/vite-plugin'
@@ -59,8 +60,31 @@ function thirdPartyNotices(): Plugin {
   }
 }
 
+/** PDF.js's plain-JavaScript image decoders (fax and JBIG2 images, JPEG 2000: scanned books), used because the viewer
+ * turns WebAssembly off. Copied with their licenses to dist/pdfjs-wasm/, the viewer's `wasmUrl`. */
+function pdfImageDecoders(): Plugin {
+  let root = '.'
+  let outDir = 'dist'
+  return {
+    name: 'openspeech:pdf-image-decoders',
+    apply: 'build',
+    configResolved(c) {
+      root = c.root
+      outDir = path.resolve(c.root, c.build.outDir)
+    },
+    closeBundle() {
+      const target = path.join(outDir, 'pdfjs-wasm')
+      mkdirSync(target, { recursive: true })
+      for (const file of ['jbig2_nowasm_fallback.js', 'openjpeg_nowasm_fallback.js', 'LICENSE_JBIG2',
+        'LICENSE_PDFJS_JBIG2', 'LICENSE_OPENJPEG', 'LICENSE_PDFJS_OPENJPEG']) {
+        copyFileSync(path.join(root, 'node_modules/pdfjs-dist/wasm', file), path.join(target, file))
+      }
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [preact(), crx({ manifest }), contentScript(), thirdPartyNotices()],
+  plugins: [preact(), crx({ manifest }), contentScript(), thirdPartyNotices(), pdfImageDecoders()],
   build: {
     rollupOptions: {
       // Pages the manifest does not reference directly.

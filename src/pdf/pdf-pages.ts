@@ -49,6 +49,7 @@ export class PdfPages {
   private reading: number | null = null
   private live = new LiveCanvases()
   private zoom: Zoom = 'fit'
+  private browserZoom = 1
   /** What the reading band and the word box show, to draw them again at a new size. */
   private band: { parts: BandPart[]; sentence: number } | null = null
   private word: { parts: BandPart[]; sentence: number } | null = null
@@ -103,7 +104,13 @@ export class PdfPages {
   /** The width the pages have inside the container's padding. */
   private room(): number {
     const style = getComputedStyle(this.container)
-    return this.container.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+    const css = this.container.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0)
+    return css * this.browserZoom // the room at 100%, so that "Fit" does not undo the browser's zoom
+  }
+
+  setBrowserZoom(factor: number): void {
+    this.browserZoom = factor
+    this.relayout()
   }
 
   /** Sizes the page element (and with it the text layer) for the current zoom. */

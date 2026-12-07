@@ -331,3 +331,33 @@ test('thumbnails opened by keyboard focus the current thumbnail; by pointer the 
   await expect(thumbsButton(page)).toBeFocused()
   expect(errors).toEqual([])
 })
+
+test('a fax-compressed image (scanned books) is drawn', async () => {
+  h = await launchWithExtension()
+  const page = await h.context.newPage()
+  await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('fax.pdf'))}`)
+  const centre = () =>
+    page.evaluate(() => {
+      const c = document.querySelector<HTMLCanvasElement>('.os-page canvas')
+      return c?.width ? c.getContext('2d')!.getImageData(c.width / 2, c.height / 2, 1, 1).data[0] : null
+    })
+  await expect.poll(centre).toBe(0)
+})
+
+test('browser zoom magnifies the page: "Fit" does not shrink it back', async () => {
+  h = await launchWithExtension()
+  const { page, errors } = await open('text.pdf')
+  const setZoom = (factor: number) =>
+    h.sw.evaluate(async ([url, f]) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === url)!
+      await chrome.tabs.setZoom(tab.id!, f as number)
+    }, [page.url(), factor] as const)
+  const cssWidth = () => page.evaluate(() => document.querySelector('.os-page')!.getBoundingClientRect().width)
+  await setZoom(2) // a 640px wide window in CSS pixels
+  await expect.poll(() => page.evaluate(() => innerWidth)).toBe(640)
+  await page.waitForTimeout(500)
+  expect(await cssWidth()).toBe(918) // as at 100%, so twice as large on screen; the page scrolls sideways
+  await setZoom(1)
+  await expect.poll(cssWidth).toBe(918)
+  expect(errors).toEqual([])
+})

@@ -45,6 +45,14 @@ function errorState(s: Pick<Settings, 'voice' | 'speed'>, message: string): Play
   return { status: 'error', index: 0, total: 0, voice: s.voice, speed: s.speed, error: { kind: 'no-text', message } }
 }
 
+/** Tells the pages the tab's zoom, now and when it changes (no permission needed). */
+async function followBrowserZoom(tabId: number, pages: PdfPages): Promise<void> {
+  chrome.tabs.onZoomChange.addListener((e) => {
+    if (e.tabId === tabId) pages.setBrowserZoom(e.newZoomFactor)
+  })
+  pages.setBrowserZoom(await chrome.tabs.getZoom(tabId).catch(() => 1))
+}
+
 const shellEl = document.getElementById('shell')!
 const pagesEl = document.getElementById('pages')!
 
@@ -102,7 +110,7 @@ async function main(): Promise<void> {
   let doc: PDFDocumentProxy
   try {
     const data = await loadBytes(src)
-    doc = await getDocument({ data, useWasm: false }).promise
+    doc = await getDocument({ data, useWasm: false, wasmUrl: chrome.runtime.getURL('pdfjs-wasm/') }).promise
   } catch (err) {
     const notice = await loadErrorNoticeOrFallback(err, src, chromeNoticeDeps(chrome, () => location.reload()))
     show({ notice })
@@ -110,6 +118,7 @@ async function main(): Promise<void> {
   }
 
   pages = new PdfPages(pagesEl, doc, targets, follow)
+  if (tabId !== null) await followBrowserZoom(tabId, pages)
   const paragraphs: PdfParagraph[] = []
   /** Each page's height over its width, for the thumbnails' room before they are drawn. */
   const ratios: number[] = []

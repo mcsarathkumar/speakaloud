@@ -4,6 +4,7 @@
 //   text.pdf       2 pages: page 1 has a paragraph with a hyphenated line break and a two-sentence paragraph;
 //                  page 2 has one paragraph.
 //   scanned.pdf    1 page of graphics and an image only: no text layer.
+//   fax.pdf        1 page with one black square stored as a fax (CCITT G4) image, as in scanned books.
 //   locked.pdf     encrypted with a user password (standard security handler, revision 2): PDF.js asks for it.
 //   not-a-pdf.pdf  a plain text file with a .pdf name.
 //   many-pages.pdf 20 pages of one short paragraph each (canvas memory cap).
@@ -186,6 +187,19 @@ function scannedPdf() {
   ])
 }
 
+function faxPdf() {
+  // 8x8, all one colour: in G4 each line is one "same as above" bit; BlackIs1 turns the all-white default into black.
+  const image = '<< /Type /XObject /Subtype /Image /Width 8 /Height 8 /ColorSpace /DeviceGray /BitsPerComponent 1 ' +
+    '/Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 8 /Rows 8 /BlackIs1 true >> /Length 1 >>\nstream\n\xFF\nendstream'
+  return pdf([
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /XObject << /Im 5 0 R >> >> /Contents 4 0 R >>',
+    stream('q 300 0 0 300 156 246 cm /Im Do Q'),
+    image,
+  ])
+}
+
 // Standard security handler, revision 2 (40-bit RC4), PDF 1.7 section 7.6.3.
 const PAD = Buffer.from('28BF4E5E4E758A4164004E56FFFA01082E2E00B6D0683E802F0CA9FE6453697A', 'hex')
 const padded = (pw) => Buffer.concat([Buffer.from(pw, 'latin1'), PAD]).subarray(0, 32)
@@ -231,6 +245,7 @@ function lockedPdf() {
 
 writeFileSync(path.join(OUT, 'text.pdf'), textPdf())
 writeFileSync(path.join(OUT, 'scanned.pdf'), scannedPdf())
+writeFileSync(path.join(OUT, 'fax.pdf'), faxPdf())
 writeFileSync(path.join(OUT, 'locked.pdf'), lockedPdf())
 writeFileSync(path.join(OUT, 'many-pages.pdf'), manyPagesPdf(20))
 writeFileSync(path.join(OUT, '100%.pdf'), textPdf())
