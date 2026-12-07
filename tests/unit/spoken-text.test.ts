@@ -1,7 +1,7 @@
 // The spoken text of a slice of a paragraph minus cuts (bullets, and later URLs, citations, brackets), with the map
 // from each spoken character back to the paragraph text.
 import { describe, expect, it } from 'vitest'
-import { spokenText } from '../../src/pdf/spoken-text'
+import { spokenText } from '../../src/formats/pdf/spoken-text'
 
 describe('spokenText', () => {
   it('collapses whitespace runs to one space and maps each character back', () => {

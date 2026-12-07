@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PlaybackCommand, PlaybackEvent, Snapshot, ViewerReadReply } from '../shared/messages'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { PlaybackState, SentenceItem } from '../shared/types'
-import type { Timing } from '../reader/word-timing'
+import type { Timing } from './word-timing'
 
 export const INITIAL_STATE: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
 

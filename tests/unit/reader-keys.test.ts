@@ -1,6 +1,6 @@
 // The in-page shortcut rules: which key presses the reader claims, and which belong to the page or a control.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { claimsKey, isKeyOwner, readerKeyAction, type KeyLike } from '../../src/pdf/reader-keys'
+import { claimsKey, isKeyOwner, readerKeyAction, type KeyLike } from '../../src/reader/reader-keys'
 
 beforeEach(() => {
   document.body.innerHTML = `<main id="main"><input id="search" type="search" /><button id="btn">b</button>

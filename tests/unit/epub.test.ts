@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { readPackage } from '../../src/epub/package'
-import { renderChapter } from '../../src/epub/render'
-import { openZip } from '../../src/epub/zip'
+import { readPackage } from '../../src/formats/epub/package'
+import { renderChapter } from '../../src/formats/safe-html'
+import { openZip } from '../../src/formats/zip'
 import { extractElement } from '../../src/text/extract'
 import { epub, xhtml, zip } from '../epub-fixture'
 

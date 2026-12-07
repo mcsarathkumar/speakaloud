@@ -1,7 +1,7 @@
 // The hover tint follows replaced spans: new spans for the same text layer re-resolve the sentence under a
 // still pointer, so a tint never stays on text that is no longer read (or on the old sentence number).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { attachSentencePointer, HOVER_CLASS, SentenceTargets } from '../../src/pdf/sentence-pointer'
+import { attachSentencePointer, HOVER_CLASS, SentenceTargets } from '../../src/reader/sentence-pointer'
 
 let container: HTMLElement
 let divs: HTMLElement[]

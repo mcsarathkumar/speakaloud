@@ -1,7 +1,7 @@
 // The pointer over the page itself: which sentence is under it, and when a click is a "read from here". It only
 // listens, on the window: it never prevents a default or stops an event, so the page behaves as without it.
-import { CLICK_DELAY_MS } from '../../pdf/sentence-pointer'
-import { isPlainClick } from '../../pdf/sentence-map'
+import { CLICK_DELAY_MS } from '../../reader/sentence-pointer'
+import { isPlainClick } from '../../formats/pdf/sentence-map'
 import type { ReaderDoc } from '../../text/extract'
 import { isOwnHost } from '../../text/skip-rules'
 import { rectsOf } from './bands'

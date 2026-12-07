@@ -3,9 +3,9 @@
 // which would put them under the player pill (30). Settings change through the saved settings only (useSettings).
 import type { JSX } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { SettingsMenu } from '../reader/SettingsMenu'
-import { ShortcutsDialog } from '../reader/ShortcutsDialog'
-import { useToggleShortcut } from '../reader/use-toggle-shortcut'
+import { SettingsMenu } from './SettingsMenu'
+import { ShortcutsDialog } from './ShortcutsDialog'
+import { useToggleShortcut } from './use-toggle-shortcut'
 import type { Settings } from '../shared/settings'
 import { currentPlatform } from '../ui/platform'
 import { IconButton } from '../ui-kit/components'

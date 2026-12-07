@@ -6,7 +6,7 @@
 // os-reading classes (tests and the follow-scroll target use them); only the drawing lives here. The estimated current
 // word (use-word-highlight.ts) is a third layer above the reading band, redrawn on its own as the word moves. Search
 // matches (search-bands.ts) are two more, drawn one page at a time (setPageBands).
-import type { SentenceSpan } from './sentence-map'
+import type { SentenceSpan } from '../formats/pdf/sentence-map'
 
 export interface Box { left: number; top: number; right: number; bottom: number }
 export type BandKind = 'hover' | 'reading' | 'word' | 'search' | 'search-current'

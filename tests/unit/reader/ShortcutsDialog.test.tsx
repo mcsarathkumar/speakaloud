@@ -54,7 +54,7 @@ describe('ShortcutsDialog', () => {
 
 describe('ShortcutsHost', () => {
   const open = async () => {
-    const { ShortcutsHost } = await import('../../../src/pdf/ReaderHeader')
+    const { ShortcutsHost } = await import('../../../src/reader/ReaderHeader')
     act(() => { render(<ShortcutsHost open onClose={() => {}} />, root) })
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     return rows()[0]![1]

@@ -3,12 +3,12 @@
 // another. A page that gets its text layer later (it scrolls near) or a zoom redraws its matches through PdfPages.onLayout.
 // Moving to a match scrolls it to the middle as the user's own scroll (follow-scroll pauses if the reading leaves the
 // view) and never touches playback.
-import type { FollowScroll } from './follow-scroll'
+import type { FollowScroll } from '../../reader/follow-scroll'
 import type { PdfPages } from './pdf-pages'
 import type { PdfParagraph } from './pdf-text'
-import { findMatches, nearestMatch, type Match } from './search'
-import { clearBands, setPageBands, bandParts, type BandPart } from './sentence-bands'
-import { headerBottom } from './page-scroll'
+import { findMatches, nearestMatch, type Match } from '../../reader/search'
+import { clearBands, setPageBands, bandParts, type BandPart } from '../../reader/sentence-bands'
+import { headerBottom } from '../../reader/page-scroll'
 import { sentenceParts } from './text-offsets'
 
 /** What the bar shows: `current` is 1-based, 0 when there is no match. */

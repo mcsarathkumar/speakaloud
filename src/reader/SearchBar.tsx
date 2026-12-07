@@ -4,7 +4,7 @@
 import type { JSX, RefObject } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { IconButton } from '../ui-kit/components'
-import type { SearchState } from './search-bands'
+import type { SearchState } from '../formats/pdf/search-bands'
 
 /** What the bar drives (PdfSearch). */
 export interface SearchNav {

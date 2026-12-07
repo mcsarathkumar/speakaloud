@@ -1,30 +1,30 @@
-// PDF viewer page (chrome-extension://<id>/src/pdf/viewer.html?src=<encoded URL>): downloads the PDF, extracts its
+// PDF viewer page (chrome-extension://<id>/src/viewers/pdf/viewer.html?src=<encoded URL>): downloads the PDF, extracts its
 // text with PDF.js into sentences (pdf-text.ts), renders pages with canvas + text layer lazily (pages near the
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
 // the sentence being read. The reader shell (reader-shell.tsx) hosts the header, cards and the player pill; hovering
 // a sentence tints it and clicking it jumps there (sentence-pointer.ts).
 // PDF.js and its worker are bundled with the extension: no remote code.
-import '../ui-kit/tokens.css'
-import '../ui-kit/components.css'
-import '../reader/reader.css'
-import './viewer.css'
+import '../../ui-kit/tokens.css'
+import '../../ui-kit/components.css'
+import '../../reader/reader.css'
+import '../../reader/viewer.css'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { DEFAULT_SETTINGS, loadSettings, type Settings } from '../shared/settings'
-import type { PlaybackState } from '../shared/types'
-import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from './pdf-errors'
-import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
-import { groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from './pdf-text'
-import { buildPdfItems, type PdfSentenceSpan } from './pdf-items'
-import { renderShell, type ReaderShellProps } from './reader-shell'
-import { FollowScroll } from './follow-scroll'
-import { PdfPages } from './pdf-pages'
-import type { Notice } from './notice'
-import { openBook } from '../library/book-store'
-import { createListeningPlace } from '../reader/listening-place'
-import { PdfSearch } from './search-bands'
-import { SentenceTargets } from './sentence-pointer'
-import { ThumbnailRenderer } from './thumbnail-renderer'
+import { DEFAULT_SETTINGS, loadSettings, type Settings } from '../../shared/settings'
+import type { PlaybackState } from '../../shared/types'
+import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom, settle } from '../../formats/pdf/pdf-errors'
+import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from '../../formats/pdf/file-access'
+import { groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from '../../formats/pdf/pdf-text'
+import { buildPdfItems, type PdfSentenceSpan } from '../../formats/pdf/pdf-items'
+import { renderShell, type ReaderShellProps } from '../../reader/reader-shell'
+import { FollowScroll } from '../../reader/follow-scroll'
+import { PdfPages } from '../../formats/pdf/pdf-pages'
+import type { Notice } from '../../reader/notice'
+import { openBook } from '../../library/book-store'
+import { createListeningPlace } from '../../reader/listening-place'
+import { PdfSearch } from '../../formats/pdf/search-bands'
+import { SentenceTargets } from '../../reader/sentence-pointer'
+import { ThumbnailRenderer } from '../../formats/pdf/thumbnail-renderer'
 
 GlobalWorkerOptions.workerSrc = workerSrc
 

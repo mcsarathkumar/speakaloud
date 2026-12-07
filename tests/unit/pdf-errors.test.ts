@@ -8,7 +8,7 @@ import {
   FILE_PERMISSION_MESSAGE,
   FILE_UNREADABLE_MESSAGE,
   NO_TEXT_MESSAGE,
-} from '../../src/pdf/pdf-errors'
+} from '../../src/formats/pdf/pdf-errors'
 
 const named = (name: string, message = 'x') => Object.assign(new Error(message), { name })
 

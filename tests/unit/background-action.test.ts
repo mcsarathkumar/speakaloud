@@ -55,7 +55,7 @@ describe('chrome.action.onClicked', () => {
   })
 
   it('injects nothing into our own PDF viewer tab', async () => {
-    click({ id: 3, url: 'chrome-extension://ext/src/pdf/viewer.html?src=x' })
+    click({ id: 3, url: 'chrome-extension://ext/src/viewers/pdf/viewer.html?src=x' })
     await flush()
     expect(open).toHaveBeenCalledWith({ tabId: 3 })
     expect(executeScript).not.toHaveBeenCalled()

@@ -2,8 +2,8 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { PdfSentenceSpan } from '../../src/pdf/pdf-items'
-import { useWordHighlight } from '../../src/pdf/use-word-highlight'
+import type { PdfSentenceSpan } from '../../src/formats/pdf/pdf-items'
+import { useWordHighlight } from '../../src/reader/use-word-highlight'
 import type { Timing } from '../../src/reader/word-timing'
 import type { PlaybackStatus } from '../../src/shared/types'
 

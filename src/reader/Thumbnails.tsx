@@ -4,7 +4,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { PageNav } from './PageControls'
-import { THUMB_WIDTH } from './thumbnail-renderer'
+import { THUMB_WIDTH } from '../formats/pdf/thumbnail-renderer'
 
 /** What the panel draws with: `draw` puts page `num` in `canvas` and returns the function that lets go of it; `ratio` is a page's height over its width. */
 export interface ThumbSource {

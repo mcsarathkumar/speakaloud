@@ -1,11 +1,11 @@
 // The book's sentences, each wrapped in spans of our own (the page is built by the reader, so it may be changed). With
 // that, hover, click-to-jump, bands and scrolling work as they do over a PDF's text layer: a span holds one text node.
-import { subRanges } from '../content/overlay/word'
-import type { PdfSentenceSpan } from '../pdf/pdf-items'
-import type { SentenceTargets } from '../pdf/sentence-pointer'
-import type { BandPart } from '../pdf/sentence-bands'
-import type { SentenceItem } from '../shared/types'
-import { extractElement } from '../text/extract'
+import { subRanges } from '../../content/overlay/word'
+import type { PdfSentenceSpan } from '../../formats/pdf/pdf-items'
+import type { SentenceTargets } from '../../reader/sentence-pointer'
+import type { BandPart } from '../../reader/sentence-bands'
+import type { SentenceItem } from '../../shared/types'
+import { extractElement } from '../../text/extract'
 
 /** The characters of one text node that belong to sentence `sentence`. */
 interface Slice { node: Text; from: number; to: number; sentence: number }

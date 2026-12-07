@@ -4,10 +4,10 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import type { PdfSentenceSpan } from '../../src/pdf/pdf-items'
+import type { PdfSentenceSpan } from '../../src/formats/pdf/pdf-items'
 import type { PlaybackState, SentenceItem } from '../../src/shared/types'
 
-const { ReaderShell } = await import('../../src/pdf/reader-shell')
+const { ReaderShell } = await import('../../src/reader/reader-shell')
 type ShellProps = Parameters<typeof ReaderShell>[0]
 
 const fake = installChromeFake()

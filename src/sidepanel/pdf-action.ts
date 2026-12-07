@@ -2,9 +2,9 @@
 // request must run in the panel (it needs the user's click), never in the worker. Pure apart from injected APIs.
 import type { TabRequest } from '../shared/messages'
 
-export const VIEWER_PATH = 'src/pdf/viewer.html'
+export const VIEWER_PATH = 'src/viewers/pdf/viewer.html'
 /** The extension's reader pages (PDF and EPUB): they read themselves, and nothing is put on them. */
-export const READER_PATHS = [VIEWER_PATH, 'src/epub/viewer.html']
+export const READER_PATHS = [VIEWER_PATH, 'src/viewers/book/viewer.html']
 
 export type PdfAction = 'read-pdf' | 'offer-open' | 'viewer' | 'none'
 

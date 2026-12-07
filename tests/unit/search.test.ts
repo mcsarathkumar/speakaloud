@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { findMatches, MAX_MATCHES, nearestMatch } from '../../src/pdf/search'
-import { groupIntoParagraphs, type PdfParagraph } from '../../src/pdf/pdf-text'
-import { sentenceParts } from '../../src/pdf/text-offsets'
+import { findMatches, MAX_MATCHES, nearestMatch } from '../../src/reader/search'
+import { groupIntoParagraphs, type PdfParagraph } from '../../src/formats/pdf/pdf-text'
+import { sentenceParts } from '../../src/formats/pdf/text-offsets'
 
 const para = (page: number, text: string): PdfParagraph => ({ page, text, itemIndexes: [] })
 

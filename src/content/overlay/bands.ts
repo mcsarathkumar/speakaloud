@@ -1,6 +1,6 @@
 // The hover tint, reading band and word box over the page: one padded box per text line (as in the PDF viewer), in viewport
 // coordinates inside a fixed layer that never takes the pointer. The page's own elements are not touched.
-import { lineBoxes, WORD_PAD_X, WORD_PAD_Y, type Box } from '../../pdf/sentence-bands'
+import { lineBoxes, WORD_PAD_X, WORD_PAD_Y, type Box } from '../../reader/sentence-bands'
 
 export type PageBand = 'hover' | 'reading' | 'word'
 

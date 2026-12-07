@@ -1,10 +1,10 @@
 // Search in the book: the same matching as the PDF reader (search.ts) over the paragraphs, drawn over the sentences.
-import { headerBottom } from '../pdf/page-scroll'
-import type { FollowScroll } from '../pdf/follow-scroll'
-import { findMatches, nearestMatch, type Match } from '../pdf/search'
-import type { SearchState } from '../pdf/search-bands'
-import { clearBands, setPageBands, type BandPart } from '../pdf/sentence-bands'
-import type { SearchNav } from '../pdf/SearchBar'
+import { headerBottom } from '../../reader/page-scroll'
+import type { FollowScroll } from '../../reader/follow-scroll'
+import { findMatches, nearestMatch, type Match } from '../../reader/search'
+import type { SearchState } from '../../formats/pdf/search-bands'
+import { clearBands, setPageBands, type BandPart } from '../../reader/sentence-bands'
+import type { SearchNav } from '../../reader/SearchBar'
 import type { BookSentences } from './sentences'
 
 interface Paragraph {

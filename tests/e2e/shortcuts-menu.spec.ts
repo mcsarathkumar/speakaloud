@@ -276,7 +276,7 @@ test.describe('the PDF viewer tab', () => {
 
   async function openViewer(): Promise<{ page: Page; tabId: number }> {
     const page = await h.context.newPage()
-    const url = `chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`
+    const url = `chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`
     await page.goto(url)
     await page.bringToFront()
     await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 }) // the PDF's sentences are in

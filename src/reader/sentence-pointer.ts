@@ -5,7 +5,7 @@
 // adds ONE delegated pointermove/pointerleave/click listener set to the pages container (plus a window scroll listener
 // that re-hit-tests the hover under a still pointer). Pages whose text layer is not built yet have no mapped spans.
 import { bandParts, setBand, type BandPart } from './sentence-bands'
-import { buildSentenceIndex, isPlainClick, sentenceAt, type ItemHit, type SentenceSpan } from './sentence-map'
+import { buildSentenceIndex, isPlainClick, sentenceAt, type ItemHit, type SentenceSpan } from '../formats/pdf/sentence-map'
 
 export const HOVER_CLASS = 'os-hover'
 /**

@@ -1,6 +1,6 @@
 // Search in the file: where a query occurs in the paragraphs' text (pure; no DOM). A paragraph's text already has its
 // line breaks as single spaces, so a phrase that wraps onto the next line still matches.
-import type { PdfParagraph } from './pdf-text'
+import type { PdfParagraph } from '../formats/pdf/pdf-text'
 
 /** The characters [start, end) of paragraph `para` (an index into the paragraphs) on page `page`. */
 export interface Match { page: number; para: number; start: number; end: number }

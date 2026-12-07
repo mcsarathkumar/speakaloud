@@ -90,7 +90,7 @@ describe('the panel tab', () => {
   })
 
   it('our PDF viewer tab: points at its own controls and offers no Read selection', async () => {
-    h.tab = { id: 5, url: `${origin}/src/pdf/viewer.html?src=x` }
+    h.tab = { id: 5, url: `${origin}/src/viewers/pdf/viewer.html?src=x` }
     h.snapshot = { state: st('playing', 0), items: [], sourceTabId: 5 }
     await mount()
     expect(root().textContent).toContain('Use the controls in the reader tab.')

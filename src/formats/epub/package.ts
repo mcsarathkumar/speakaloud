@@ -1,7 +1,7 @@
 // What an EPUB says about itself: container.xml names the package file, which lists the chapters in reading order;
 // the contents list is the EPUB 3 navigation document, else the older NCX.
-import { resolvePath } from './paths'
-import type { Zip } from './zip'
+import { resolvePath } from '../paths'
+import type { Zip } from '../zip'
 
 export interface TocEntry {
   label: string

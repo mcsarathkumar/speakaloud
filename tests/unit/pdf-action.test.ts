@@ -16,9 +16,9 @@ describe('pdfActionFor', () => {
   })
 
   it('recognises its own viewer page', () => {
-    expect(pdfActionFor(`${OWN}/src/pdf/viewer.html?src=x`, OWN)).toBe('viewer')
-    expect(pdfActionFor(`${OWN}/src/epub/viewer.html?book=x`, OWN)).toBe('viewer')
-    expect(pdfActionFor('chrome-extension://other/src/pdf/viewer.html?src=x', OWN)).toBe('none')
+    expect(pdfActionFor(`${OWN}/src/viewers/pdf/viewer.html?src=x`, OWN)).toBe('viewer')
+    expect(pdfActionFor(`${OWN}/src/viewers/book/viewer.html?book=x`, OWN)).toBe('viewer')
+    expect(pdfActionFor('chrome-extension://other/src/viewers/pdf/viewer.html?src=x', OWN)).toBe('none')
   })
 
   it('offers nothing for unknown, unparseable or non-web URLs', () => {
@@ -47,7 +47,7 @@ describe('originPattern', () => {
 describe('viewerUrl', () => {
   it('encodes the source URL into ?src=', () => {
     expect(viewerUrl(OWN + '/', 'https://e.com/a b.pdf?x=1&y=2')).toBe(
-      `${OWN}/src/pdf/viewer.html?src=${encodeURIComponent('https://e.com/a b.pdf?x=1&y=2')}`,
+      `${OWN}/src/viewers/pdf/viewer.html?src=${encodeURIComponent('https://e.com/a b.pdf?x=1&y=2')}`,
     )
   })
 })

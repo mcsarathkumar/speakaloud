@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { groupIntoParagraphs, markerKind, type PdfParagraph, type PdfTextItem } from '../../src/pdf/pdf-text'
-import { buildPdfItems } from '../../src/pdf/pdf-items'
+import { groupIntoParagraphs, markerKind, type PdfParagraph, type PdfTextItem } from '../../src/formats/pdf/pdf-text'
+import { buildPdfItems } from '../../src/formats/pdf/pdf-items'
 
 /** A text item at (x, y) (PDF user space: y grows upwards), font size `h`, ~0.5 em per character. */
 const item = (str: string, x: number, y: number, h = 12, width = str.length * h * 0.5): PdfTextItem => ({

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CSS_PER_PT, FIT_MAX_SCALE, scaleFor, stepZoom, ZOOM_MAX, ZOOM_MIN } from '../../src/pdf/zoom'
+import { CSS_PER_PT, FIT_MAX_SCALE, scaleFor, stepZoom, ZOOM_MAX, ZOOM_MIN } from '../../src/reader/zoom'
 
 describe('scaleFor', () => {
   it('fits the page to the available width, between 0.25 and 1.5', () => {

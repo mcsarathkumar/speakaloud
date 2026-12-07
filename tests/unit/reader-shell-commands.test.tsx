@@ -14,8 +14,8 @@ vi.mock('../../src/reader/PlayerPill', () => ({
     return null
   },
 }))
-const { ReaderShell } = await import('../../src/pdf/reader-shell')
-const { FollowScroll } = await import('../../src/pdf/follow-scroll')
+const { ReaderShell } = await import('../../src/reader/reader-shell')
+const { FollowScroll } = await import('../../src/reader/follow-scroll')
 
 const fake = installChromeFake()
 let sent: { type: string }[]

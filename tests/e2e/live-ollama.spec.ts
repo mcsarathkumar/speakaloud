@@ -228,7 +228,7 @@ test.describe('live Ollama', () => {
     h = await launchWithOllama(BASE_URL)
     await h.setSettings({ voice: 'Freya', speed: 1 })
     const page = await h.context.newPage()
-    await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`)
+    await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`)
     await page.locator('.rd-pill').waitFor()
     await expect(page.locator('.os-page')).toHaveCount(2)
     await recordSentences(page)

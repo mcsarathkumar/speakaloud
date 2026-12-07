@@ -58,7 +58,7 @@ test.describe('Chrome closes the audio document mid-read', () => {
     const problems: string[] = []
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
-    await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('long.pdf'))}`)
+    await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('long.pdf'))}`)
     const main = page.locator('.rd-pill__main button')
     await expect(main).toBeEnabled({ timeout: 10_000 })
     const status = () => page.locator('.rd-shell').getAttribute('data-status')

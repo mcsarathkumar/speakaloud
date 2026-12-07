@@ -2,16 +2,16 @@
 // Scrolling to the sentence being read goes through FollowScroll, so it never counts as the user's.
 import { TextLayer, type PDFDocumentProxy, type PDFPageProxy, type RenderTask } from 'pdfjs-dist'
 import type { TextContent } from 'pdfjs-dist/types/src/display/api'
-import type { Settings } from '../shared/settings'
-import type { FollowScroll } from './follow-scroll'
+import type { Settings } from '../../shared/settings'
+import type { FollowScroll } from '../../reader/follow-scroll'
 import { canvasRatio, LiveCanvases, liveCanvasLimit } from './page-cache'
 import type { PdfSentenceSpan } from './pdf-items'
 import type { SentenceSpan } from './sentence-map'
-import { headerBottom, PageTracker, resizeInPlace } from './page-scroll'
-import { bandParts, setBand, type BandPart } from './sentence-bands'
-import type { SentenceTargets } from './sentence-pointer'
+import { headerBottom, PageTracker, resizeInPlace } from '../../reader/page-scroll'
+import { bandParts, setBand, type BandPart } from '../../reader/sentence-bands'
+import type { SentenceTargets } from '../../reader/sentence-pointer'
 import { sentenceParts } from './text-offsets'
-import { CSS_PER_PT, scaleFor, type Zoom } from './zoom'
+import { CSS_PER_PT, scaleFor, type Zoom } from '../../reader/zoom'
 
 /** How long the window must keep its width before "Fit" redraws the pages. */
 const RESIZE_MS = 100

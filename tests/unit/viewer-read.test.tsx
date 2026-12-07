@@ -4,7 +4,7 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
+import { ReaderShell, type ReaderShellProps } from '../../src/reader/reader-shell'
 import type { SentenceItem } from '../../src/shared/types'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown

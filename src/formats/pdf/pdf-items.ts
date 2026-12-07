@@ -3,8 +3,8 @@
 // sentence ("1." on its own) and an inline "Ajay 3. The" is never split at the next item's marker; the first sentence
 // still starts at offset 0, so its band and click target include the marker. Ordinals are spoken ("2. Against ...");
 // bullets are cut from the spoken text. Pure: no DOM, no PDF.js.
-import { segmentText } from '../text/segment'
-import type { SentenceItem } from '../shared/types'
+import { segmentText } from '../../text/segment'
+import type { SentenceItem } from '../../shared/types'
 import type { PdfParagraph } from './pdf-text'
 import { spokenText, type Cut } from './spoken-text'
 import { sentenceParts, type ItemPart } from './text-offsets'

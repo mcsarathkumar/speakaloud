@@ -6,9 +6,9 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
-import { CLICK_DELAY_MS, SentenceTargets } from '../../src/pdf/sentence-pointer'
-import type { Notice } from '../../src/pdf/notice'
+import { ReaderShell, type ReaderShellProps } from '../../src/reader/reader-shell'
+import { CLICK_DELAY_MS, SentenceTargets } from '../../src/reader/sentence-pointer'
+import type { Notice } from '../../src/reader/notice'
 import type { PlaybackState, SentenceItem } from '../../src/shared/types'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown
@@ -784,7 +784,7 @@ describe('ReaderShell: UI listener rule', () => {
 })
 
 describe('viewer.css', () => {
-  const css = readFileSync(path.resolve(import.meta.dirname, '../../src/pdf/viewer.css'), 'utf8')
+  const css = readFileSync(path.resolve(import.meta.dirname, '../../src/reader/viewer.css'), 'utf8')
   it('draws the hover tint and the reading band as page bands, not as span backgrounds', () => {
     // sentence-bands.ts draws one box per line; the spans keep their classes but get no background of their own.
     expect(css).not.toMatch(/\.textLayer span\.os-(hover|reading)[^{]*{[^}]*background/)
@@ -804,7 +804,7 @@ describe('viewer.css', () => {
   it('gives the popovers\' ancestors no transform, filter, will-change, contain, perspective or backdrop-filter', () => {
     // The pill's popovers are position: fixed in viewport coordinates, rendered inside .rd-pill inside .rd-pill-host
     // inside .rd-shell (#shell, body, html). Any of these properties on an ancestor makes it their containing block.
-    const files = ['src/pdf/viewer.css', 'src/reader/reader.css', 'src/ui-kit/components.css']
+    const files = ['src/reader/viewer.css', 'src/reader/reader.css', 'src/ui-kit/components.css']
       .map((f) => readFileSync(path.resolve(import.meta.dirname, '../..', f), 'utf8'))
     const ANCESTORS = new Set(['.rd-pill', '.rd-pill-host', '.rd-shell', '#shell', 'body', 'html', ':root'])
     const BAD = /(^|[;{\s])(transform|filter|will-change|contain|perspective|backdrop-filter|-webkit-backdrop-filter)\s*:/

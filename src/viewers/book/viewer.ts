@@ -1,24 +1,24 @@
-// EPUB reader page (src/epub/viewer.html?book=<id>): a file opened from the reader's home page. The chapters are one
+// EPUB reader page (src/viewers/book/viewer.html?book=<id>): a file opened from the reader's home page. The chapters are one
 // scroll of our own elements (render.ts: a book is untrusted HTML), their sentences are wrapped (sentences.ts), and
 // the PDF reader's shell does the rest: header, player, settings, highlight, keys.
-import '../ui-kit/tokens.css'
-import '../ui-kit/components.css'
-import '../reader/reader.css'
-import '../pdf/viewer.css'
-import './epub.css'
-import { openBook } from '../library/book-store'
-import { createListeningPlace } from '../reader/listening-place'
-import { FollowScroll } from '../pdf/follow-scroll'
-import { renderShell, type ReaderShellProps } from '../pdf/reader-shell'
-import { settle } from '../pdf/pdf-errors'
-import { DEFAULT_SETTINGS, loadSettings } from '../shared/settings'
-import type { PlaybackState } from '../shared/types'
-import { readPackage } from './package'
+import '../../ui-kit/tokens.css'
+import '../../ui-kit/components.css'
+import '../../reader/reader.css'
+import '../../reader/viewer.css'
+import './book.css'
+import { openBook } from '../../library/book-store'
+import { createListeningPlace } from '../../reader/listening-place'
+import { FollowScroll } from '../../reader/follow-scroll'
+import { renderShell, type ReaderShellProps } from '../../reader/reader-shell'
+import { settle } from '../../formats/pdf/pdf-errors'
+import { DEFAULT_SETTINGS, loadSettings } from '../../shared/settings'
+import type { PlaybackState } from '../../shared/types'
+import { readPackage } from '../../formats/epub/package'
 import { EpubPages } from './pages'
-import { renderChapter } from './render'
+import { renderChapter } from '../../formats/safe-html'
 import { EpubSearch } from './search'
 import { BookSentences } from './sentences'
-import { openZip, type Zip } from './zip'
+import { openZip, type Zip } from '../../formats/zip'
 
 const shellEl = document.getElementById('shell')!
 const pagesEl = document.getElementById('pages')!

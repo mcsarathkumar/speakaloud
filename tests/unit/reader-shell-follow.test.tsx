@@ -4,9 +4,9 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
-import { FollowScroll } from '../../src/pdf/follow-scroll'
-import { SentenceTargets } from '../../src/pdf/sentence-pointer'
+import { ReaderShell, type ReaderShellProps } from '../../src/reader/reader-shell'
+import { FollowScroll } from '../../src/reader/follow-scroll'
+import { SentenceTargets } from '../../src/reader/sentence-pointer'
 import type { PlaybackState, SentenceItem } from '../../src/shared/types'
 
 type Listener = (msg: unknown, sender: unknown, sendResponse: (r: unknown) => void) => unknown

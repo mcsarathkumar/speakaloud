@@ -26,7 +26,7 @@ async function open(fixture = 'shared-line.pdf'): Promise<{ page: Page; problems
   page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
   page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
   await page.setViewportSize({ width: 1100, height: 800 })
-  await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`)
   await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 })
   await expect(page.locator('.os-page[data-page="1"] .textLayer span').first()).toBeAttached({ timeout: 5000 })
   return { page, problems }

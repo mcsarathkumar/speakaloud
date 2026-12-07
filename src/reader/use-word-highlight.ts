@@ -3,10 +3,10 @@
 // Anything else (switched off, loading, idle, a timing of another sentence, no timing yet) clears the box. The box is
 // redrawn only when the word changes (and once for each new timing); it never scrolls the page.
 import { useEffect, useMemo } from 'preact/hooks'
-import { spokenWords, wordIndexAt, type Timing } from '../reader/word-timing'
+import { spokenWords, wordIndexAt, type Timing } from './word-timing'
 import type { PlaybackStatus } from '../shared/types'
-import type { PdfSentenceSpan } from './pdf-items'
-import { spokenText } from './spoken-text'
+import type { PdfSentenceSpan } from '../formats/pdf/pdf-items'
+import { spokenText } from '../formats/pdf/spoken-text'
 
 export interface WordHighlightOptions {
   /** The highlight setting is on (and the sentence has a source to map words back to). */

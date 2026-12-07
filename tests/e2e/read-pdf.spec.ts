@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import { MAX_LIVE_CANVASES } from '../../src/pdf/page-cache'
+import { MAX_LIVE_CANVASES } from '../../src/formats/pdf/page-cache'
 import { evalInOffscreen, launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
@@ -21,7 +21,7 @@ test.afterEach(async () => {
   await h?.close()
 })
 
-const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(src)}`
+const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(src)}`
 
 async function tabIdOf(url: string): Promise<number> {
   const id = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)

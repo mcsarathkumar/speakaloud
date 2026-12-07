@@ -10,7 +10,7 @@ const VOICES = ['Delia', 'Hugh', 'The Snow Queen', 'Maeve', 'alba']
 
 async function open(): Promise<Page> {
   const page = await h.context.newPage()
-  await page.goto(`chrome-extension://${h.extensionId}/src/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('long.pdf'))}`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('long.pdf'))}`)
   await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 })
   return page
 }

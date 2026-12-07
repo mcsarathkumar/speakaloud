@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadPosition, positionOf, savePosition, sentenceFor } from '../../src/pdf/last-position'
+import { loadPosition, positionOf, savePosition, sentenceFor } from '../../src/reader/last-position'
 
 // Sentences 0-2 are on page 1, sentences 3-5 on page 3.
 const spans = [1, 1, 1, 3, 3, 3].map((page) => ({ page, itemIndexes: [0] }))

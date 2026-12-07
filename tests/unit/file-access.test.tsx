@@ -11,10 +11,10 @@ import {
   LOCAL_FILES_DECLINED,
   readFileUrl,
   type NoticeDeps,
-} from '../../src/pdf/file-access'
-import { FILE_ACCESS_HINT, FILE_PERMISSION_MESSAGE, FILE_UNREADABLE_MESSAGE } from '../../src/pdf/pdf-errors'
-import type { Notice } from '../../src/pdf/notice'
-import { ReaderShell, type ReaderShellProps } from '../../src/pdf/reader-shell'
+} from '../../src/formats/pdf/file-access'
+import { FILE_ACCESS_HINT, FILE_PERMISSION_MESSAGE, FILE_UNREADABLE_MESSAGE } from '../../src/formats/pdf/pdf-errors'
+import type { Notice } from '../../src/reader/notice'
+import { ReaderShell, type ReaderShellProps } from '../../src/reader/reader-shell'
 
 /** A fake XMLHttpRequest that finishes the way `outcome` says when sent. */
 function fakeXhr(outcome: { event: 'load' | 'error' | 'throw' | 'abort' | 'timeout'; status?: number; statusText?: string; bytes?: number }) {

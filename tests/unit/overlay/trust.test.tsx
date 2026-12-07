@@ -2,7 +2,7 @@
 // dispatchEvent) may send a command or change the read. `real.trust` stands in for a user's event.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOverlay, type Overlay } from '../../../src/content/overlay/host'
-import { CLICK_DELAY_MS } from '../../../src/pdf/sentence-pointer'
+import { CLICK_DELAY_MS } from '../../../src/reader/sentence-pointer'
 import type { PlaybackStatus } from '../../../src/shared/types'
 import { extractPage, type ReaderDoc } from '../../../src/text/extract'
 import { installChromeFake } from '../../support/chrome-fake'

@@ -1,9 +1,9 @@
 // Where listening is in a document, for both readers: saved as it moves (last-position.ts), shown again when the
 // document is next opened, and where Play goes back to. Only listening moves it, never scrolling.
-import { headerBottom } from '../pdf/page-scroll'
-import { loadPosition, positionOf, savePosition, sentenceFor } from '../pdf/last-position'
-import { firstSentenceOnPage, type SentenceSpan } from '../pdf/sentence-map'
-import type { FollowScroll } from '../pdf/follow-scroll'
+import { headerBottom } from './page-scroll'
+import { loadPosition, positionOf, savePosition, sentenceFor } from './last-position'
+import { firstSentenceOnPage, type SentenceSpan } from '../formats/pdf/sentence-map'
+import type { FollowScroll } from './follow-scroll'
 
 export interface PlaceDeps {
   spans(): readonly SentenceSpan[]

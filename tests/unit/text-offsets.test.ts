@@ -1,9 +1,9 @@
 // Character offsets of a sentence inside each text-layer item: normalised paragraph offsets back to the raw `item.str`
 // (the text node of the item's span), so the bands start and end exactly at the sentence, mid-line.
 import { describe, expect, it } from 'vitest'
-import { rawEnd, rawOffset, sentenceParts } from '../../src/pdf/text-offsets'
-import { groupIntoParagraphs, type PdfTextItem } from '../../src/pdf/pdf-text'
-import { buildPdfItems } from '../../src/pdf/pdf-items'
+import { rawEnd, rawOffset, sentenceParts } from '../../src/formats/pdf/text-offsets'
+import { groupIntoParagraphs, type PdfTextItem } from '../../src/formats/pdf/pdf-text'
+import { buildPdfItems } from '../../src/formats/pdf/pdf-items'
 
 const item = (str: string, x: number, y: number, width = str.length * 6): PdfTextItem => ({ str, transform: [12, 0, 0, 12, x, y], width, height: 12 })
 /** The raw text of each part, as the band would cover it in the span's text node. */
