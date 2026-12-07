@@ -9,6 +9,9 @@ import { extractElement } from '../../text/extract'
 /** The characters of one text node that belong to sentence `sentence`. */
 interface Slice { node: Text; from: number; to: number; sentence: number }
 
+/** In these, a span around the line breaks of the source would become a cell or an item of its own. */
+const STRUCTURE = new Set(['table', 'thead', 'tbody', 'tfoot', 'tr', 'ul', 'ol'])
+
 function slicesOf(range: Range, sentence: number): Slice[] {
   const root = range.commonAncestorContainer
   const nodes: Text[] = []
@@ -19,7 +22,7 @@ function slicesOf(range: Range, sentence: number): Slice[] {
   }
   return nodes
     .map((node) => ({ node, sentence, from: node === range.startContainer ? range.startOffset : 0, to: node === range.endContainer ? range.endOffset : node.length }))
-    .filter((s) => s.to > s.from)
+    .filter((s) => s.to > s.from && !(STRUCTURE.has(s.node.parentElement?.localName ?? '') && !s.node.data.trim()))
 }
 
 export class BookSentences implements ReadingTargets {

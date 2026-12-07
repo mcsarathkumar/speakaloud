@@ -9,9 +9,11 @@
 .os-book .os-chapter:empty { display: none; }
 .os-chapter img { max-width: 100%; height: auto; }
 .os-chapter h1, .os-chapter h2, .os-chapter h3 { line-height: 1.25; }
-.os-chapter pre { overflow-x: auto; white-space: pre-wrap; }
+.os-chapter pre { overflow-x: auto; white-space: pre-wrap; padding: 0.75em 1em; border: 1px solid var(--os-border); border-radius: var(--os-radius-sm); }
+.os-chapter code { font-size: 0.85em; }
 .os-chapter table { border-collapse: collapse; max-width: 100%; }
-.os-chapter td, .os-chapter th { border: 1px solid var(--os-border); padding: 0.25em 0.5em; }
+.os-chapter td, .os-chapter th { border: 1px solid var(--os-border); padding: 0.25em 0.5em; text-align: left; vertical-align: top; }
+.os-chapter td p { margin: 0.2em 0; }
 .os-chapter a[data-chapter] { color: var(--os-accent); }
 .os-s { cursor: pointer; }
 .rd-no-click .os-s { cursor: text; }

@@ -8,7 +8,7 @@ export interface ReaderDoc { title: string; items: SentenceItem[]; ranges: Range
 export interface ExtractOptions { skipClutter?: boolean } // default true
 
 /** The elements text is grouped by: a text node belongs to its nearest one. */
-export const BLOCKS = 'div, p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dd, td'
+export const BLOCKS = 'div, p, li, h1, h2, h3, h4, h5, h6, blockquote, figcaption, dt, dd, th, td'
 
 /** A slice [from, to) of a text node that belongs to the readable text. `cut` changes after a skipped inline element. */
 interface Piece { node: Text; from: number; to: number; cut: number }
