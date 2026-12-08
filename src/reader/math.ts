@@ -54,6 +54,15 @@ export function firstWord(text: string, max = 20): string {
       break
     }
   }
+  return cut(word, max)
+}
+
+/** A spoken word as a label: without the punctuation that follows it (word-timing.ts folds it into the word). */
+export function wordLabel(spoken: string, max = 20): string {
+  return cut(spoken.replace(/[\p{P}\s]+$/u, ''), max)
+}
+
+function cut(word: string, max: number): string {
   const chars = [...word]
   return chars.length > max ? chars.slice(0, max - 1).join('') + '…' : word
 }

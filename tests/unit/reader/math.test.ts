@@ -12,6 +12,7 @@ import {
   countWords,
   estimateSeconds,
   firstWord,
+  wordLabel,
   formatDuration,
   speedLabel,
   stepSpeed,
@@ -215,5 +216,15 @@ describe('firstWord', () => {
     expect([...out]).toHaveLength(20)
     expect(firstWord(long, 8)).toBe('a'.repeat(7) + '…')
     expect(firstWord('short', 20)).toBe('short')
+  })
+})
+
+describe('wordLabel', () => {
+  it('is the spoken word without the punctuation after it', () => {
+    expect(wordLabel('knew,')).toBe('knew')
+    expect(wordLabel('before—')).toBe('before')
+    expect(wordLabel('end.”')).toBe('end')
+    expect(wordLabel('Rs. 500.')).toBe('Rs. 500')
+    expect(wordLabel('a'.repeat(30))).toBe('a'.repeat(19) + '…')
   })
 })

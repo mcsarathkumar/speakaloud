@@ -303,7 +303,8 @@ The PDF viewer is a themed reader. What is listed here is what exists.
 - **List items:** a numbered or bulleted list in the PDF is read one item at a time, and each item gets its own band
   that includes its marker. Numbers and letters ("1.", "a)", "iv.") are spoken; bullet glyphs are silent.
 - **Scroll to listening:** while a read is active (or paused) and the sentence is out of view after you scrolled
-  away, a small tab appears just above the pill. It shows a chevron and the first word of the sentence being read
+  away, a small tab appears just above the pill. It shows a chevron and the word being read, which moves with the
+  voice (an estimate, like the word highlight)
   (accessible name "<word>, scroll to listening"; the chevron points up when the sentence is above, down when it is
   below). Click it to return to the reading. With follow-scroll on (options page), the viewer keeps the sentence in
   view. When you scroll away yourself, following pauses until you press the tab, use the player's

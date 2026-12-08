@@ -118,7 +118,7 @@ button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; 
   display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 14px 0 10px; font-weight: 600;
   color: var(--os-accent-contrast); background: var(--os-accent); border: 0; border-radius: 999px; box-shadow: var(--os-shadow);
 }
-.rd-scroll-to__word { max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-scroll-to__word { min-width: 8ch; max-width: 20ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-scroll-to[data-direction="up"] svg { transform: rotate(180deg); }
 
 /* The reader view: the article over the whole window, scrolling by itself. The rail (same z-index, later) stays above.

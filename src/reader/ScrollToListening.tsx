@@ -1,5 +1,5 @@
 // A small tab on top of the player pill, shown while the sentence being read is off screen: a chevron pointing to it
-// and its first word. Named "Scroll to listening" (the word first when shown, so the visible text is in the name), titled
+// and the word being read. Named "Scroll to listening" (the word first when shown, so the visible text is in the name), titled
 // "Scroll to listening". Props-driven.
 import type { JSX } from 'preact'
 import { Icon } from '../ui-kit/icons'

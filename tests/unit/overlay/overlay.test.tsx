@@ -308,6 +308,20 @@ describe('follow-scroll', () => {
   })
 })
 
+describe('the word on "scroll to listening"', () => {
+  it('moves with the audio', async () => {
+    playing(0)
+    top = -500
+    window.dispatchEvent(new Event('wheel'))
+    window.dispatchEvent(new Event('scroll'))
+    await tick()
+    expect(button('Alpha, scroll to listening')).toBeDefined()
+    overlay.onEvent({ type: 'evt/timing', index: 0, duration: 10, position: 9.9, rate: 1, at: Date.now(), playing: false, sourceTabId: 1 })
+    await tick()
+    expect(button('gamma, scroll to listening')).toBeDefined()
+  })
+})
+
 describe('the rail\'s Close', () => {
   it('tells whoever made the layer; hiding it otherwise does not', () => {
     const onClose = vi.fn()

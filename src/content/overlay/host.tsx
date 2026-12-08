@@ -4,7 +4,7 @@
 // no element of the page.
 import { render } from 'preact'
 import { FollowScroll } from '../../reader/follow-scroll'
-import { firstWord } from '../../reader/math'
+import { firstWord, wordLabel } from '../../reader/math'
 import { ScrollToListening } from '../../reader/ScrollToListening'
 import type { PageRequest, PlaybackCommand, PlaybackEvent } from '../../shared/messages'
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings'
@@ -63,7 +63,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     win, host, bands, state,
     enabled: highlighting,
     onPage: () => highlighting() && !reader.isOpen(),
-    onWord: () => { if (reader.isOpen()) renderControls() },
+    onWord: () => { if (reader.isOpen() || follow.paused) renderControls() }, // the view, or "scroll to listening"
   })
   const { ranges, text, updateWord } = marks
 
@@ -125,15 +125,21 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     deps.onClose?.()
   }
 
-  function readerView() {
+  /** What "scroll to listening" shows: the word being read; until it is known, the sentence's first word. */
+  function listeningWord(): string | undefined {
     const sentence = text()
+    const word = marks.word()
+    return sentence ? (word ? wordLabel(sentence.slice(word.from, word.to)) : firstWord(sentence)) : undefined
+  }
+
+  function readerView() {
     const direction = loaded() ? reader.away() : null
     return (
       <ReaderView
         doc={page.source()} lang={doc.documentElement.lang}
         current={highlighting() ? state.current : null} word={marks.word()}
         clickable={!!settings?.clickToListen}
-        away={direction && { direction, word: sentence ? firstWord(sentence) : undefined }}
+        away={direction && { direction, word: listeningWord() }}
         onPick={reader.pick} onFollow={reader.scrollToCurrent} onClose={() => reader.close()}
       />
     )
@@ -146,7 +152,6 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
   }
 
   function renderControls(): void {
-    const sentence = text()
     const reading = reader.isOpen()
     const e = !reading && follow.paused && following() && loaded() ? view.extent() : null
     render(
@@ -165,7 +170,7 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
         {page.paragraphButton()}
         {state.notice && <Notice message={state.notice} onDismiss={dismissByUser} />}
         <ScrollToListening
-          visible={!!e} direction={e && e.top < 0 ? 'up' : 'down'} word={sentence ? firstWord(sentence) : undefined}
+          visible={!!e} direction={e && e.top < 0 ? 'up' : 'down'} word={listeningWord()}
           onClick={byUser(() => { follow.resume(); view.scrollTo() })}
         />
       </>,

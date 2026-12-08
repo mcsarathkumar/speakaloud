@@ -17,7 +17,7 @@ import { currentPlatform } from '../ui/platform'
 import { Icon } from '../ui-kit/icons'
 import { applyTheme } from '../ui-kit/theme'
 import { createAutoSpeed } from './auto-speed'
-import { countWords, firstWord, stepSpeed, wordsRemaining } from './math'
+import { countWords, firstWord, stepSpeed, wordLabel, wordsRemaining } from './math'
 import { PlayerPill } from './PlayerPill'
 import { ScrollToListening } from './ScrollToListening'
 import type { Timing } from './word-timing'
@@ -215,6 +215,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     if (before === undefined || before === highlight || !reading) return
     p.onSentence(index, settingsRef.current, false)
   }, [highlight])
+  const [spoken, setSpoken] = useState<{ from: number; to: number } | null>(null)
   useWordHighlight({
     enabled: !!highlight && !!p.drawWord,
     index,
@@ -223,7 +224,11 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     text: p.items?.[index]?.text,
     draw: (i, from, to) => p.drawWord?.(i, from, to),
     clear: () => p.clearWord?.(),
+    onWord: setSpoken,
   })
+  const sentenceText = p.items?.[index]?.text ?? ''
+  // "Scroll to listening" shows the word being read; until its timing is known, the sentence's first word.
+  const listeningWord = spoken ? wordLabel(sentenceText.slice(spoken.from, spoken.to)) : firstWord(sentenceText)
   const wordsLeft = useMemo(() => wordsRemaining(p.items ?? [], index), [p.items, index])
   const voices = health?.ok ? health.voices : [s.voice]
   const error = state.status === 'error' ? state.error : undefined
@@ -245,7 +250,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       </div>
       <div class="rd-pill-host" ref={hostRef}>
         <ScrollToListening visible={listening.visible && !closed} direction={listening.direction} onClick={listening.scrollToListening}
-          word={firstWord(p.items?.[index]?.text ?? '')} />
+          word={listeningWord} />
         {closed ? (
           <button type="button" class="rd-listen" aria-label="Listen (show player)" onClick={() => collapse(false)}>
             <Icon name="play" size={18} />

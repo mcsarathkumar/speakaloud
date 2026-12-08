@@ -244,8 +244,8 @@ test.describe('reader UI', () => {
     expect(problems).toEqual([])
   })
 
-  test('"Scroll to listening" shows the first word of the sentence being read', async () => {
-    h = await launchWithExtension({ audioMs: 60_000 }) // long audio: the first sentence stays the one being read
+  test('"Scroll to listening" follows the word being read', async () => {
+    h = await launchWithExtension({ audioMs: 20_000 }) // the first sentence stays the one being read, its words move on
     const { page, problems } = await openViewer('long.pdf')
     await mainButton(page).click()
     await expect.poll(() => readingText(page), { timeout: 5000 }).toContain('Sentence')
@@ -253,8 +253,9 @@ test.describe('reader UI', () => {
     await page.mouse.move(500, 300)
     await page.mouse.wheel(0, 5000) // the user scrolls away from sentence 0
     await expect(scrollButton(page)).toBeVisible({ timeout: 5000 })
-    await expect(scrollButton(page)).toHaveText('Sentence')
-    await expect(scrollButton(page)).toHaveAccessibleName('Sentence, scroll to listening')
+    const first = await scrollButton(page).textContent()
+    await expect.poll(() => scrollButton(page).textContent(), { timeout: 8000 }).not.toBe(first)
+    await expect(scrollButton(page)).toHaveAccessibleName(/^\S+, scroll to listening$/)
     expect(problems).toEqual([])
   })
 

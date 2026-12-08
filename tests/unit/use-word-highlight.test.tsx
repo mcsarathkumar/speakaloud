@@ -9,7 +9,7 @@ import type { PlaybackStatus } from '../../src/shared/types'
 const TEXT = 'One two three four.'
 const WORDS: [number, number][] = [[0, 3], [4, 7], [8, 13], [14, 19]]
 
-interface Props { enabled?: boolean; index?: number; status?: PlaybackStatus; timing?: Timing | null }
+interface Props { enabled?: boolean; index?: number; status?: PlaybackStatus; timing?: Timing | null; follow?: boolean }
 const timing = (t: Partial<Timing> = {}): Timing => ({ index: 0, duration: 2, position: 0, rate: 1, at: 0, playing: true, ...t })
 
 let root: HTMLElement
@@ -18,6 +18,7 @@ let frames = new Map<number, () => void>()
 let nextId = 1
 const draw = vi.fn<(index: number, from: number, to: number) => void>()
 const clear = vi.fn<() => void>()
+const onWord = vi.fn<(span: { from: number; to: number } | null) => void>()
 
 function Harness(p: Props) {
   useWordHighlight({
@@ -28,6 +29,7 @@ function Harness(p: Props) {
     text: TEXT,
     draw,
     clear,
+    onWord: p.follow ? onWord : undefined,
     now: () => clock,
     raf: (cb) => {
       const id = nextId++
@@ -54,10 +56,27 @@ beforeEach(() => {
   frames = new Map()
   draw.mockClear()
   clear.mockClear()
+  onWord.mockClear()
 })
 afterEach(() => act(() => { render(null, root) }))
 
 describe('useWordHighlight', () => {
+  it('reports each word as it is spoken, and none once the read is over', () => {
+    show({ follow: true, timing: timing() })
+    for (let ms = 0; ms <= 2000; ms += 16) frame(ms)
+    expect(onWord.mock.calls).toEqual(WORDS.map(([from, to]) => [{ from, to }]))
+    show({ follow: true, status: 'idle', timing: timing() })
+    expect(onWord).toHaveBeenLastCalledWith(null)
+  })
+
+  it('keeps reporting words with the highlight off, without drawing the box', () => {
+    show({ follow: true, enabled: false, timing: timing() })
+    for (let ms = 0; ms <= 2000; ms += 16) frame(ms)
+    expect(onWord).toHaveBeenLastCalledWith({ from: 14, to: 19 })
+    expect(draw).not.toHaveBeenCalled()
+    expect(clear).toHaveBeenCalled()
+  })
+
   it('draws word 0, then later words as the audio clock advances, once per word', () => {
     show({ timing: timing() })
     expect(draw.mock.calls).toEqual([[0, ...WORDS[0]!]])

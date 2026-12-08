@@ -118,6 +118,24 @@ async function mount(p: Partial<ReaderShellProps> = {}) {
 const wheel = () => act(() => { window.dispatchEvent(new WheelEvent('wheel', { deltaY: 600 })) })
 
 describe('Scroll to listening', () => {
+  it('shows the word being read: the first until the timing comes, then whichever the audio is at', async () => {
+    await chrome.storage.sync.set({ settings: { followScroll: false } })
+    const spoken: SentenceItem[] = [{ id: 0, text: 'Alpha beta, gamma.', paragraph: 0 }]
+    const { targets } = await mount({ items: spoken })
+    const page1 = renderPage(targets, 1)
+    setState(state('playing'))
+    sentence(0)
+    FakeIO.set(page1[0]!, false)
+    expect(scrollBtn()!.textContent).toBe('Alpha')
+    const at = (position: number) =>
+      deliver({ type: 'evt/timing', index: 0, duration: 10, position, rate: 1, at: Date.now(), playing: false, sourceTabId: 12 })
+    at(3)
+    expect(scrollBtn()!.textContent).toBe('beta')
+    at(9.9)
+    expect(scrollBtn()!.textContent).toBe('gamma')
+    expect(scrollBtn()!.getAttribute('aria-label')).toBe('gamma, scroll to listening')
+  })
+
   it('appears when the user scrolls the current sentence out of view, and goes when it returns or when idle', async () => {
     const { targets } = await mount()
     const page1 = renderPage(targets, 1)
