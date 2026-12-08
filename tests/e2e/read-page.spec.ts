@@ -4,7 +4,7 @@ import { highlightSize, highlightText, wordText } from './bands'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
 
-// What extractPage() yields for tests/fixtures/article.html (see tests/unit/extract.test.ts).
+// What extractPage() yields for tests/fixtures/article.html (see tests/unit/text/extract.test.ts).
 const ARTICLE = [
   'The Headline',
   'First paragraph is short.',

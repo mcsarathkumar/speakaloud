@@ -32,7 +32,7 @@ panel, the service worker and the reader follow from them.
 2. A row in `src/formats/registry.ts`: its extensions, the book viewer, and what a part of the file is called.
 3. A line in `src/pages/book/loaders.ts`.
 
-Add a unit test with a file generated in code (see `tests/epub-fixture.ts`) and a browser test in `tests/e2e/`.
+Add a unit test with a file generated in code (see `tests/support/epub-fixture.ts`) and a browser test in `tests/e2e/`.
 
 Formats made of one long run of blocks (Markdown, Word, OpenDocument, Rich Text) get their sections and contents from
 `src/formats/common/sections.ts`. Formats that are zips share `zip.ts`, `xml.ts`, `pictures.ts` and (Office Open XML)

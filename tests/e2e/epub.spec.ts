@@ -1,6 +1,6 @@
 // The EPUB reader in real Chrome (mock Ollama), reached the way a person does: Open file on the reader's home page.
 import { expect, test, type Page } from '@playwright/test'
-import { epub, xhtml } from '../epub-fixture'
+import { epub, xhtml } from '../support/epub-fixture'
 import { launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>

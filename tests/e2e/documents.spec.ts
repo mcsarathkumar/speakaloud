@@ -1,10 +1,10 @@
 // TXT, Markdown, Word, OpenDocument, PowerPoint and Rich Text in real Chrome (mock Ollama), opened with Open file on the reader's home page.
 import { expect, test, type Page } from '@playwright/test'
-import { doc } from '../doc-fixture'
-import { docx } from '../docx-fixture'
-import { odt } from '../odt-fixture'
-import { pptx } from '../pptx-fixture'
-import { RTF } from '../rtf-fixture'
+import { doc } from '../support/doc-fixture'
+import { docx } from '../support/docx-fixture'
+import { odt } from '../support/odt-fixture'
+import { pptx } from '../support/pptx-fixture'
+import { RTF } from '../support/rtf-fixture'
 import { launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
