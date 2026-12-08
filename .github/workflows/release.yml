@@ -15,15 +15,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PUBLISH: ${{ github.ref == 'refs/heads/main' }}
+      PUBLISH: true # TRIAL
     steps:
       # The tip of the branch, not the pushed commit: an earlier run may have added its release commit since.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.ref_name }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
@@ -57,6 +57,8 @@ jobs:
           node scripts/next-version.ts notes > "$RUNNER_TEMP/notes.md"
 
       - run: npm run check
+
+      - run: exit 1 # TRIAL
 
       - name: Browser tests
         if: steps.version.outputs.release == 'true'
