@@ -55,7 +55,7 @@ export function SidePanel() {
   const [hint, setHint] = useState(false)
   const [settings, update] = useSettings()
   const s = settings ?? DEFAULT_SETTINGS
-  const [health, retry] = useHealth(settings?.baseUrl)
+  const [health, retry] = useHealth(settings?.baseUrl, settings?.model)
   const loaded = isLoaded(state)
   useEffect(() => { if (loaded) setHint(false) }, [loaded])
 
@@ -109,6 +109,7 @@ export function SidePanel() {
           voices={health?.ok ? health.voices : [s.voice]}
           voice={s.voice}
           baseUrl={s.baseUrl}
+          model={s.model}
           hasDocument={tab.id !== null}
           onCommand={send}
           onPlayFromStart={() => { if (tab.id !== null) send({ type: 'tab/read', tabId: tab.id, mode: 'page' }) }}

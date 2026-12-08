@@ -35,6 +35,8 @@ export interface MockOptions {
   failInputs?: string[]
   voices?: string[]
   models?: string[]
+  /** The voices of particular models; the others have `voices`. */
+  voicesByModel?: Record<string, string[]>
   audioMs?: number // length of every synthesized WAV, default 300
 }
 
@@ -87,10 +89,15 @@ export async function startMockOllama(o: MockOptions = {}): Promise<{
     } catch {
       return json(res, 400, { error: { message: 'invalid json' } })
     }
+    // As Ollama does: "phonon" is "phonon:latest", and a model that is not installed is a 404.
+    const asked = typeof body.model === 'string' && !body.model.includes(':') ? `${body.model}:latest` : String(body.model)
+    const missing = () => json(res, 404, { error: { message: `model '${asked}' not found` } })
     if (req.method === 'POST' && path === '/api/show') {
-      return json(res, 200, { voices, capabilities: ['speech'] })
+      if (!models.includes(asked)) return missing()
+      return json(res, 200, { voices: o.voicesByModel?.[asked] ?? voices, capabilities: ['speech'] })
     }
     if (req.method === 'POST' && path === '/v1/audio/speech') {
+      if (!models.includes(asked)) return missing()
       if ('speed' in body && body.speed !== 1) {
         return json(res, 400, { error: { message: 'only speed 1 is supported' } })
       }

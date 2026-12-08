@@ -16,6 +16,7 @@ export interface VoiceMenuProps {
   onVoice(v: string): void
   /** The configured Ollama address, for previews. */
   baseUrl: string
+  model?: string
   /** A read is playing or loading: a preview pauses it first. */
   reading: boolean
   onPause(): void
@@ -28,7 +29,7 @@ export function VoiceMenu(p: VoiceMenuProps): JSX.Element | null {
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('All')
   const [prefs, setPrefs] = useState<VoicePrefs>({ favourites: [], recents: [] })
-  const preview = useVoicePreview(p.baseUrl, p.reading, p.onPause)
+  const preview = useVoicePreview({ baseUrl: p.baseUrl, model: p.model }, p.reading, p.onPause)
   const stopPreview = preview.stop
   useEffect(() => {
     if (p.open) { void loadVoicePrefs().then(setPrefs); return }

@@ -4,8 +4,13 @@ export type ThemeSetting = 'system' | 'light' | 'dark'
 export type CursorColor = 'blue' | 'pink' | 'red' | 'green' | 'orange'
 export const CURSOR_COLORS: readonly CursorColor[] = ['blue', 'pink', 'red', 'green', 'orange']
 
+/** The speech models the extension can use: phonon, in any of its tags. */
+export const PHONON_MODEL = /^phonon(:[\w.-]+)?$/
+
 export interface Settings {
   baseUrl: string
+  /** The Ollama model that speaks (PHONON_MODEL). */
+  model: string
   voice: string
   speed: number
   highlight: boolean
@@ -27,6 +32,7 @@ export interface Settings {
 
 export const DEFAULT_SETTINGS: Settings = {
   baseUrl: 'http://localhost:11434',
+  model: 'phonon',
   voice: 'default',
   speed: 1,
   highlight: true,
@@ -58,6 +64,7 @@ export function sanitise(raw: unknown): Settings {
       typeof r.baseUrl === 'string' && r.baseUrl.trim() !== ''
         ? r.baseUrl.trim().replace(/\/+$/, '')
         : d.baseUrl,
+    model: typeof r.model === 'string' && PHONON_MODEL.test(r.model) ? r.model : d.model,
     voice: typeof r.voice === 'string' && r.voice !== '' ? r.voice : d.voice,
     speed: typeof r.speed === 'number' ? clampSpeed(r.speed) : d.speed,
     highlight: typeof r.highlight === 'boolean' ? r.highlight : d.highlight,

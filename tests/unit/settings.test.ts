@@ -107,7 +107,7 @@ describe('theme, mute and auto-speed settings', () => {
   it('an old stored object without the new keys loads with their defaults', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, autoPlay: false, clickToListen: true, cursorColor: 'blue', skipClutter: true })
+    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, autoPlay: false, clickToListen: true, cursorColor: 'blue', skipClutter: true, model: 'phonon' })
   })
 
   it('drops the removed Auto-Skip setting from an older stored object', async () => {
@@ -214,5 +214,17 @@ describe('isLocalBaseUrl', () => {
     ['http://192.168.1.2:11434', false],
   ])('%s → %s', (url, local) => {
     expect(isLocalBaseUrl(url)).toBe(local)
+  })
+})
+
+describe('speech model (model)', () => {
+  it('is phonon by default', () => {
+    expect(DEFAULT_SETTINGS.model).toBe('phonon')
+  })
+  it.each(['phonon', 'phonon:latest', 'phonon:v2.1_q4-small'])('%s is kept', (model) => {
+    expect(sanitise({ model }).model).toBe(model)
+  })
+  it.each(['qwen3:0.6b', 'phonons', 'phonon:', 'phonon:a b', 3, null])('%j falls back to phonon', (model) => {
+    expect(sanitise({ model }).model).toBe('phonon')
   })
 })

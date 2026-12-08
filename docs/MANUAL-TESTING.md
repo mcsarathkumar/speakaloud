@@ -129,3 +129,4 @@ the sentence where it went wrong). Include your OS, Chrome version (`chrome://ve
 (`ollama --version`), the extension version (`chrome://extensions`), and for audio problems the voice and speed.
 Errors from the extension's own pages are on the extension's card in `chrome://extensions` (**Errors**), and the
 service worker console opens from **Inspect views**. Do not paste the text of private pages you read into public issues.
+| 79 | With two phonon models installed (for a second name: `ollama cp phonon phonon:test`, removed afterwards with `ollama rm phonon:test`), open the settings page, pick the other **Model**, then **Test voice** and read a page. | The voice list is reloaded for that model, a voice it lacks changes to its default, and both the test and the reading play. |

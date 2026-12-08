@@ -265,8 +265,12 @@ reloaded. Turning it on again needs the access: Chrome asks if you removed it.
 
 ### Options page
 
-Light or dark, colour theme, Ollama address, voice (with **Test voice**), speed, sentence highlight, scroll-follow and skipping of citations,
+Light or dark, colour theme, Ollama address, model, voice (with **Test voice**), speed, sentence highlight, scroll-follow and skipping of citations,
 references and infoboxes.
+
+**Model** lists every installed `phonon` model (`phonon`, `phonon:<tag>`); the voices shown are the chosen model's. A
+voice the new model does not have gives way to its default. If the saved model is removed from Ollama, `phonon:latest`
+(or the first installed one) is used.
 
 ## The PDF reader
 

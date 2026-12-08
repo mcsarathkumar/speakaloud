@@ -71,8 +71,8 @@ export function useSettings(): [Settings | null, (patch: Partial<Settings>) => v
   return [settings, update]
 }
 
-/** Health of the Ollama at `baseUrl` (null while checking or before settings load); `retry` checks again. */
-export function useHealth(baseUrl: string | undefined): [Health | null, () => void] {
+/** Health of the Ollama at `baseUrl`, with the voices of `model` (null while checking or before settings load); `retry` checks again. */
+export function useHealth(baseUrl: string | undefined, model?: string): [Health | null, () => void] {
   const [health, setHealth] = useState<Health | null>(null)
   const [attempt, setAttempt] = useState(0)
 
@@ -80,14 +80,14 @@ export function useHealth(baseUrl: string | undefined): [Health | null, () => vo
     if (baseUrl === undefined) return
     let live = true
     setHealth(null)
-    new OllamaClient(baseUrl)
+    new OllamaClient(baseUrl, undefined, model)
       .health()
       .then((h) => live && setHealth(h))
       .catch(() => {})
     return () => {
       live = false
     }
-  }, [baseUrl, attempt])
+  }, [baseUrl, model, attempt])
 
   return [health, useCallback(() => setAttempt((n) => n + 1), [])]
 }

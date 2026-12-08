@@ -116,7 +116,7 @@ describe('worker command routing', () => {
     expect(arg.url).toBe('src/offscreen/offscreen.html')
     expect(typeof arg.justification).toBe('string')
     expect(sent).toEqual([
-      { type: 'cmd/configure', baseUrl: 'http://localhost:9999', voice: 'alba', speed: 1.5, muted: false },
+      { type: 'cmd/configure', baseUrl: 'http://localhost:9999', model: 'phonon', voice: 'alba', speed: 1.5, muted: false },
       { type: 'cmd/read', items, sourceTabId: 7 },
     ])
   })
@@ -136,7 +136,7 @@ describe('worker command routing', () => {
     dispatch({ type: 'cmd/resume' })
     await flush()
     expect(sent.map((m) => m.type)).toEqual(['cmd/restore', 'cmd/configure', 'cmd/resume'])
-    expect(sent[1]).toEqual({ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'alba', speed: 1, muted: true })
+    expect(sent[1]).toEqual({ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, model: 'phonon', voice: 'alba', speed: 1, muted: true })
   })
 
   it('does nothing extra when the document already exists (it handles the broadcast itself)', async () => {
@@ -306,7 +306,7 @@ describe('settings push', () => {
     await saveSettings({ baseUrl: 'http://127.0.0.1:1234', voice: 'marius', speed: 2 })
     await flush()
     expect(sent).toEqual([
-      { type: 'cmd/configure', baseUrl: 'http://127.0.0.1:1234', voice: 'marius', speed: 2, muted: false },
+      { type: 'cmd/configure', baseUrl: 'http://127.0.0.1:1234', model: 'phonon', voice: 'marius', speed: 2, muted: false },
     ])
   })
 
@@ -314,11 +314,11 @@ describe('settings push', () => {
     offscreenOpen = true
     await saveSettings({ muted: true })
     await flush()
-    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'default', speed: 1, muted: true }])
+    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, model: 'phonon', voice: 'default', speed: 1, muted: true }])
     sent.length = 0
     await saveSettings({ muted: false })
     await flush()
-    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'default', speed: 1, muted: false }])
+    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, model: 'phonon', voice: 'default', speed: 1, muted: false }])
   })
 
   it('a change to settings the document does not use (theme, auto-speed, highlight) sends no configure', async () => {
@@ -333,7 +333,7 @@ describe('settings push', () => {
     expect(sent).toEqual([])
     await saveSettings({ speed: 1.5 })
     await flush()
-    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, voice: 'default', speed: 1.5, muted: true }])
+    expect(sent).toEqual([{ type: 'cmd/configure', baseUrl: DEFAULT_SETTINGS.baseUrl, model: 'phonon', voice: 'default', speed: 1.5, muted: true }])
   })
 
   it('a change to autoPlay, clickToListen or cursorColor sends no configure (they are the viewer\'s)', async () => {

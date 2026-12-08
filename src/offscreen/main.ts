@@ -9,6 +9,7 @@ import { AudioEngine } from './engine'
 
 const engine = new AudioEngine()
 let baseUrl = DEFAULT_SETTINGS.baseUrl
+let model = DEFAULT_SETTINGS.model
 let client = new OllamaClient(baseUrl)
 let items: SentenceItem[] = []
 let sourceTabId: number | null = null
@@ -63,7 +64,11 @@ function handle(cmd: PlaybackCommand, reply: (r: Snapshot) => void): void {
       break
     case 'cmd/restore': load(cmd.items, cmd.sourceTabId); controller.restore(items, cmd.index); break
     case 'cmd/configure':
-      if (cmd.baseUrl !== baseUrl) { baseUrl = cmd.baseUrl; client = new OllamaClient(baseUrl) }
+      if (cmd.baseUrl !== baseUrl || cmd.model !== model) {
+        ;({ baseUrl, model } = cmd)
+        client = new OllamaClient(baseUrl, undefined, model)
+        controller.resynthesize()
+      }
       controller.setVoice(cmd.voice)
       controller.setSpeed(cmd.speed)
       if (typeof cmd.muted === 'boolean') engine.setMuted(cmd.muted) // absent (older sender): unchanged

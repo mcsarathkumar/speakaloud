@@ -59,7 +59,7 @@ describe('OllamaClient against the mock', () => {
     const m = await mock({ voices: ['alba', 'marius'] })
     const client = new OllamaClient(m.url)
     expect(await client.listVoices()).toEqual(['alba', 'marius'])
-    expect(await client.health()).toEqual({ ok: true, voices: ['alba', 'marius'] })
+    expect(await client.health()).toEqual({ ok: true, voices: ['alba', 'marius'], models: ['phonon:latest'], model: 'phonon:latest' })
   })
 
   it('health works with an Origin present when allowed', async () => {
@@ -134,5 +134,35 @@ describe('fixFor', () => {
     for (const k of ['unreachable', 'synthesis-failed', 'no-text'] as const) {
       expect(fixFor(k, 'linux').length).toBeGreaterThan(10)
     }
+  })
+})
+
+describe('choosing a phonon model', () => {
+  const TWO = { models: ['phonon:latest', 'phonon:small', 'qwen3:0.6b'], voicesByModel: { 'phonon:small': ['pip'] } }
+
+  it('lists the phonon models, and gives the voices of the chosen one', async () => {
+    const m = await mock(TWO)
+    const health = await new OllamaClient(m.url, undefined, 'phonon:small').health()
+    expect(health).toEqual({ ok: true, voices: ['pip'], models: ['phonon:latest', 'phonon:small'], model: 'phonon:small' })
+  })
+
+  it('synthesizes with the chosen model', async () => {
+    const m = await mock(TWO)
+    await new OllamaClient(m.url, undefined, 'phonon:small').synthesize('Hello.', 'pip')
+    expect(m.rawBodies[0]!.model).toBe('phonon:small')
+  })
+
+  it('uses phonon:latest, else the first installed, when the chosen one is not there', async () => {
+    const withLatest = await mock(TWO)
+    expect(await new OllamaClient(withLatest.url, undefined, 'phonon:gone').health()).toMatchObject({ model: 'phonon:latest' })
+    const without = await mock({ models: ['phonon:small'] })
+    expect(await new OllamaClient(without.url).health()).toMatchObject({ ok: true, model: 'phonon:small' })
+    await new OllamaClient(without.url).synthesize('Hello.', 'alba')
+    expect(without.rawBodies.map((b) => b.model)).toEqual(['phonon:small'])
+  })
+
+  it('says the model is missing when there is no phonon model at all', async () => {
+    const m = await mock({ models: ['qwen3:0.6b'] })
+    await expect(new OllamaClient(m.url).synthesize('Hello.', 'alba')).rejects.toMatchObject({ info: { kind: 'model-missing' } })
   })
 })

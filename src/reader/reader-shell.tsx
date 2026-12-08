@@ -74,7 +74,7 @@ const isLoaded = (s: PlaybackState): boolean =>
 export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const [settings, update] = useSettings()
   const s = settings ?? DEFAULT_SETTINGS
-  const [health, retry] = useHealth(settings?.baseUrl)
+  const [health, retry] = useHealth(settings?.baseUrl, settings?.model)
   const settingsRef = useRef<Settings>(s)
   settingsRef.current = s
   const [closed, setClosed] = useState(false)
@@ -260,6 +260,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
             voices={voices}
             voice={s.voice}
             baseUrl={s.baseUrl}
+            model={s.model}
             hasDocument={!!p.items && p.items.length > 0}
             onCommand={(c) => {
               if (RESUMES_FOLLOWING.has(c.type)) follow.resume()

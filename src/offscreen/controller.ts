@@ -156,7 +156,11 @@ export class PlaybackController {
   setVoice(voice: string): void {
     if (typeof voice !== 'string' || voice === this.st.voice) return
     this.set({ voice })
-    // The current sentence keeps its (old-voice) audio; everything after it is re-synthesized.
+    this.resynthesize()
+  }
+
+  /** Voice or model changed: the current sentence keeps its audio; everything after it is made again. */
+  resynthesize(): void {
     for (const [k, e] of this.cache) if (k > this.st.index) this.drop(e)
     if (this.st.status === 'loading' || this.st.status === 'playing') {
       const end = Math.min(this.items.length, this.st.index + this.prefetch)

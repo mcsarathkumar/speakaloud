@@ -15,12 +15,12 @@ export interface VoicePreview {
   stop(): void
 }
 
-export function useVoicePreview(baseUrl: string, reading: boolean, pauseRead: () => void): VoicePreview {
+export function useVoicePreview(server: { baseUrl: string; model?: string }, reading: boolean, pauseRead: () => void): VoicePreview {
   const [active, setActive] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
   const run = useRef<Run | null>(null)
-  const latest = useRef({ baseUrl, reading, pauseRead })
-  latest.current = { baseUrl, reading, pauseRead }
+  const latest = useRef({ server, reading, pauseRead })
+  latest.current = { server, reading, pauseRead }
 
   const end = useCallback((r: Run | null): void => {
     if (!r) return
@@ -40,12 +40,12 @@ export function useVoicePreview(baseUrl: string, reading: boolean, pauseRead: ()
     end(was)
     setFailed(false)
     if (was?.voice === voice) return
-    const { baseUrl: base, reading: isReading, pauseRead: pause } = latest.current
+    const { server: { baseUrl, model }, reading: isReading, pauseRead: pause } = latest.current
     if (isReading) pause()
     const r: Run = { voice, abort: new AbortController(), audio: null, url: null }
     run.current = r
     setActive(voice)
-    new OllamaClient(base).synthesize(PREVIEW_TEXT, voice, r.abort.signal).then((blob) => {
+    new OllamaClient(baseUrl, undefined, model).synthesize(PREVIEW_TEXT, voice, r.abort.signal).then((blob) => {
       if (run.current !== r) return
       r.url = URL.createObjectURL(blob)
       r.audio = new Audio(r.url)

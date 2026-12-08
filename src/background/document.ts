@@ -26,7 +26,7 @@ type ConfigureCommand = Extract<PlaybackCommand, { type: 'cmd/configure' }>
 
 /** The settings the offscreen document uses, as its cmd/configure. */
 function configureCommand(s: Settings): ConfigureCommand {
-  return { type: 'cmd/configure', baseUrl: s.baseUrl, voice: s.voice, speed: s.speed, muted: s.muted }
+  return { type: 'cmd/configure', baseUrl: s.baseUrl, model: s.model, voice: s.voice, speed: s.speed, muted: s.muted }
 }
 
 /**

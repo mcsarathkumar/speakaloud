@@ -268,6 +268,18 @@ describe('PlaybackController', () => {
     expect(h.synth.callsFor('s3').map((c) => c.voice)).toEqual(['Hadley'])
   })
 
+  test('resynthesize (another model): audio prepared ahead is made again, the current sentence is left', async () => {
+    const h = setup()
+    h.c.read(makeItems([0, 0, 0, 0, 0]))
+    h.synth.resolve('s1')
+    await h.reach('s0')
+    const old2 = h.synth.callsFor('s2')[0]!
+    h.c.resynthesize()
+    expect(old2.signal.aborted).toBe(true)
+    expect(h.synth.texts()).toEqual(['s0', 's1', 's2', 's1', 's2'])
+    expect(h.player.plays).toHaveLength(1)
+  })
+
   test('synth rejecting item 2 with SynthError origin-blocked -> error, no retry, item 3 never played', async () => {
     const h = setup()
     h.c.read(makeItems([0, 0, 0, 0, 0]))

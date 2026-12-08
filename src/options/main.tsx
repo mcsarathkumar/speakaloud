@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import { OllamaClient, SynthError } from '../ollama/client'
 import { DEFAULT_SETTINGS, isLocalBaseUrl, validateBaseUrl, type ThemeSetting } from '../shared/settings'
 import { HealthBanner } from '../ui/HealthBanner'
+import { ModelSelect } from '../ui/ModelSelect'
 import { useAppearance, useHealth, useSettings } from '../ui/hooks'
 import { currentPlatform } from '../ui/platform'
 import { SpeedSlider } from '../ui/SpeedSlider'
@@ -27,13 +28,15 @@ type PitchAudio = HTMLAudioElement & { preservesPitch: boolean }
 function Options() {
   const [settings, update] = useSettings()
   useAppearance(settings ?? DEFAULT_SETTINGS)
-  const [health, recheck] = useHealth(settings?.baseUrl)
+  const [health, recheck] = useHealth(settings?.baseUrl, settings?.model)
   const [draft, setDraft] = useState('')
   const [urlError, setUrlError] = useState<string | null>(null)
   const [testStatus, setTestStatus] = useState<string | null>(null)
   const [shortcutsFailed, setShortcutsFailed] = useState(false)
   const audioRef = useRef<HTMLAudioElement>(null)
   const objectUrl = useRef<string | null>(null)
+  /** The model just picked here, until its voices arrive. */
+  const picked = useRef<string | null>(null)
 
   // The field follows the stored address (initial load, or a change made elsewhere).
   useEffect(() => {
@@ -45,6 +48,16 @@ function Options() {
     objectUrl.current = null
   }
   useEffect(() => releaseAudio, [])
+
+  // A voice the newly picked model lacks gives way to its default (or first) one. Only after picking a model: a saved
+  // voice is otherwise never changed behind the user's back.
+  useEffect(() => {
+    if (!health?.ok || health.model !== picked.current || !settings) return
+    picked.current = null
+    if (health.voices.length && !health.voices.includes(settings.voice)) {
+      update({ voice: health.voices.includes('default') ? 'default' : health.voices[0]! })
+    }
+  }, [health])
 
   if (!settings) return <main class="options"><p>Loading…</p></main>
 
@@ -67,7 +80,7 @@ function Options() {
     releaseAudio()
     setTestStatus('Synthesizing…')
     try {
-      const blob = await new OllamaClient(settings.baseUrl).synthesize(SAMPLE, settings.voice)
+      const blob = await new OllamaClient(settings.baseUrl, undefined, settings.model).synthesize(SAMPLE, settings.voice)
       const url = URL.createObjectURL(blob)
       objectUrl.current = url
       audio.src = url
@@ -146,6 +159,16 @@ function Options() {
 
       <section aria-labelledby="voice-h">
         <h2 id="voice-h">Voice and speed</h2>
+        {health?.ok && (
+          <ModelSelect
+            models={health.models}
+            value={health.model}
+            onChange={(model) => {
+              picked.current = model
+              update({ model })
+            }}
+          />
+        )}
         <div class="row">
           <VoiceSelect
             voices={health?.ok ? health.voices : []}

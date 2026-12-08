@@ -95,7 +95,7 @@ describe('HealthBanner', () => {
   const failing = (kind: ErrorKind, message = `msg for ${kind}`): Health => ({ ok: false, error: { kind, message } })
 
   it('renders nothing when healthy', () => {
-    mount(<HealthBanner health={{ ok: true, voices: ['alba'] }} platform="mac" onRetry={() => {}} />)
+    mount(<HealthBanner health={{ ok: true, voices: ['alba'], models: ['phonon:latest'], model: 'phonon:latest' }} platform="mac" onRetry={() => {}} />)
     expect(root.innerHTML).toBe('')
   })
 
