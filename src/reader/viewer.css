@@ -76,6 +76,11 @@ html { overflow-y: scroll; }
 .pdf-notice[data-notice-kind='loading'] { border-style: dashed; }
 .pdf-notice[data-notice-kind='loading'] .rd-card__message { font-weight: 400; color: var(--os-text-muted); }
 .pdf-notice-detail, .pdf-notice-debug { color: var(--os-text-muted); }
+.pdf-notice-password { display: flex; flex-wrap: wrap; gap: 8px; }
+.pdf-notice-password input {
+  font: inherit; color: var(--os-text); background: var(--os-surface-raised);
+  border: 1px solid var(--os-border); border-radius: var(--os-radius-sm); padding: 6px 10px; min-width: 0;
+}
 .rd-error, .rd-card--health { border-left: 4px solid var(--os-danger); }
 .rd-card--health .health-banner { display: flex; flex-direction: column; gap: var(--os-space-2); }
 .rd-card--health .health-banner p { margin: 0; }

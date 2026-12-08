@@ -77,3 +77,14 @@ test('the side panel and the toolbar menu open the reader, and reuse its tab', a
   await expect.poll(() => reader.evaluate(() => document.visibilityState)).toBe('visible')
   expect(h.context.pages()).toHaveLength(count)
 })
+
+test('a password-protected PDF chosen on the home page asks for its password', async () => {
+  h = await launchWithExtension()
+  const page = await h.context.newPage()
+  await page.goto(home())
+  const buffer = readFileSync(path.resolve(import.meta.dirname, '../fixtures/locked.pdf'))
+  await page.locator('input[type="file"]').setInputFiles({ name: 'locked.pdf', mimeType: 'application/pdf', buffer })
+  await page.getByLabel('Password').fill('secret')
+  await page.getByLabel('Password').press('Enter')
+  await expect(page.locator('.textLayer')).toContainText('Secret text.')
+})

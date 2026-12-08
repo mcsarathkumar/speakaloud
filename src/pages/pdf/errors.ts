@@ -11,7 +11,6 @@ export type LoadErrorKind =
   | 'file-access' // "Allow access to file URLs" is off
   | 'file-permission' // the toggle is on but the file:///* host permission is not granted
   | 'file-unreadable' // both are fine, the file itself could not be read
-  | 'password'
   | 'invalid'
   | 'network'
   | 'other'
@@ -39,9 +38,6 @@ export function parseSrc(src: string | null): URL | null {
  */
 export function describeLoadError(err: unknown, src: URL, extensionId: string, fileAccess?: FileAccess): LoadError {
   const name = err instanceof Error ? err.name : ''
-  if (name === 'PasswordException') {
-    return { kind: 'password', message: 'This PDF is password-protected. Password-protected PDFs are not supported yet.' }
-  }
   if (name === 'InvalidPDFException') {
     return { kind: 'invalid', message: 'This file is not a valid PDF, or it is damaged.' }
   }

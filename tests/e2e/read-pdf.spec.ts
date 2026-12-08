@@ -144,14 +144,31 @@ test.describe('PDFs the viewer cannot read', () => {
     expect(errors).toEqual([])
   })
 
-  test('a file that is not a PDF and a password-protected PDF show clear errors', async () => {
+  test('a file that is not a PDF shows a clear error', async () => {
     h = await launchWithExtension()
     const bad = await openViewer(h.pageUrl('not-a-pdf.pdf'))
     await expect(bad.page.locator('.pdf-notice[data-notice-kind="invalid"]')).toContainText('not a valid PDF')
-    const locked = await openViewer(h.pageUrl('locked.pdf'))
-    await expect(locked.page.locator('.pdf-notice[data-notice-kind="password"]')).toContainText('password-protected')
-    expect([...bad.errors, ...locked.errors]).toEqual([])
+    expect(bad.errors).toEqual([])
     expect(h.mock.calls).toEqual([])
+  })
+
+  test('a password-protected PDF asks for the password, then opens and is read', async () => {
+    h = await launchWithExtension()
+    const { page, errors } = await openViewer(h.pageUrl('locked.pdf'))
+    const card = page.locator('.pdf-notice[data-notice-kind="password"]')
+    await expect(card).toContainText('password-protected')
+    const field = card.getByLabel('Password')
+    await expect(field).toBeFocused()
+    await field.fill('wrong')
+    await field.press('Enter')
+    await expect(card).toContainText('not right')
+    await expect(field).toHaveValue('')
+    await field.fill('secret')
+    await card.getByRole('button', { name: 'Open' }).click()
+    await expect(card).toHaveCount(0)
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe('Secret text.')
+    expect(errors).toEqual([])
   })
 })
 

@@ -7,7 +7,7 @@ import '../../ui/kit/tokens.css'
 import '../../ui/kit/components.css'
 import '../../reader/reader.css'
 import '../../reader/viewer.css'
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
+import { getDocument, GlobalWorkerOptions, PasswordResponses, type PDFDocumentProxy } from 'pdfjs-dist'
 // oxlint-disable-next-line import/default -- Vite's ?url import is the file's address
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom } from './errors'
@@ -51,7 +51,7 @@ async function followBrowserZoom(tabId: number, pages: PdfPages): Promise<void> 
 const pagesEl = document.getElementById('pages')!
 
 /** Opens the file of ?book= (from the reader's home page) or the address of ?src=. */
-async function open({ tabId, follow, setTitle }: OpenContext): Promise<{ view: ReaderView } | { problem: Notice }> {
+async function open({ tabId, follow, setTitle, askPassword }: OpenContext): Promise<{ view: ReaderView } | { problem: Notice }> {
   const params = new URLSearchParams(location.search)
   const bookId = params.get('book')
   const book = bookId ? await openBook(bookId) : null
@@ -67,7 +67,12 @@ async function open({ tabId, follow, setTitle }: OpenContext): Promise<{ view: R
   let doc: PDFDocumentProxy
   try {
     const data = book ? new Uint8Array(await book.data.arrayBuffer()) : await loadBytes(src!)
-    doc = await getDocument({ data, useWasm: false, wasmUrl: chrome.runtime.getURL('pdfjs-wasm/') }).promise
+    const task = getDocument({ data, useWasm: false, wasmUrl: chrome.runtime.getURL('pdfjs-wasm/') })
+    // PDF.js decrypts the file itself and asks until the password opens it.
+    task.onPassword = (use: (password: string) => void, reason: number) => {
+      void askPassword(reason === PasswordResponses.INCORRECT_PASSWORD).then(use)
+    }
+    doc = await task.promise
   } catch (err) {
     const problem: Notice = src
       ? await loadErrorNoticeOrFallback(err, src, chromeNoticeDeps(chrome, () => location.reload()))

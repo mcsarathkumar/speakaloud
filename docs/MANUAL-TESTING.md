@@ -124,6 +124,7 @@ Use your own files. Open each from the reader's home page.
 | 78 | **Old Word:** open a real `.doc` made by Word. Press Play. | The text is there in order, tables as rows; no field codes or stray symbols. |
 | 80 | **OpenDocument and Rich Text:** open a `.odt` (from LibreOffice or Google Docs) and a `.rtf`, each with headings, a list and a table. | Headings make the contents; lists and tables show; the text is read once. |
 | 81 | **PowerPoint:** open a real `.pptx` with speaker notes and a hidden slide. Press Play; use the contents and the slide field. Open an old `.ppt`. | One section per shown slide, title first, notes after it under **Notes**; the hidden slide is absent. The `.ppt` gets a message to save as `.pptx`. |
+| 82 | **Passwords:** open a PDF saved with a password, give a wrong one, then the right one; close the tab and open it again. Then open a `.docx`, `.pptx` and `.odt` saved with a password by Word, PowerPoint or LibreOffice. | The PDF asks, says a wrong password is not right, then opens and reads; it asks again the next time. Chrome should not offer to save the password. Each of the other files says "This file has a password. Save a copy without one, then open that." |
 
 ## What to report
 

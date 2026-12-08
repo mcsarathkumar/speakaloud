@@ -5,7 +5,7 @@
 //                  page 2 has one paragraph.
 //   scanned.pdf    1 page of graphics and an image only: no text layer.
 //   fax.pdf        1 page with one black square stored as a fax (CCITT G4) image, as in scanned books.
-//   locked.pdf     encrypted with a user password (standard security handler, revision 2): PDF.js asks for it.
+//   locked.pdf     encrypted with the user password "secret" (standard security handler, revision 2): PDF.js asks for it.
 //   not-a-pdf.pdf  a plain text file with a .pdf name.
 //   many-pages.pdf 20 pages of one short paragraph each (canvas memory cap).
 //   100%.pdf       text.pdf under a name with a raw "%" (not a valid percent-escape).
@@ -230,13 +230,15 @@ function lockedPdf() {
   const key = md5(padded('secret'), O, p, id).subarray(0, 5)
   const U = rc4(key, PAD)
   const hex = (b) => `<${b.toString('hex')}>`
+  // Each object is encrypted with its own key, from the file's key and the object's number.
+  const objectKey = (n) => md5(key, Buffer.from([n, 0, 0, 0, 0])).subarray(0, key.length + 5)
   return pdf(
     [
       '<< /Type /Catalog /Pages 2 0 R >>',
       '<< /Type /Pages /Kids [4 0 R] /Count 1 >>',
       FONT,
       page(5),
-      stream(textStream([[720, 'Secret text.']])), // not encrypted: the document never opens without the password
+      stream(rc4(objectKey(5), Buffer.from(textStream([[720, 'Secret text.']]), 'latin1')).toString('latin1')),
       `<< /Filter /Standard /V 1 /R 2 /O ${hex(O)} /U ${hex(U)} /P ${P} >>`,
     ],
     `/Encrypt 6 0 R /ID [${hex(id)} ${hex(id)}] `,

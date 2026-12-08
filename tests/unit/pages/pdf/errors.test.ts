@@ -69,11 +69,7 @@ describe('describeLoadError', () => {
       'XHR failed (status 0)',
     )
   })
-  it('reports password-protected and invalid PDFs clearly', () => {
-    expect(describeLoadError(named('PasswordException'), src('https://e.com/a.pdf'), 'abc')).toMatchObject({
-      kind: 'password',
-      message: expect.stringContaining('password'),
-    })
+  it('reports invalid PDFs clearly', () => {
     expect(describeLoadError(named('InvalidPDFException'), src('https://e.com/a.pdf'), 'abc')).toMatchObject({
       kind: 'invalid',
       message: expect.stringContaining('not a valid PDF'),

@@ -13,16 +13,20 @@ type Screen = Pick<ReaderShellProps, 'title' | 'tabId' | 'items' | 'notice' | 'l
   doc: ReaderView | null
 }
 
+const ASK_PASSWORD = 'This file is password-protected. Enter its password to open it.'
+const WRONG_PASSWORD = 'That password is not right. Try again.'
+
 const errorState = (s: Pick<Settings, 'voice' | 'speed'>, message: string): PlaybackState =>
   ({ status: 'error', index: 0, total: 0, voice: s.voice, speed: s.speed, error: { kind: 'no-text', message } })
 
 /** Opens `source` once and gives the shell's props, which follow the document as it opens. */
 export function useOpenDocument(source: ReaderSource): ReaderShellProps {
+  const loading = { kind: 'loading', message: source.loading }
   const [screen, setScreen] = useState<Screen>(() => ({
     title: source.title,
     tabId: null,
     items: null,
-    notice: { kind: 'loading', message: source.loading },
+    notice: loading,
     localState: null,
     doc: null,
   }))
@@ -64,10 +68,18 @@ export function useOpenDocument(source: ReaderSource): ReaderShellProps {
       document.title = `${title} – openspeech_phonon`
       show({ title })
     }
+    const askPassword = (wrong: boolean): Promise<string> =>
+      new Promise((resolve) => {
+        const submit = (value: string): void => {
+          show({ notice: loading })
+          resolve(value)
+        }
+        show({ notice: { kind: 'password', message: wrong ? WRONG_PASSWORD : ASK_PASSWORD, password: { submit } } })
+      })
     const open = async (): Promise<void> => {
       const tabId = (await chrome.tabs.getCurrent().catch(() => undefined))?.id ?? null
       show({ tabId })
-      const opened = await source.open({ tabId, follow: reader.follow, setTitle })
+      const opened = await source.open({ tabId, follow: reader.follow, setTitle, askPassword })
       if ('problem' in opened) return show({ notice: opened.problem })
       view.current = opened.view
       show({ doc: opened.view })

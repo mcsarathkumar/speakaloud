@@ -37,6 +37,8 @@ export interface OpenContext {
   tabId: number | null
   follow: FollowScroll
   setTitle(title: string): void
+  /** Asks the user for the file's password; `wrong` after one that did not open it. */
+  askPassword(wrong: boolean): Promise<string>
 }
 
 export interface ReaderSource {

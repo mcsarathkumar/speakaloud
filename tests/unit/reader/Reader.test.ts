@@ -95,6 +95,32 @@ describe('a reader page', () => {
     expect(events).toEqual(['highlight:1:with-controls', 'reveal:1', 'read:1'])
   })
 
+  it('asks for a password, again after a wrong one, and goes on opening', async () => {
+    const given: string[] = []
+    await start(async ({ askPassword }) => {
+      given.push(await askPassword(false))
+      given.push(await askPassword(true))
+      return { view: view() }
+    })
+    const field = () => shell.querySelector<HTMLInputElement>('.pdf-notice input[type="password"]')
+    const enter = (value: string) =>
+      act(async () => {
+        field()!.value = value
+        field()!.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      })
+    await vi.waitFor(() => expect(field()).not.toBeNull())
+    expect(shell.textContent).toContain('password-protected')
+    expect(field()!.getAttribute('autocomplete')).toBe('off')
+    await enter('')
+    expect(given).toEqual([])
+    await enter('guess')
+    await vi.waitFor(() => expect(shell.textContent).toContain('not right'))
+    expect(field()!.value).toBe('')
+    await enter('secret')
+    await vi.waitFor(() => expect(field()).toBeNull())
+    expect(given).toEqual(['guess', 'secret'])
+  })
+
   it('says a file has no text, in the reader’s error state, and starts nothing', async () => {
     await chrome.storage.sync.set({ settings: { autoPlay: true } })
     await start(async () => ({ view: view({ items: [], places: [] }) }))

@@ -163,8 +163,8 @@ headings, which also make the **contents**; without headings there is no content
 | Markdown (`.md`, `.markdown`) | what the Markdown describes | code blocks are shown but not read; front matter; pictures kept beside the file (their description is shown) |
 | Text (`.txt`) | paragraphs at blank lines; a short line keeps its line break | |
 
-Old `.ppt` files cannot be read: save them as `.pptx`. A file with a password cannot be read. Like a book, these files
-are treated as untrusted.
+Old `.ppt` files cannot be read: save them as `.pptx`. Of files with a password, only PDFs can be opened; for the others,
+save a copy without one. Like a book, these files are treated as untrusted.
 
 ### Side panel
 
@@ -261,6 +261,8 @@ reloaded. Turning it on again needs the access: Chrome asks if you removed it.
   deleted or is not readable), with the technical reason in small print. The permission prompts themselves cannot be
   driven by the automated tests (Playwright cannot click Chrome's permission dialog), so they are covered by step 9 of
   the manual checklist ([docs/MANUAL-TESTING.md](docs/MANUAL-TESTING.md)) instead.
+- **Password-protected PDFs:** the viewer asks for the password and opens the file with it. The password is never saved
+  or sent anywhere, so you are asked again the next time.
 - **Scanned PDFs** have no text layer and are not read. There is no OCR in v1.
 
 ### Options page
