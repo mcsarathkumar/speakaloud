@@ -169,8 +169,7 @@ save a copy without one. Like a book, these files are treated as untrusted.
 ### Side panel
 
 - At the bottom, the player: mute, voice, previous paragraph and sentence, play/pause, next sentence and paragraph, and
-  speed. The sentence number is shown above it, and a thin line along its top shows how far the read is. A very narrow
-  panel leaves out the paragraph buttons.
+  speed. A thin line along its top shows how far the read is. A very narrow panel leaves out the paragraph buttons.
 - Above it, the list of sentences. Click one to jump there (while a read is loaded).
 - **Read selection** reads the text you selected. Play reads the whole page.
 - The gear opens the options page.
@@ -286,9 +285,8 @@ The PDF viewer is a themed reader. What is listed here is what exists.
 
 - **Header:** the file title and a **Settings** button (three dots) that opens the settings menu (below).
 - **Floating player:** a pill at the bottom of the window with, left to right: mute, voice, previous paragraph and
-  sentence, play/pause (it becomes **Retry** after an error), next sentence and paragraph, the speed (a plain number
-  such as `1.2`) and, in a wide window, the sentence number (`12/140`). Some narrow widths leave out the paragraph
-  buttons. While a read is loaded, a thin accent line along the
+  sentence, play/pause (it becomes **Retry** after an error), next sentence and paragraph and the speed (a plain number
+  such as `1.2`). Some narrow widths leave out the paragraph buttons. While a read is loaded, a thin accent line along the
   pill's top edge shows the reading progress (sentence n of total). Below 440 px of window width the pill switches to smaller controls.
 - **Voice:** opens a list of your Ollama voices with a search box, filter chips, favourites, recents and a preview
   (see "Choosing a voice" below).

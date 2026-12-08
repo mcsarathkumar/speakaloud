@@ -106,7 +106,6 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
       >
         {speedText}
       </button>
-      {at > 0 ? <span class="rd-pill__count" aria-hidden="true">{at}/{total}</span> : null}
       <span class="rd-sr-only" role="status" aria-live="polite">{announce}</span>
       <VoiceMenu open={menu === 'voice'} onClose={() => setMenu(null)} anchor={voiceBtn} avoid={pill} voices={p.voices} voice={p.voice} onVoice={p.onVoice}
         baseUrl={p.baseUrl} model={p.model} reading={status === 'playing' || status === 'loading'} onPause={() => p.onCommand({ type: 'cmd/pause' })} />
