@@ -4,7 +4,7 @@
 name: release
 on:
   push:
-    branches: [main, feat/releases] # TRIAL
+    branches: [main]
 concurrency:
   group: release
   cancel-in-progress: false
@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      PUBLISH: true # TRIAL
+      PUBLISH: ${{ github.ref == 'refs/heads/main' }}
     steps:
       # The tip of the branch, not the pushed commit: an earlier run may have added its release commit since.
       - uses: actions/checkout@v5
@@ -58,8 +58,6 @@ jobs:
 
       - run: npm run check
 
-      - run: exit 1 # TRIAL
-
       - name: Browser tests
         if: steps.version.outputs.release == 'true'
         run: |
@@ -69,7 +67,10 @@ jobs:
 
       - name: Package
         if: steps.version.outputs.release == 'true'
-        run: npm run package
+        run: |
+          npm run package
+          # These look at the built extension, so npm run check, before the build, skipped them.
+          npx vitest run tests/unit/package-zip.test.ts tests/unit/third-party-notices.test.ts
 
       - name: Commit the version, tag it and push both
         if: env.PUBLISH == 'true' && steps.version.outputs.release == 'true'
