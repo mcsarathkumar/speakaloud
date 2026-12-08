@@ -128,7 +128,7 @@ function makeCommands() {
 function makeAction() {
   const action = {
     badgeText: '',
-    title: 'openspeech_phonon',
+    title: 'SpeakAloud',
     calls: [] as string[],
     onClicked: new FakeEvent<(tab: { id?: number; url?: string }) => unknown>(),
     setBadgeText: async ({ text }: { text: string }) => {

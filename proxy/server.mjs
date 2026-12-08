@@ -135,7 +135,7 @@ export function createProxy(options = {}) {
         res.writeHead(200, {
           'Content-Type': hit.contentType,
           'Content-Length': hit.bytes,
-          'X-OpenSpeech-Cache': 'hit',
+          'X-SpeakAloud-Cache': 'hit',
         })
         const f = createReadStream(hit.file)
         f.on('error', () => res.destroy())
@@ -189,10 +189,10 @@ export function createProxy(options = {}) {
           if (!HOP_BY_HOP.has(k) && !k.startsWith('access-control-')) rh[k] = v
         }
         let writer = null
-        if (bypassed) rh['x-openspeech-cache'] = 'bypass'
+        if (bypassed) rh['x-speakaloud-cache'] = 'bypass'
         if (key && ur.statusCode === 200) {
           writer = cache.beginWrite(key, ur.headers['content-type'] || 'audio/wav')
-          rh['x-openspeech-cache'] = 'miss'
+          rh['x-speakaloud-cache'] = 'miss'
           ur.on('data', (c) => writer.write(c))
         }
         const vary = res.getHeader('Vary')
@@ -320,7 +320,7 @@ async function main() {
     ? 'any chrome-extension://*'
     : values['allow-extension'].map((id) => `chrome-extension://${id}`).join(', ')
   const cacheInfo = values['cache-dir'] ? `cache ${values['cache-dir']} (max ${values['cache-max-mb']} MB)` : 'cache off'
-  process.stdout.write(`openspeech proxy http://${values.host}:${port} -> ${values.upstream} | allowed: ${allowed} | ${cacheInfo}\n`)
+  process.stdout.write(`speakaloud proxy http://${values.host}:${port} -> ${values.upstream} | allowed: ${allowed} | ${cacheInfo}\n`)
   const stop = () => proxy.close().then(() => process.exit(0))
   process.on('SIGINT', stop)
   process.on('SIGTERM', stop)

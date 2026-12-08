@@ -54,7 +54,7 @@ function runPackage(args: string[]) {
 }
 
 function fixtureDist(): { dist: string; out: string } {
-  tmp = mkdtempSync(path.join(tmpdir(), 'openspeech-pkg-'))
+  tmp = mkdtempSync(path.join(tmpdir(), 'speakaloud-pkg-'))
   const dist = path.join(tmp, 'dist')
   mkdirSync(path.join(dist, 'src/popup'), { recursive: true })
   mkdirSync(path.join(dist, 'licenses'), { recursive: true })
@@ -76,7 +76,7 @@ describe('scripts/package.mjs', () => {
     const { dist, out } = fixtureDist()
     const r = runPackage(['--dist', dist, '--out-dir', out])
     expect(r.status, r.stderr).toBe(0)
-    const zipPath = path.join(out, `openspeech_phonon-${VERSION}.zip`)
+    const zipPath = path.join(out, `speakaloud-${VERSION}.zip`)
     expect(r.stdout).toContain(zipPath)
     const entries = readZip(readFileSync(zipPath))
     expect([...entries.keys()]).toEqual(['a.js', 'b.js', 'licenses/x-LICENSE.txt', 'manifest.json', 'src/popup/index.html'])
@@ -87,13 +87,13 @@ describe('scripts/package.mjs', () => {
   it('is deterministic: two runs write identical bytes', () => {
     const { dist, out } = fixtureDist()
     expect(runPackage(['--dist', dist, '--out-dir', out]).status).toBe(0)
-    const first = readFileSync(path.join(out, `openspeech_phonon-${VERSION}.zip`))
+    const first = readFileSync(path.join(out, `speakaloud-${VERSION}.zip`))
     expect(runPackage(['--dist', dist, '--out-dir', out]).status).toBe(0)
-    expect(readFileSync(path.join(out, `openspeech_phonon-${VERSION}.zip`))).toEqual(first)
+    expect(readFileSync(path.join(out, `speakaloud-${VERSION}.zip`))).toEqual(first)
   })
 
   it('fails with a clear message when the dist dir has no manifest', () => {
-    tmp = mkdtempSync(path.join(tmpdir(), 'openspeech-pkg-'))
+    tmp = mkdtempSync(path.join(tmpdir(), 'speakaloud-pkg-'))
     const r = runPackage(['--dist', path.join(tmp, 'nothing'), '--out-dir', path.join(tmp, 'release')])
     expect(r.status).not.toBe(0)
     expect(r.stderr).toMatch(/manifest\.json.*npm run build/)
@@ -103,7 +103,7 @@ describe('scripts/package.mjs', () => {
   it.skipIf(spawnSync('unzip', ['-v']).status !== 0)('writes an archive the system unzip accepts', () => {
     const { dist, out } = fixtureDist()
     expect(runPackage(['--dist', dist, '--out-dir', out]).status).toBe(0)
-    const t = spawnSync('unzip', ['-t', path.join(out, `openspeech_phonon-${VERSION}.zip`)], { encoding: 'utf8' })
+    const t = spawnSync('unzip', ['-t', path.join(out, `speakaloud-${VERSION}.zip`)], { encoding: 'utf8' })
     expect(t.status, t.stdout + t.stderr).toBe(0)
     expect(t.stdout).toContain('No errors detected')
   })
@@ -112,10 +112,10 @@ describe('scripts/package.mjs', () => {
 // Packages the real build; skipped when dist/ has not been built (run `npm run build` first).
 describe.skipIf(!existsSync(path.join(DIST, 'manifest.json')))('packaging the built dist/', () => {
   it('has the manifest and licenses at the root and no source maps or secrets', () => {
-    tmp = mkdtempSync(path.join(tmpdir(), 'openspeech-pkg-'))
+    tmp = mkdtempSync(path.join(tmpdir(), 'speakaloud-pkg-'))
     const r = runPackage(['--out-dir', tmp])
     expect(r.status, r.stderr).toBe(0)
-    const entries = readZip(readFileSync(path.join(tmp, `openspeech_phonon-${VERSION}.zip`)))
+    const entries = readZip(readFileSync(path.join(tmp, `speakaloud-${VERSION}.zip`)))
     const names = [...entries.keys()]
     expect(names).toContain('manifest.json')
     expect(names).toContain('THIRD_PARTY_NOTICES.txt')

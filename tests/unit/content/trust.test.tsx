@@ -19,9 +19,9 @@ let sent: { type: string }[]
 let top: number
 
 const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms))
-const root = () => document.querySelector('openspeech-overlay')!.shadowRoot!
+const root = () => document.querySelector('speakaloud-overlay')!.shadowRoot!
 const el = (label: string) => root().querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!
-const barButton = () => document.querySelector('openspeech-listen')!.shadowRoot!.querySelector('button')!
+const barButton = () => document.querySelector('speakaloud-listen')!.shadowRoot!.querySelector('button')!
 const paraButton = () => root().querySelector<HTMLButtonElement>('.os-para-play')!
 const state = (status: PlaybackStatus, total = 3) =>
   ({ type: 'evt/state', state: { status, index: 0, total, voice: 'v', speed: 1 }, sourceTabId: 1 }) as const
@@ -89,12 +89,12 @@ describe('untrusted events', () => {
   it('rail Close', async () => {
     await playing()
     el('Close').click()
-    expect(document.querySelector('openspeech-overlay')).not.toBeNull()
+    expect(document.querySelector('speakaloud-overlay')).not.toBeNull()
     expect(sent).toEqual([])
     real.trust = true
     el('Close').click()
     expect(sent).toEqual([{ type: 'cmd/stop' }])
-    expect(document.querySelector('openspeech-overlay')).toBeNull()
+    expect(document.querySelector('speakaloud-overlay')).toBeNull()
   })
 
   it('the error message\'s Dismiss', async () => {
@@ -158,6 +158,6 @@ describe('untrusted events', () => {
     expect(el('Pause')).not.toBeNull()
     real.trust = true
     window.dispatchEvent(new Event('pagehide'))
-    expect(document.querySelector('openspeech-overlay')).toBeNull()
+    expect(document.querySelector('speakaloud-overlay')).toBeNull()
   })
 })

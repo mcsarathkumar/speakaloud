@@ -17,7 +17,7 @@ const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((r) =
 const grant = () => void perms().granted.add('<all_urls>')
 
 const SCRIPT = {
-  id: 'openspeech-all', js: [CONTENT_SCRIPT], matches: ['http://*/*', 'https://*/*'], runAt: 'document_idle', allFrames: false,
+  id: 'speakaloud-all', js: [CONTENT_SCRIPT], matches: ['http://*/*', 'https://*/*'], runAt: 'document_idle', allFrames: false,
 }
 
 beforeEach(() => {

@@ -1,4 +1,4 @@
-/* openspeech design tokens: original palette, system fonts only, no remote assets. */
+/* speakaloud design tokens: original palette, system fonts only, no remote assets. */
 @import './themes.css';
 
 /* plain :root is the fallback and equals dark */

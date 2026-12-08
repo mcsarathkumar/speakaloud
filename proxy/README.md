@@ -1,4 +1,4 @@
-# OpenSpeech local proxy (optional)
+# SpeakAloud local proxy (optional)
 
 Ollama answers requests whose `Origin` is a `chrome-extension://...` origin with
 `403` unless you start it with `OLLAMA_ORIGINS`. This tiny zero-dependency Node
@@ -17,7 +17,7 @@ Options: `--port 11435`, `--upstream http://127.0.0.1:11434`, `--host 127.0.0.1`
 Multiple `--allow-extension` flags are allowed. Needs Node 18.3 or later (`util.parseArgs`; tested on 18.19 and 24.19).
 
 **Extension ID:** open `chrome://extensions`, enable Developer mode, and copy the
-32-letter ID shown on the OpenSpeech card.
+32-letter ID shown on the SpeakAloud card.
 
 **Extension setting:** set the Base URL to `http://127.0.0.1:11435` in the options page.
 
@@ -46,11 +46,11 @@ and `Cookie` are not forwarded.
 
 With `--cache-dir`, successful `POST /v1/audio/speech` responses are stored as
 `<sha256(model\nvoice\ninput)>.wav` plus a small `.json`, and replayed with
-`X-OpenSpeech-Cache: hit` (misses say `miss`). Only bodies with exactly the
+`X-SpeakAloud-Cache: hit` (misses say `miss`). Only bodies with exactly the
 fields `model`, `voice` and `input` (strings; no newline in model/voice) are
 cacheable; any other speech request (extra fields such as `speed` or
 `response_format`, invalid JSON, other types) is forwarded untouched with
-`X-OpenSpeech-Cache: bypass` and never stored. Without a cache dir the header is
+`X-SpeakAloud-Cache: bypass` and never stored. Without a cache dir the header is
 absent. Only complete `200` responses are stored: truncated, non-200 and
 client-aborted responses leave nothing behind. The directory is created if
 missing; a path that is a file is refused. When the total would exceed

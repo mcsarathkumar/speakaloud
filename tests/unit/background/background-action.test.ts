@@ -82,7 +82,7 @@ describe('chrome.action.onClicked', () => {
   })
 
   it('is the same handler the e2e hook calls', async () => {
-    ;(globalThis as unknown as { __openspeech: Hook }).__openspeech.onActionClicked({ id: 4, url: 'https://x.test/' })
+    ;(globalThis as unknown as { __speakaloud: Hook }).__speakaloud.onActionClicked({ id: 4, url: 'https://x.test/' })
     await flush()
     expect(open).toHaveBeenCalledWith({ tabId: 4 })
     expect(sendMessage).toHaveBeenCalledWith(4, { type: 'content/show' })
@@ -105,6 +105,6 @@ describe('all-sites mode', () => {
     await c.storage.local.set({ allSites: true })
     ;(c.runtime.onInstalled as unknown as { dispatch(d: object): void }).dispatch({ reason: 'update' })
     await flush()
-    expect((await c.scripting.getRegisteredContentScripts()).map((s) => s.id)).toEqual(['openspeech-all'])
+    expect((await c.scripting.getRegisteredContentScripts()).map((s) => s.id)).toEqual(['speakaloud-all'])
   })
 })

@@ -147,7 +147,7 @@ describe('SettingsMenu', () => {
     mount()
     const a = control('Help and feedback') as HTMLAnchorElement
     expect(a.tagName).toBe('A')
-    expect(HELP_URL).toBe('https://github.com/mcsarathkumar/openspeech_phonon/issues')
+    expect(HELP_URL).toBe('https://github.com/mcsarathkumar/speakaloud/issues')
     expect(a.getAttribute('href')).toBe(HELP_URL)
     expect(a.getAttribute('target')).toBe('_blank')
     expect(a.getAttribute('rel')).toContain('noopener')

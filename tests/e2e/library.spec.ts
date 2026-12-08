@@ -72,7 +72,7 @@ test('the side panel and the toolbar menu open the reader, and reuse its tab', a
   await panel.bringToFront()
   const count = h.context.pages().length
   await h.sw.evaluate(() =>
-    (globalThis as unknown as { __openspeech: { onContextMenuClicked(i: object): Promise<void> } }).__openspeech.onContextMenuClicked({ menuItemId: 'open-reader' }),
+    (globalThis as unknown as { __speakaloud: { onContextMenuClicked(i: object): Promise<void> } }).__speakaloud.onContextMenuClicked({ menuItemId: 'open-reader' }),
   )
   await expect.poll(() => reader.evaluate(() => document.visibilityState)).toBe('visible')
   expect(h.context.pages()).toHaveLength(count)

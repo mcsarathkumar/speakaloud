@@ -11,8 +11,8 @@ import { createContentHandler, mayShowByItself } from './handler'
 import { createOverlay, type Overlay } from './host'
 import { isTrusted } from './is-trusted'
 
-const FLAG = '__openspeechContent'
-const RETIRE = '__openspeechRetire'
+const FLAG = '__speakaloudContent'
+const RETIRE = '__speakaloudRetire'
 const g = globalThis as { [FLAG]?: unknown; [RETIRE]?: () => void }
 
 function alive(): boolean {

@@ -71,7 +71,7 @@ beforeEach(async () => {
   await import('../../../src/background/index')
 })
 
-const hook = () => (globalThis as unknown as { __openspeech: Hook }).__openspeech
+const hook = () => (globalThis as unknown as { __speakaloud: Hook }).__speakaloud
 const flush = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)) }
 const extracts = () => tabSent.filter((t) => t.msg.type === 'content/extract').map((t) => [t.tabId, t.msg.mode])
 const commands = () => sent.filter((m) => m.type !== 'cmd/get-snapshot' && m.type !== 'cmd/configure')

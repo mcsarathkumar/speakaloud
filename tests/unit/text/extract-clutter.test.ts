@@ -71,9 +71,9 @@ describe('skipped and hidden inline elements', () => {
   })
 })
 
-describe('our own on-page hosts (openspeech-*)', () => {
+describe('our own on-page hosts (speakaloud-*)', () => {
   it.each([undefined, { skipClutter: false }])('are never read and never split a sentence (%j)', (opts) => {
-    const body = '<openspeech-bar><p>Listen to this.</p></openspeech-bar><p>Before <openspeech-x>no</openspeech-x>after.</p>'
+    const body = '<speakaloud-bar><p>Listen to this.</p></speakaloud-bar><p>Before <speakaloud-x>no</speakaloud-x>after.</p>'
     expect(read(body, opts)).toEqual(['Before after.'])
     expect(selectAll(opts)).toEqual(['Before after.'])
   })

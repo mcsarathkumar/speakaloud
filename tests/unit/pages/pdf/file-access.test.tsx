@@ -283,7 +283,7 @@ const button = () =>
 describe('viewer: "Allow access to local files"', () => {
   it('shows the permission message, the button and the technical detail', async () => {
     await mount(await loadErrorNotice(fileErr(), SRC, deps({ allowed: true, granted: false })))
-    expect(root.textContent).toContain('openspeech_phonon needs permission to read local files.')
+    expect(root.textContent).toContain('SpeakAloud needs permission to read local files.')
     expect(root.textContent).not.toContain('Allow access to file URLs')
     expect(button()).toBeTruthy()
     expect(root.querySelector('small')?.textContent).toContain('XHR failed (status 0)')

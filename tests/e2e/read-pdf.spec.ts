@@ -197,7 +197,7 @@ test.describe('viewer robustness', () => {
     h = await launchWithExtension()
     const { page, errors } = await openViewer(h.pageUrl('100%.pdf'))
     await expect(mainButton(page)).toBeEnabled({ timeout: 5000 })
-    await expect(page).toHaveTitle('100%.pdf – openspeech_phonon')
+    await expect(page).toHaveTitle('100%.pdf – SpeakAloud')
     await mainButton(page).click()
     await expect.poll(() => h.mock.calls[0]?.input, { timeout: 5000 }).toBe(TEXT_PDF[0])
     expect(errors).toEqual([])
@@ -207,7 +207,7 @@ test.describe('viewer robustness', () => {
     h = await launchWithExtension()
     const { page, errors } = await openViewer(h.pageUrl('caf%E9.pdf')) // not served: 404
     await expect(page.locator('.pdf-notice[data-notice-kind="network"]')).toBeVisible({ timeout: 5000 })
-    await expect(page).toHaveTitle('caf%E9.pdf – openspeech_phonon')
+    await expect(page).toHaveTitle('caf%E9.pdf – SpeakAloud')
     await expect(page.getByText('Opening the PDF…')).toHaveCount(0)
     expect(errors).toEqual([])
   })
@@ -481,7 +481,7 @@ test.describe('reader shell: the pill\'s popovers', () => {
     await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
     await expect
       .poll(() => evalInOffscreen(h.context, () =>
-        (window as unknown as { __openspeech: { audioState(): { playbackRate: number } } }).__openspeech.audioState().playbackRate))
+        (window as unknown as { __speakaloud: { audioState(): { playbackRate: number } } }).__speakaloud.audioState().playbackRate))
       .toBe(1.5)
     expect(errors).toEqual([])
   })

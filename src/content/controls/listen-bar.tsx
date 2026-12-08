@@ -1,5 +1,5 @@
 // "Listen · N min" under the page's title: in the page's flow, so it covers nothing, inside its own shadow host
-// (<openspeech-listen>, never read: extraction skips openspeech-* elements).
+// (<speakaloud-listen>, never read: extraction skips speakaloud-* elements).
 import { render } from 'preact'
 import { estimateSeconds, wordsRemaining } from '../../shared/reading-math'
 import type { PlaybackStatus } from '../../shared/types'
@@ -9,7 +9,7 @@ import { applyTheme, type Appearance } from '../../ui/kit/theme'
 import { byUser } from '../by-user'
 import css from '../overlay.css?inline'
 
-const HOST = 'openspeech-listen'
+const HOST = 'speakaloud-listen'
 
 /** The page's first h1, when `page` reads it. */
 export function listenTitle(doc: Document, page: ReaderDoc | null): Element | null {

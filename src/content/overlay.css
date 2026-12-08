@@ -1,11 +1,11 @@
 /* The on-page layer, inside its shadow root. Sizes are in px only: rem would follow the page's root font size.
    !important on :host so that no page rule on the host element (opacity, transform, display…) wins over the reset.
-   Shared by the two hosts: the layer's <openspeech-overlay> and the listening bar's <openspeech-listen>. */
+   Shared by the two hosts: the layer's <speakaloud-overlay> and the listening bar's <speakaloud-listen>. */
 @import '../ui/kit/themes.css';
 
 :host { all: initial !important; }
 /* The one host in the page's flow: its own line, so it covers nothing. */
-:host(openspeech-listen) { display: block !important; clear: both !important; margin: 10px 0 14px !important; }
+:host(speakaloud-listen) { display: block !important; clear: both !important; margin: 10px 0 14px !important; }
 
 .os-root {
   --os-surface: #ffffff;
@@ -179,5 +179,5 @@ button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; 
 }
 @media print {
   .os-root { display: none; }
-  :host(openspeech-listen) { display: none !important; }
+  :host(speakaloud-listen) { display: none !important; }
 }

@@ -9,6 +9,10 @@ const m = (typeof resolve === 'function' ? resolve({ mode: 'test', command: 'bui
 }
 
 describe('manifest', () => {
+  test('is named SpeakAloud', () => {
+    expect(m.name).toBe('SpeakAloud')
+    expect(pkg.name).toBe('speakaloud')
+  })
   test("takes its version from package.json, as Chrome accepts it", () => {
     expect(m.version).toBe(pkg.version)
     expect(m.version).toMatch(/^\d+\.\d+\.\d+$/)

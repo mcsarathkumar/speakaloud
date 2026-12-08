@@ -111,7 +111,7 @@ function Options() {
 
   return (
     <main class="options">
-      <h1>openspeech_phonon settings</h1>
+      <h1>SpeakAloud settings</h1>
 
       <section aria-labelledby="look-h">
         <h2 id="look-h">Appearance</h2>

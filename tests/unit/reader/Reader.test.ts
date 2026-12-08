@@ -84,7 +84,7 @@ describe('a reader page', () => {
     await act(async () => {})
     expect(open).toHaveBeenCalledTimes(1)
     expect(events[0]).toBe('open:3:true')
-    expect(document.title).toBe('My file – openspeech_phonon')
+    expect(document.title).toBe('My file – SpeakAloud')
   })
 
   it('restores the last place under the header controls, and Auto-Play starts from it', async () => {

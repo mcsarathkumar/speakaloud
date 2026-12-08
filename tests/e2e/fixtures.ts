@@ -1,5 +1,5 @@
 // Playwright harness: launches Chrome with the built extension (dist/, run `npm run e2e` or
-// `npx vite build` first) against a mock Ollama (launchWithExtension) or a real one (launchWithOllama). Set OPENSPEECH_CHROME to a Chrome/Chromium binary
+// `npx vite build` first) against a mock Ollama (launchWithExtension) or a real one (launchWithOllama). Set SPEAKALOUD_CHROME to a Chrome/Chromium binary
 // when Playwright's own chromium is not installed (e.g. a cached Chrome for Testing).
 import { createReadStream, existsSync, statSync } from 'node:fs'
 import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
@@ -75,7 +75,7 @@ async function launchCore(baseUrl: string, launchOptions: LaunchOptions = extens
   let setSettings: (p: Partial<Settings>) => Promise<void>
   try {
     fixtures = await serveFixtures()
-    userDataDir = await mkdtemp(path.join(tmpdir(), 'openspeech-e2e-'))
+    userDataDir = await mkdtemp(path.join(tmpdir(), 'speakaloud-e2e-'))
     context = await chromium.launchPersistentContext(userDataDir, launchOptions)
     const ctx = context
     sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent('serviceworker'))
@@ -121,7 +121,7 @@ export interface PatchedExtension {
  * the extension path pointing at it. Used where a permission prompt would be needed: Playwright cannot click one.
  */
 async function patchedExtension(patch: PatchedExtension, launchOptions: LaunchOptions): Promise<{ dir: string; launchOptions: LaunchOptions }> {
-  const dir = await mkdtemp(path.join(tmpdir(), 'openspeech-ext-'))
+  const dir = await mkdtemp(path.join(tmpdir(), 'speakaloud-ext-'))
   try {
     await cp(EXTENSION_PATH, dir, { recursive: true })
     const file = path.join(dir, 'manifest.json')

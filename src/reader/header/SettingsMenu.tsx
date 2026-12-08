@@ -9,7 +9,7 @@ import { ColorSwatches, Popover, Segmented, Toggle } from '../../ui/kit/componen
 import { Icon, type IconName } from '../../ui/kit/icons'
 import type { ThemeSetting } from '../../ui/kit/theme'
 
-export const HELP_URL = 'https://github.com/mcsarathkumar/openspeech_phonon/issues'
+export const HELP_URL = 'https://github.com/mcsarathkumar/speakaloud/issues'
 
 const THEMES: { value: ThemeSetting; label: string; icon: IconName }[] = [
   { value: 'system', label: 'System', icon: 'monitor' },

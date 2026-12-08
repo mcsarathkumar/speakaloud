@@ -222,7 +222,7 @@ function rc4(key, data) {
 }
 
 function lockedPdf() {
-  const id = md5(Buffer.from('openspeech_phonon locked fixture'))
+  const id = md5(Buffer.from('SpeakAloud locked fixture'))
   const P = -44 // print, copy etc. off; any value works for the fixture
   const O = rc4(md5(padded('owner')).subarray(0, 5), padded('secret'))
   const p = Buffer.alloc(4)

@@ -8,9 +8,9 @@ let shown: string | undefined
 
 function defaultTitle(): string {
   try {
-    return chrome.runtime.getManifest?.().action?.default_title ?? 'openspeech_phonon'
+    return chrome.runtime.getManifest?.().action?.default_title ?? 'SpeakAloud'
   } catch {
-    return 'openspeech_phonon'
+    return 'SpeakAloud'
   }
 }
 

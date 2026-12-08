@@ -23,7 +23,7 @@ const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms))
 const state = (status: PlaybackState['status'], total = 4): PlaybackEvent =>
   ({ type: 'evt/state', state: { status, index: 0, total, voice: 'v', speed: 1 }, sourceTabId: 1 })
 const para = (n: number) => document.querySelectorAll('p')[n]!
-const root = () => document.querySelector('openspeech-overlay')!.shadowRoot!
+const root = () => document.querySelector('speakaloud-overlay')!.shadowRoot!
 const hover = () => root().querySelectorAll('[data-os-band="hover"]')
 const move = (target: Element, p: { x: number; y: number }) =>
   target.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, composed: true, clientX: p.x, clientY: p.y }))
@@ -41,7 +41,7 @@ const clickGamma = async (init?: MouseEventInit, target: Element = para(0)) => {
 
 beforeEach(async () => {
   fake.reset()
-  document.documentElement.querySelectorAll('openspeech-overlay, openspeech-listen').forEach((e) => e.remove())
+  document.documentElement.querySelectorAll('speakaloud-overlay, speakaloud-listen').forEach((e) => e.remove())
   document.body.innerHTML = PAGE
   document.getSelection()!.removeAllRanges()
   stubLayout()

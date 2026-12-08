@@ -25,6 +25,6 @@ export function writeThirdPartyNotices(o: { root: string; outDir: string; packag
   }
   writeFileSync(
     path.join(o.outDir, 'THIRD_PARTY_NOTICES.txt'),
-    'openspeech_phonon bundles the following third-party software.\n\n' + sections.join('\n'),
+    'SpeakAloud bundles the following third-party software.\n\n' + sections.join('\n'),
   )
 }

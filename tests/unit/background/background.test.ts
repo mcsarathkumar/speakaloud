@@ -419,12 +419,12 @@ describe('tab/read', () => {
     dispatch({ type: 'tab/read', tabId: 7, mode: 'page' })
     await flush()
     expect(badge().badgeText).toBe('!')
-    expect(badge().title).toBe('openspeech_phonon: This page cannot be read.')
+    expect(badge().title).toBe('SpeakAloud: This page cannot be read.')
     offscreenOpen = true
     dispatch({ type: 'evt/state', state: { status: 'loading', index: 0, total: 3, voice: 'v', speed: 1 }, sourceTabId: 7 })
     await flush()
     expect(badge().badgeText).toBe('')
-    expect(badge().title).toBe('openspeech_phonon')
+    expect(badge().title).toBe('SpeakAloud')
   })
 
   it('broadcasts the same error when the content script does not answer', async () => {
@@ -760,11 +760,11 @@ describe('error badge', () => {
     dispatch({ type: 'evt/state', state: state('error', { kind: 'origin-blocked', message: 'Ollama rejected the extension origin (HTTP 403).' }), sourceTabId: 7 })
     await flush()
     expect(badge().badgeText).toBe('!')
-    expect(badge().title).toBe('openspeech_phonon: Ollama rejected the extension origin (HTTP 403).')
+    expect(badge().title).toBe('SpeakAloud: Ollama rejected the extension origin (HTTP 403).')
     dispatch({ type: 'evt/state', state: state('playing'), sourceTabId: 7 })
     await flush()
     expect(badge().badgeText).toBe('')
-    expect(badge().title).toBe('openspeech_phonon')
+    expect(badge().title).toBe('SpeakAloud')
   })
 
   it('does not touch the badge again for every sentence once it is clear', async () => {

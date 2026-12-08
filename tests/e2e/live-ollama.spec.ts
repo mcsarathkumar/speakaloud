@@ -1,5 +1,5 @@
 // Live end-to-end checks against a REAL Ollama with the phonon model (no mock). Opt-in and slow-ish (~2 min):
-//   OPENSPEECH_CHROME=... npm run e2e:live          (OLLAMA_URL overrides http://localhost:11434)
+//   SPEAKALOUD_CHROME=... npm run e2e:live          (OLLAMA_URL overrides http://localhost:11434)
 // Ollama must accept chrome-extension:// origins (OLLAMA_ORIGINS), see the README. The extension ID is random per
 // run, so OLLAMA_ORIGINS must be "chrome-extension://*" (or the proxy must allow any extension) for this to pass.
 import { expect, test, type Page } from '@playwright/test'
@@ -43,7 +43,7 @@ const sentences = (p: Page) => p.evaluate(() => (window as unknown as { __senten
 const snapshot = (p: Page) => p.evaluate(() => chrome.runtime.sendMessage({ type: 'cmd/get-snapshot' })) as Promise<Snapshot>
 const audioState = () =>
   evalInOffscreen(h!.context, () =>
-    (window as unknown as { __openspeech: { audioState(): AudioState } }).__openspeech.audioState())
+    (window as unknown as { __speakaloud: { audioState(): AudioState } }).__speakaloud.audioState())
 const hasOffscreen = () =>
   h!.sw.evaluate(async () =>
     (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0)

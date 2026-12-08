@@ -18,7 +18,7 @@ const PAGE = `<article><h1>Title</h1><p>${words(449)}</p></article>` // 450 word
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms))
 const state = (status: PlaybackState['status'], total = 2): PlaybackEvent =>
   ({ type: 'evt/state', state: { status, index: 0, total, voice: 'v', speed: 1 }, sourceTabId: 1 })
-const bar = () => document.querySelector('openspeech-listen')
+const bar = () => document.querySelector('speakaloud-listen')
 const button = () => bar()!.shadowRoot!.querySelector('button')!
 const build = vi.fn(() => {
   const d = extractPage(document)
@@ -37,7 +37,7 @@ async function mount(markup = PAGE): Promise<void> {
 beforeEach(() => {
   fake.reset()
   build.mockClear()
-  document.documentElement.querySelectorAll('openspeech-overlay, openspeech-listen').forEach((e) => e.remove())
+  document.documentElement.querySelectorAll('speakaloud-overlay, speakaloud-listen').forEach((e) => e.remove())
 })
 afterEach(() => overlay.destroy())
 
@@ -47,7 +47,7 @@ describe('the listening bar', () => {
     expect(bar()!.previousElementSibling).toBe(document.querySelector('h1'))
     expect(button().textContent).toBe('Listen · 3 min')
     expect(sent).toEqual([])
-    expect(document.querySelectorAll('openspeech-listen')).toHaveLength(1)
+    expect(document.querySelectorAll('speakaloud-listen')).toHaveLength(1)
   })
 
   it('follows the saved speed, and says at least 1 min', async () => {
@@ -163,7 +163,7 @@ describe('the listening bar', () => {
 
   it('is not shown at all where the layout would put it below the start of the text', async () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const top = this.localName === 'openspeech-listen' ? 900 : this.localName === 'p' ? 100 : 40
+      const top = this.localName === 'speakaloud-listen' ? 900 : this.localName === 'p' ? 100 : 40
       return { top, bottom: top + 30, height: 30, left: 0, right: 600, width: 600 } as DOMRect
     })
     await mount('<p>Breadcrumb.</p><h1>Title</h1><p>Body.</p>')
@@ -173,7 +173,7 @@ describe('the listening bar', () => {
 
   it('stays when only text above the title is higher than it', async () => {
     vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const top = this.id === 'crumb' ? 10 : this.localName === 'openspeech-listen' ? 90 : 140
+      const top = this.id === 'crumb' ? 10 : this.localName === 'speakaloud-listen' ? 90 : 140
       return { top, bottom: top + 30, height: 30, left: 0, right: 600, width: 600 } as DOMRect
     })
     await mount('<p id="crumb">Breadcrumb.</p><h1>Title</h1><p>Body.</p>')

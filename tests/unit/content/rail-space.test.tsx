@@ -16,7 +16,7 @@ const WIDE = window.innerWidth
 const PAGE = `<h1>Title</h1><p>${'word '.repeat(11)}word.</p>`
 
 const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms))
-const root = () => document.querySelector('openspeech-overlay')!.shadowRoot!
+const root = () => document.querySelector('speakaloud-overlay')!.shadowRoot!
 const rail = () => root().querySelector('[role="toolbar"]')
 const toggle = () => root().querySelector<HTMLButtonElement>('.os-rail-toggle')
 const resize = async (width: number) => {
@@ -27,7 +27,7 @@ const resize = async (width: number) => {
 
 beforeEach(async () => {
   fake.reset()
-  document.documentElement.querySelectorAll('openspeech-overlay, openspeech-listen').forEach((e) => e.remove())
+  document.documentElement.querySelectorAll('speakaloud-overlay, speakaloud-listen').forEach((e) => e.remove())
   document.body.innerHTML = PAGE
   stubLayout()
   sent = []

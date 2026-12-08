@@ -9,9 +9,9 @@ const fake = installChromeFake()
 let overlay: Overlay
 
 const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms))
-const root = () => document.querySelector('openspeech-overlay')!.shadowRoot!
+const root = () => document.querySelector('speakaloud-overlay')!.shadowRoot!
 const rail = () => root().querySelector('[role="toolbar"]')
-const bar = () => document.querySelector('openspeech-listen')
+const bar = () => document.querySelector('speakaloud-listen')
 const para = () => root().querySelector('.os-para-play')
 const hover = async () => {
   document.querySelector('p')!.dispatchEvent(
@@ -97,6 +97,6 @@ describe('per-site switches', () => {
     overlay.destroy()
     await saveSite(location.origin, { sidePlayer: false })
     await tick()
-    expect(document.querySelector('openspeech-overlay')).toBeNull()
+    expect(document.querySelector('speakaloud-overlay')).toBeNull()
   })
 })

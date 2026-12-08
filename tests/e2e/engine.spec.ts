@@ -28,8 +28,8 @@ const sendCmd = (page: Page, msg: object) =>
   page.evaluate((m) => chrome.runtime.sendMessage(m), msg) as Promise<unknown>
 const getSnapshot = (page: Page) => sendCmd(page, { type: 'cmd/get-snapshot' }) as Promise<Snapshot>
 const ensureOffscreen = () =>
-  h.sw.evaluate(() => (globalThis as unknown as { __openspeech: { ensureOffscreen(): Promise<boolean> } })
-    .__openspeech.ensureOffscreen())
+  h.sw.evaluate(() => (globalThis as unknown as { __speakaloud: { ensureOffscreen(): Promise<boolean> } })
+    .__speakaloud.ensureOffscreen())
 const hasOffscreen = () =>
   h.sw.evaluate(async () =>
     (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0)
@@ -39,7 +39,7 @@ type AudioState = {
 }
 const audioState = () =>
   evalInOffscreen(h.context, () =>
-    (window as unknown as { __openspeech: { audioState(): AudioState } }).__openspeech.audioState())
+    (window as unknown as { __speakaloud: { audioState(): AudioState } }).__speakaloud.audioState())
 
 test.describe('AudioEngine in the offscreen document', () => {
   test('plays at the given rate with preservesPitch, resolves started/ended, setRate mid-play, stop aborts', async () => {
@@ -56,7 +56,7 @@ test.describe('AudioEngine in the offscreen document', () => {
         setRate(r: number): void
         stop(): void
       }
-      const E = (window as unknown as { __openspeech: { AudioEngine: new () => Engine } }).__openspeech.AudioEngine
+      const E = (window as unknown as { __speakaloud: { AudioEngine: new () => Engine } }).__speakaloud.AudioEngine
       const toBlob = (b64: string) =>
         new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: 'audio/wav' })
       const within = <T>(p: Promise<T>, ms: number) =>

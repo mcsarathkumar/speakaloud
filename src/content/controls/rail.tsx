@@ -27,7 +27,7 @@ export function Rail(p: RailProps): JSX.Element {
   const busy = p.status === 'loading' || p.status === 'playing'
   const speed = `${Math.round(p.speed * 100) / 100}×`
   return (
-    <div class="os-rail" role="toolbar" aria-label="openspeech reader" aria-orientation="vertical">
+    <div class="os-rail" role="toolbar" aria-label="speakaloud reader" aria-orientation="vertical">
       <span class="os-rail__main" data-busy={p.status === 'loading'}>
         <IconButton icon={busy ? 'pause' : 'play'} label={busy ? 'Pause' : 'Play'} variant="accent" onClick={byUser(p.onToggle)} />
       </span>

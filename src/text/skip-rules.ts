@@ -23,8 +23,8 @@ function isHidden(el: Element): boolean {
   return cs?.display === 'none' || cs?.visibility === 'hidden'
 }
 
-/** Our own on-page hosts (<openspeech-…>): never read, whatever the settings. */
-export const isOwnHost = (el: Element) => el.localName.startsWith('openspeech-')
+/** Our own on-page hosts (<speakaloud-…>): never read, whatever the settings. */
+export const isOwnHost = (el: Element) => el.localName.startsWith('speakaloud-')
 
 /** Never read: page furniture, hidden elements and our own hosts. */
 export const isBaseSkipped = (el: Element): boolean => isOwnHost(el) || el.matches(BASE_SKIP) || isHidden(el)

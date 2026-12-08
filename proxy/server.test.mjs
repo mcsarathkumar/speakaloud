@@ -347,8 +347,8 @@ test('cache: same request twice hits upstream once; different voice/model go ups
   const px = await startProxy({ upstream: up.url, cacheDir: dir })
   const a = await post(px.port, speech())
   const b = await post(px.port, speech())
-  assert.equal(a.headers['x-openspeech-cache'], 'miss')
-  assert.equal(b.headers['x-openspeech-cache'], 'hit')
+  assert.equal(a.headers['x-speakaloud-cache'], 'miss')
+  assert.equal(b.headers['x-speakaloud-cache'], 'hit')
   assert.deepEqual(a.body, b.body)
   assert.equal(b.headers['content-type'], 'audio/wav')
   assert.equal(up.seen.length, 1)
@@ -362,11 +362,11 @@ test('cache: same request twice hits upstream once; different voice/model go ups
   assert.equal(files.filter((f) => f.includes('.tmp-')).length, 0)
 })
 
-test('cache off: no X-OpenSpeech-Cache header', async () => {
+test('cache off: no X-SpeakAloud-Cache header', async () => {
   const up = await startUpstream()
   const px = await startProxy({ upstream: up.url })
   const r = await post(px.port, speech())
-  assert.equal(r.headers['x-openspeech-cache'], undefined)
+  assert.equal(r.headers['x-speakaloud-cache'], undefined)
 })
 
 /** The client must see an error (reset/aborted), never a clean short 200. */
@@ -392,7 +392,7 @@ test('truncated upstream response is not cached; later request goes upstream aga
   await new Promise((r) => setTimeout(r, 150))
   assert.deepEqual(await cacheFiles(dir), [])
   const second = await post(px.port, speech())
-  assert.equal(second.headers['x-openspeech-cache'], 'miss')
+  assert.equal(second.headers['x-speakaloud-cache'], 'miss')
   assert.equal(up.seen.length, 2)
   assert.equal((await cacheFiles(dir)).filter((f) => f.endsWith('.wav')).length, 1)
 })
@@ -476,8 +476,8 @@ test('cache eviction deletes the OLDEST entry (by mtime), not the first written'
   let total = 0
   for (const f of files) total += (await stat(path.join(dir, f))).size
   assert.ok(total <= 1024 * 1024, `total ${total} exceeds cap`)
-  assert.equal((await post(px.port, speech({ voice: 'v1' }))).headers['x-openspeech-cache'], 'hit')
-  assert.equal((await post(px.port, speech({ voice: 'v3' }))).headers['x-openspeech-cache'], 'hit')
+  assert.equal((await post(px.port, speech({ voice: 'v1' }))).headers['x-speakaloud-cache'], 'hit')
+  assert.equal((await post(px.port, speech({ voice: 'v3' }))).headers['x-speakaloud-cache'], 'hit')
 })
 
 // ---------- cache key safety ----------
@@ -499,8 +499,8 @@ async function bypassSetup(handler) {
 
 test('keyed fields only: cached (miss then hit)', async () => {
   const { up, px } = await bypassSetup()
-  assert.equal((await post(px.port, speech())).headers['x-openspeech-cache'], 'miss')
-  assert.equal((await post(px.port, speech())).headers['x-openspeech-cache'], 'hit')
+  assert.equal((await post(px.port, speech())).headers['x-speakaloud-cache'], 'miss')
+  assert.equal((await post(px.port, speech())).headers['x-speakaloud-cache'], 'hit')
   assert.equal(up.seen.length, 1)
 })
 
@@ -510,7 +510,7 @@ test('same body plus speed: 2 is not served from cache and gets the upstream 400
   const before = await cacheFiles(dir)
   const r = await post(px.port, speech({ speed: 2 }))
   assert.equal(r.status, 400)
-  assert.equal(r.headers['x-openspeech-cache'], 'bypass')
+  assert.equal(r.headers['x-speakaloud-cache'], 'bypass')
   assert.equal(up.seen.length, 2)
   assert.deepEqual(await cacheFiles(dir), before)
 })
@@ -521,13 +521,13 @@ test('extra keys (response_format, speed: 1) bypass and are never written to the
     for (let i = 0; i < 2; i++) {
       const r = await post(px.port, speech(extra))
       assert.equal(r.status, 200)
-      assert.equal(r.headers['x-openspeech-cache'], 'bypass')
+      assert.equal(r.headers['x-speakaloud-cache'], 'bypass')
     }
   }
   assert.equal(up.seen.length, 6)
   assert.deepEqual(await cacheFiles(dir), [])
   // a keyed-only request after bypasses is still a normal miss (nothing poisoned)
-  assert.equal((await post(px.port, speech())).headers['x-openspeech-cache'], 'miss')
+  assert.equal((await post(px.port, speech())).headers['x-speakaloud-cache'], 'miss')
 })
 
 test('non-string model/voice/input and non-object bodies bypass the cache', async () => {
@@ -543,7 +543,7 @@ test('non-string model/voice/input and non-object bodies bypass the cache', asyn
   ]
   for (const b of bodies) {
     const r = await post(px.port, JSON.stringify(b))
-    assert.equal(r.headers['x-openspeech-cache'], 'bypass', JSON.stringify(b))
+    assert.equal(r.headers['x-speakaloud-cache'], 'bypass', JSON.stringify(b))
   }
   assert.equal(up.seen.length, bodies.length)
   assert.deepEqual(await cacheFiles(dir), [])
@@ -552,7 +552,7 @@ test('non-string model/voice/input and non-object bodies bypass the cache', asyn
 test('invalid JSON bypasses the cache and is forwarded unchanged', async () => {
   const { dir, up, px } = await bypassSetup()
   const r = await post(px.port, '{not json')
-  assert.equal(r.headers['x-openspeech-cache'], 'bypass')
+  assert.equal(r.headers['x-speakaloud-cache'], 'bypass')
   assert.equal(up.seen[0].body.toString(), '{not json')
   assert.deepEqual(await cacheFiles(dir), [])
 })
@@ -561,8 +561,8 @@ test('newline-ambiguous model/voice do not collide', async () => {
   const { dir, up, px } = await bypassSetup()
   const a = await post(px.port, JSON.stringify({ model: 'phonon', voice: 'Freya\nhi', input: '' }))
   const b = await post(px.port, JSON.stringify({ model: 'phonon\nFreya', voice: 'hi', input: '' }))
-  assert.equal(a.headers['x-openspeech-cache'], 'bypass')
-  assert.equal(b.headers['x-openspeech-cache'], 'bypass')
+  assert.equal(a.headers['x-speakaloud-cache'], 'bypass')
+  assert.equal(b.headers['x-speakaloud-cache'], 'bypass')
   assert.notDeepEqual(a.body, b.body)
   assert.equal(up.seen.length, 2)
   assert.deepEqual(await cacheFiles(dir), [])
@@ -570,10 +570,10 @@ test('newline-ambiguous model/voice do not collide', async () => {
 
 test('bypass header is absent for non-speech routes and when the cache is off', async () => {
   const { px } = await bypassSetup()
-  assert.equal((await req(px.port, { path: '/api/tags' })).headers['x-openspeech-cache'], undefined)
+  assert.equal((await req(px.port, { path: '/api/tags' })).headers['x-speakaloud-cache'], undefined)
   const up = await startUpstream()
   const off = await startProxy({ upstream: up.url })
-  assert.equal((await post(off.port, speech({ speed: 2 }))).headers['x-openspeech-cache'], undefined)
+  assert.equal((await post(off.port, speech({ speed: 2 }))).headers['x-speakaloud-cache'], undefined)
 })
 
 test('cache survives a proxy restart', async () => {
@@ -581,11 +581,11 @@ test('cache survives a proxy restart', async () => {
   const up = await startUpstream()
   const p1 = createProxy({ port: 0, upstream: up.url, allowExtensions: [ID], cacheDir: dir, quiet: true })
   const { port: port1 } = await p1.listen()
-  assert.equal((await post(port1, speech())).headers['x-openspeech-cache'], 'miss')
+  assert.equal((await post(port1, speech())).headers['x-speakaloud-cache'], 'miss')
   await p1.close()
   const px = await startProxy({ upstream: up.url, cacheDir: dir })
   const r = await post(px.port, speech())
-  assert.equal(r.headers['x-openspeech-cache'], 'hit')
+  assert.equal(r.headers['x-speakaloud-cache'], 'hit')
   assert.equal(up.seen.length, 1)
 })
 
@@ -660,7 +660,7 @@ test('CLI: started through a symlinked path, it still starts (macOS /tmp is a sy
     child.stdout.once('data', (d) => { clearTimeout(t); resolve(d.toString()) })
     child.once('exit', (code) => { clearTimeout(t); reject(new Error(`exited ${code} without starting`)) })
   })
-  assert.match(banner, /openspeech proxy http:\/\/127\.0\.0\.1:\d+/)
+  assert.match(banner, /speakaloud proxy http:\/\/127\.0\.0\.1:\d+/)
   child.kill('SIGTERM')
   await new Promise((r) => child.once('exit', r))
 })
@@ -670,7 +670,7 @@ test('cache: the directory it creates is 0700 and cached files are 0600', { skip
   const up = await startUpstream()
   const px = await startProxy({ upstream: up.url, cacheDir: dir })
   const r = await post(px.port, speech())
-  assert.equal(r.headers['x-openspeech-cache'], 'miss')
+  assert.equal(r.headers['x-speakaloud-cache'], 'miss')
   assert.equal((await stat(dir)).mode & 0o777, 0o700)
   const files = await cacheFiles(dir)
   assert.equal(files.length, 2)

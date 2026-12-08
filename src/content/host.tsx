@@ -1,5 +1,5 @@
 // The on-page layer of a web page: sentence band, word box, follow-scroll, the control rail, hover tint,
-// click-to-jump, paragraph play and the reader view, all inside the shadow root of one <openspeech-overlay> appended to
+// click-to-jump, paragraph play and the reader view, all inside the shadow root of one <speakaloud-overlay> appended to
 // <html>, and the listening bar under the title. It knows its tab's read from the events the worker relays; it changes no setting and
 // no element of the page.
 import { render } from 'preact'

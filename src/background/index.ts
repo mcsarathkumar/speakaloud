@@ -87,7 +87,7 @@ watchAllSites()
 
 // Read-only hook for the e2e harness (tests/e2e): the worker global is unreachable from web pages. Playwright cannot
 // press extension shortcuts, click the toolbar button or click context-menu items, so the tests call the same handlers through it.
-;(globalThis as { __openspeech?: unknown }).__openspeech = {
+;(globalThis as { __speakaloud?: unknown }).__speakaloud = {
   ensureOffscreen,
   hasOffscreen,
   readSnapshot,

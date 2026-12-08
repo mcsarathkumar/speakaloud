@@ -47,7 +47,7 @@ const speedChip = (panel: Page) => panel.locator('.rd-pill button[aria-label^="S
 type AudioState = { playbackRate: number; paused: boolean; currentTime: number; state: { status: string; voice: string; speed: number; error?: { kind: string } } }
 const audioState = () =>
   evalInOffscreen(h.context, () =>
-    (window as unknown as { __openspeech: { audioState(): AudioState } }).__openspeech.audioState())
+    (window as unknown as { __speakaloud: { audioState(): AudioState } }).__speakaloud.audioState())
 const storedSettings = () =>
   h.sw.evaluate(async () => (await chrome.storage.sync.get('settings')).settings as { baseUrl: string; voice: string; speed: number })
 const rejectedSpeech = () => h.mock.rejected.filter((p) => p === SPEECH).length

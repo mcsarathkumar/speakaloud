@@ -7,9 +7,9 @@ test.afterEach(async () => {
   await h?.close()
 })
 
-const rail = (page: Page) => page.getByRole('toolbar', { name: 'openspeech reader' })
-const bar = (page: Page) => page.locator('openspeech-listen')
-const layer = (page: Page) => page.locator('openspeech-overlay')
+const rail = (page: Page) => page.getByRole('toolbar', { name: 'speakaloud reader' })
+const bar = (page: Page) => page.locator('speakaloud-listen')
+const layer = (page: Page) => page.locator('speakaloud-overlay')
 const registered = () =>
   h.sw.evaluate(async () => (await chrome.scripting.getRegisteredContentScripts()).map((s) => s.id))
 const tabIdOf = (url: string) =>
@@ -29,7 +29,7 @@ test('by default the layer shows on long pages only; the site switches apply liv
   page.on('pageerror', (e) => errors.push(e))
   const url = h.pageUrl('long-article.html')
   await page.goto(url)
-  await expect.poll(registered).toEqual(['openspeech-all'])
+  await expect.poll(registered).toEqual(['speakaloud-all'])
 
   const panel = await panelFor(url)
   const every = panel.getByRole('switch', { name: /^Show on every site/ })

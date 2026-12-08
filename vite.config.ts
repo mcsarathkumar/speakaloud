@@ -18,7 +18,7 @@ import { writeThirdPartyNotices } from './scripts/third-party-notices'
 function contentScript(): Plugin {
   let outDir = 'dist'
   return {
-    name: 'openspeech:content-script',
+    name: 'speakaloud:content-script',
     apply: 'build',
     configResolved(c) {
       outDir = path.resolve(c.root, c.build.outDir)
@@ -48,7 +48,7 @@ function thirdPartyNotices(): Plugin {
   let root = '.'
   let outDir = 'dist'
   return {
-    name: 'openspeech:third-party-notices',
+    name: 'speakaloud:third-party-notices',
     apply: 'build',
     configResolved(c) {
       root = c.root
@@ -56,6 +56,8 @@ function thirdPartyNotices(): Plugin {
     },
     closeBundle() {
       writeThirdPartyNotices({ root, outDir })
+      // Our own license and the credit it requires travel with the built extension too.
+      for (const file of ['LICENSE', 'NOTICE']) copyFileSync(path.resolve(root, file), path.join(outDir, file))
     },
   }
 }
@@ -66,7 +68,7 @@ function pdfImageDecoders(): Plugin {
   let root = '.'
   let outDir = 'dist'
   return {
-    name: 'openspeech:pdf-image-decoders',
+    name: 'speakaloud:pdf-image-decoders',
     apply: 'build',
     configResolved(c) {
       root = c.root

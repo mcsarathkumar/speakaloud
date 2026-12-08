@@ -53,7 +53,7 @@ const scrollButton = (p: Page) => p.getByRole('button', { name: /scroll to liste
 const NO_AUDIO: Audio = { playbackRate: Number.NaN, muted: false, paused: true, currentTime: 0, state: { status: 'none', index: -1 } }
 /** The offscreen audio's state; NO_AUDIO while the offscreen document (or its script) is not there yet, for polls. */
 const audio = (): Promise<Audio> =>
-  evalInOffscreen(h.context, () => (window as unknown as { __openspeech?: { audioState(): Audio } }).__openspeech?.audioState() ?? null)
+  evalInOffscreen(h.context, () => (window as unknown as { __speakaloud?: { audioState(): Audio } }).__speakaloud?.audioState() ?? null)
     .then((a) => a ?? NO_AUDIO, () => NO_AUDIO)
 const settings = () => h.sw.evaluate(async () => ((await chrome.storage.sync.get('settings')).settings ?? {}) as { speed?: number; autoSpeed?: boolean; theme?: string; clickToListen?: boolean; skip?: { headers: boolean } })
 /** The first span of the sentence being read is (partly) visible below the sticky header. */

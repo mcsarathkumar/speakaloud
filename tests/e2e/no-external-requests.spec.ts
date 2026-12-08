@@ -50,7 +50,7 @@ test('a full read talks only to localhost, 127.0.0.1 and the extension itself', 
 
   // Create the offscreen document first so its traffic is recorded from the start.
   await h.sw.evaluate(() =>
-    (globalThis as unknown as { __openspeech: { ensureOffscreen(): Promise<boolean> } }).__openspeech.ensureOffscreen())
+    (globalThis as unknown as { __speakaloud: { ensureOffscreen(): Promise<boolean> } }).__speakaloud.ensureOffscreen())
   const page = await h.context.newPage()
   const url = h.pageUrl('article.html')
   await page.goto(url)

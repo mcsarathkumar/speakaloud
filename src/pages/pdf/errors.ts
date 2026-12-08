@@ -2,9 +2,9 @@
 
 export const NO_TEXT_MESSAGE = 'This PDF has no text layer. OCR is not supported yet.'
 export const FILE_ACCESS_HINT =
-  'To read PDFs saved on this computer, turn on "Allow access to file URLs" for openspeech_phonon in Chrome\'s extension settings, then reload this tab.'
+  'To read PDFs saved on this computer, turn on "Allow access to file URLs" for SpeakAloud in Chrome\'s extension settings, then reload this tab.'
 
-export const FILE_PERMISSION_MESSAGE = 'openspeech_phonon needs permission to read local files.'
+export const FILE_PERMISSION_MESSAGE = 'SpeakAloud needs permission to read local files.'
 export const FILE_UNREADABLE_MESSAGE = 'Could not read the file. It may have been moved, deleted or is not readable.'
 
 export type LoadErrorKind =

@@ -128,7 +128,7 @@ function watchedByWorker(): void {
 watchedByWorker()
 
 // Read-only hook for the e2e harness. The offscreen document is reachable only from the extension itself.
-;(globalThis as { __openspeech?: unknown }).__openspeech = {
+;(globalThis as { __speakaloud?: unknown }).__speakaloud = {
   AudioEngine,
   audioState: () => ({
     playbackRate: engine.audio.playbackRate,

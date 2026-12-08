@@ -1,8 +1,8 @@
-// The layer's elements: one <openspeech-overlay> (not yet in the page) with an open shadow root, its style, and the root
+// The layer's elements: one <speakaloud-overlay> (not yet in the page) with an open shadow root, its style, and the root
 // that the bands and the controls are drawn into.
 import css from './overlay.css?inline'
 
-const HOST = 'openspeech-overlay'
+const HOST = 'speakaloud-overlay'
 
 export function createLayerDom(doc: Document) {
   // A content script from before an extension reload leaves its (dead) host behind.

@@ -3,7 +3,7 @@ import pkg from './package.json' with { type: 'json' }
 
 export default defineManifest({
   manifest_version: 3,
-  name: 'openspeech_phonon',
+  name: 'SpeakAloud',
   version: pkg.version, // raised by the release workflow only
   description: 'Read webpages and PDFs aloud with your local Ollama phonon TTS model.',
   minimum_chrome_version: '116',
@@ -15,7 +15,7 @@ export default defineManifest({
   },
   // No default_popup: the click reaches action.onClicked (which grants activeTab) and opens the side panel.
   action: {
-    default_title: 'openspeech_phonon',
+    default_title: 'SpeakAloud',
     default_icon: {
       '16': 'icons/icon-16.png',
       '32': 'icons/icon-32.png',

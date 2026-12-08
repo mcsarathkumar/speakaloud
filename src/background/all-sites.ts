@@ -4,7 +4,7 @@
 import { ALL_URLS, loadAllSites, onAllSitesChanged, saveAllSites } from '../shared/site-settings'
 import { CONTENT_SCRIPT } from './tabs'
 
-export const ALL_SITES_ID = 'openspeech-all'
+export const ALL_SITES_ID = 'speakaloud-all'
 const MATCHES = ['http://*/*', 'https://*/*']
 
 async function sync(): Promise<void> {
@@ -25,7 +25,7 @@ async function sync(): Promise<void> {
 let queue: Promise<void> = Promise.resolve()
 
 function enqueue(task: () => Promise<void>): Promise<void> {
-  queue = queue.then(task).catch((err: unknown) => console.warn('openspeech: all-sites mode', err))
+  queue = queue.then(task).catch((err: unknown) => console.warn('speakaloud: all-sites mode', err))
   return queue
 }
 

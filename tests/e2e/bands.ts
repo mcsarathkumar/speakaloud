@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 
 /** Runs in the page (self-contained: it is also installed there as source). Null with no reading band. */
 export function bandText(kind: 'reading' | 'word' = 'reading'): string | null {
-  const root = document.querySelector('openspeech-overlay')?.shadowRoot
+  const root = document.querySelector('speakaloud-overlay')?.shadowRoot
   const bands = [...(root?.querySelectorAll(`[data-os-band="${kind}"]`) ?? [])].map((b) => b.getBoundingClientRect())
   if (!bands.length) return null
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -36,7 +36,7 @@ export const highlightText = (page: Page) => page.evaluate(bandText, 'reading' a
 export const wordText = (page: Page) => page.evaluate(bandText, 'word' as const)
 /** The number of reading band boxes (0: nothing is highlighted). */
 export const highlightSize = (page: Page) =>
-  page.evaluate(() => document.querySelector('openspeech-overlay')?.shadowRoot?.querySelectorAll('[data-os-band="reading"]').length ?? 0)
+  page.evaluate(() => document.querySelector('speakaloud-overlay')?.shadowRoot?.querySelectorAll('[data-os-band="reading"]').length ?? 0)
 
 /** The same measure in the PDF viewer: the text layer's characters whose box centre lies inside a drawn band. */
 export function pdfBandText(page: Page, kind: 'reading' | 'word' = 'reading'): Promise<string> {

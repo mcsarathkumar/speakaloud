@@ -157,7 +157,7 @@ describe('SidePanel', () => {
       state: { ...st('error', 0, 0), error: { kind: 'no-text', message: 'This page cannot be read.' } },
     })
     expect(root().querySelector('.panel-error [role="alert"]')!.textContent).toBe(
-      'This page cannot be read. If it is a web page or a PDF, click the openspeech_phonon toolbar button on it first.',
+      'This page cannot be read. If it is a web page or a PDF, click the SpeakAloud toolbar button on it first.',
     )
   })
 

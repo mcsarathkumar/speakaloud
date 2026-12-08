@@ -36,7 +36,7 @@ async function open(): Promise<{ page: Page; errors: Error[] }> {
   await page.goto(url)
   await h.sw.evaluate(async (u) => {
     const tab = (await chrome.tabs.query({})).find((t) => t.url === u)!
-    const hook = (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech
+    const hook = (globalThis as unknown as { __speakaloud: { onActionClicked(t: object): void } }).__speakaloud
     hook.onActionClicked({ id: tab.id!, url: u })
   }, url)
   return { page, errors }
@@ -64,8 +64,8 @@ const readItems = () =>
     return snap?.items.map((i) => i.text)
   })
 const inputs = () => h.mock.calls.map((c) => c.input)
-const rail = (page: Page) => page.getByRole('toolbar', { name: 'openspeech reader' })
-const bar = (page: Page) => page.locator('openspeech-listen').getByRole('button')
+const rail = (page: Page) => page.getByRole('toolbar', { name: 'speakaloud reader' })
+const bar = (page: Page) => page.locator('speakaloud-listen').getByRole('button')
 const paragraphButton = (page: Page) => page.getByRole('button', { name: 'Play from this paragraph' })
 
 test('listening bar, click to jump, links left alone, paragraph play and close', async () => {
@@ -84,8 +84,8 @@ test('listening bar, click to jump, links left alone, paragraph play and close',
   await page.evaluate(() => {
     const press = (host: string, selector: string) =>
       document.querySelector(host)!.shadowRoot!.querySelector<HTMLElement>(selector)!.click()
-    press('openspeech-listen', 'button')
-    press('openspeech-overlay', 'button[aria-label="Play"]')
+    press('speakaloud-listen', 'button')
+    press('speakaloud-overlay', 'button[aria-label="Play"]')
   })
   await page.waitForTimeout(1000)
   expect(inputs()).toEqual([])
@@ -101,7 +101,7 @@ test('listening bar, click to jump, links left alone, paragraph play and close',
   expect(inputs()).not.toContain(ITEMS[8])
   const target = await pointOf(page, 'willow leaves')
   await page.mouse.move(target.x, target.y)
-  const tint = page.locator('openspeech-overlay [data-os-band="hover"]')
+  const tint = page.locator('speakaloud-overlay [data-os-band="hover"]')
   await expect.poll(() => tint.count()).toBeGreaterThan(0)
   await page.mouse.click(target.x, target.y)
   await expect.poll(inputs, { timeout: 5000 }).toContain(ITEMS[8])
@@ -131,8 +131,8 @@ test('listening bar, click to jump, links left alone, paragraph play and close',
 
   await rail(page).getByRole('button', { name: 'Close' }).click()
   await expect.poll(() => highlightSize(page)).toBe(0)
-  await expect(page.locator('openspeech-overlay')).toHaveCount(0)
-  await expect(page.locator('openspeech-listen')).toHaveCount(0)
+  await expect(page.locator('speakaloud-overlay')).toHaveCount(0)
+  await expect(page.locator('speakaloud-listen')).toHaveCount(0)
   await expect.poll(readItems).toBeUndefined()
 
   for (const input of inputs()) expect(input).not.toMatch(/\[\d\]|Wingspan|Invented|For the lamp|drawing of|\[edit/)
@@ -167,7 +167,7 @@ test('reader view: reads from a clicked sentence, keeps the page still and untou
     for (const type of ['keydown', 'keyup']) document.addEventListener(type, (e) => w.keys.push((e as KeyboardEvent).key))
   })
   const scrollY = () => page.evaluate(() => window.scrollY)
-  const markup = () => page.evaluate(() => [document.documentElement.getAttributeNames(), document.body.outerHTML.replace(/<openspeech-listen[^]*?<\/openspeech-listen>/, '')])
+  const markup = () => page.evaluate(() => [document.documentElement.getAttributeNames(), document.body.outerHTML.replace(/<speakaloud-listen[^]*?<\/speakaloud-listen>/, '')])
   const y = await scrollY()
   expect(y).toBe(220)
   const before = await markup()
@@ -223,7 +223,7 @@ test('reader view: reads from a clicked sentence, keeps the page still and untou
   // The page cannot work the view: neither its synthetic Esc nor its synthetic clicks.
   const synthesized = inputs().length
   await page.evaluate(() => {
-    const root = document.querySelector('openspeech-overlay')!.shadowRoot!
+    const root = document.querySelector('speakaloud-overlay')!.shadowRoot!
     root.querySelector('.os-reader')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }))
     root.querySelector<HTMLElement>('button[aria-label="Close reader view"]')!.click()
     root.querySelector<HTMLElement>('button[aria-label="Reader view"]')!.click()
@@ -260,7 +260,7 @@ test('a narrow window folds the rail into one button; a flex title row keeps its
   await page.addStyleTag({ content: '.page { padding: 8px !important } header { display: flex } .infobox { display: none }' })
   await h.sw.evaluate(async (u) => {
     const tab = (await chrome.tabs.query({})).find((t) => t.url === u)!
-    const hook = (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech
+    const hook = (globalThis as unknown as { __speakaloud: { onActionClicked(t: object): void } }).__speakaloud
     hook.onActionClicked({ id: tab.id!, url: u })
   }, url)
 
@@ -305,7 +305,7 @@ test('in a full-bleed grid the bar stays under the title, in its column', async 
   })
   await h.sw.evaluate(async (u) => {
     const tab = (await chrome.tabs.query({})).find((t) => t.url === u)!
-    const hook = (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech
+    const hook = (globalThis as unknown as { __speakaloud: { onActionClicked(t: object): void } }).__speakaloud
     hook.onActionClicked({ id: tab.id!, url: u })
   }, url)
   await expect(bar(page)).toBeVisible()

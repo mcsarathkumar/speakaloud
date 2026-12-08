@@ -110,11 +110,11 @@ describe('articleElements', () => {
     expect(articleElements(document)).toBeNull()
   })
 
-  it('is not influenced by our own openspeech-* elements', () => {
-    load(page(paragraphs('p')) + `<openspeech-bar><div>${paragraphs('p')}${paragraphs('p')}${paragraphs('p')}</div></openspeech-bar>`)
+  it('is not influenced by our own speakaloud-* elements', () => {
+    load(page(paragraphs('p')) + `<speakaloud-bar><div>${paragraphs('p')}${paragraphs('p')}${paragraphs('p')}</div></speakaloud-bar>`)
     const set = articleElements(document)!
     expect(set.has(document.querySelector('.col-a p')!)).toBe(true)
-    expect([...set].some((el) => el.closest('openspeech-bar'))).toBe(false)
+    expect([...set].some((el) => el.closest('speakaloud-bar'))).toBe(false)
   })
 })
 

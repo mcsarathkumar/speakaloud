@@ -15,7 +15,7 @@ afterEach(() => {
 })
 
 function fakeRoot(pkgs: Record<string, { version: string; license: string; text?: string }>): string {
-  tmp = mkdtempSync(path.join(tmpdir(), 'openspeech-notices-'))
+  tmp = mkdtempSync(path.join(tmpdir(), 'speakaloud-notices-'))
   for (const [name, p] of Object.entries(pkgs)) {
     const dir = path.join(tmp, 'node_modules', name)
     mkdirSync(dir, { recursive: true })
@@ -105,6 +105,11 @@ describe.skipIf(!existsSync(path.join(DIST, 'manifest.json')))('built dist/', ()
     expect(notices).toContain('License: ISC')
     expect(notices).toMatch(/preact \d+\.\d+\.\d+/)
     expect(notices).toContain('License: MIT')
+  })
+
+  it("ships SpeakAloud's own license and credit notice", () => {
+    expect(readFileSync(path.join(DIST, 'LICENSE'), 'utf8')).toContain('Apache License')
+    expect(readFileSync(path.join(DIST, 'NOTICE'), 'utf8')).toContain('https://github.com/mcsarathkumar/speakaloud')
   })
 
   it('exposes nothing to web pages: no web_accessible_resources in the manifest', () => {

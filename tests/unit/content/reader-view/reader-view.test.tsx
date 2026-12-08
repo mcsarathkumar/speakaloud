@@ -23,7 +23,7 @@ const PAGE = '<article><h1>Moth notes</h1><p>Alpha one. Alpha two.</p><h2>Habita
 
 const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms))
 const afterClick = () => wait(CLICK_DELAY_MS + 60)
-const host = () => document.querySelector('openspeech-overlay')!
+const host = () => document.querySelector('speakaloud-overlay')!
 const root = () => host().shadowRoot!
 const view = () => root().querySelector<HTMLElement>('.os-reader')
 const rail = (label: string) => root().querySelector<HTMLButtonElement>(`.os-rail button[aria-label="${label}"]`)!
@@ -32,7 +32,7 @@ const closeButton = () => root().querySelector<HTMLButtonElement>('button.os-rea
 const sentences = () => [...view()!.querySelectorAll<HTMLElement>('.os-reader__sentence')]
 const current = () => view()!.querySelector('[data-current]')
 const bands = () => root().querySelectorAll('[data-os-band]')
-const bar = () => document.querySelector('openspeech-listen')!.shadowRoot!.querySelector<HTMLElement>('.os-root')!
+const bar = () => document.querySelector('speakaloud-listen')!.shadowRoot!.querySelector<HTMLElement>('.os-root')!
 const state = (status: PlaybackStatus, total = 9) =>
   ({ type: 'evt/state', state: { status, index: 0, total, voice: 'v', speed: 1 }, sourceTabId: 1 }) as const
 const doc = (): ReaderDoc => extractPage(document) as ReaderDoc
@@ -62,7 +62,7 @@ const setScroll = (y: number) => Object.defineProperty(window, 'scrollY', { conf
 beforeEach(async () => {
   user.acting = true
   fake.reset()
-  document.documentElement.querySelectorAll('openspeech-overlay, openspeech-listen').forEach((e) => e.remove())
+  document.documentElement.querySelectorAll('speakaloud-overlay, speakaloud-listen').forEach((e) => e.remove())
   document.documentElement.lang = 'en'
   document.title = 'Moth notes - Site'
   document.body.innerHTML = PAGE
@@ -157,7 +157,7 @@ describe('the reader view', () => {
   it('goes with the layer', async () => {
     await open()
     rail('Close').click()
-    expect(document.querySelector('openspeech-overlay')).toBeNull()
+    expect(document.querySelector('speakaloud-overlay')).toBeNull()
     overlay.show()
     await wait()
     expect(view()).toBeNull()
@@ -441,7 +441,7 @@ describe('the page behind', () => {
     const seen = vi.fn()
     document.addEventListener('keydown', seen)
     host().remove() // a reloaded extension's new script, which also removes the old listening bar
-    document.querySelector('openspeech-listen')?.remove()
+    document.querySelector('speakaloud-listen')?.remove()
     const added = listened()
     const wheel = new Event('wheel', { bubbles: true, cancelable: true })
     document.body.dispatchEvent(wheel)
@@ -450,7 +450,7 @@ describe('the page behind', () => {
     expect(seen).toHaveBeenCalledTimes(1)
     expect(pageScrolls).toEqual([])
     await wait()
-    expect(document.querySelector('openspeech-listen')).toBeNull()
+    expect(document.querySelector('speakaloud-listen')).toBeNull()
     expect(added.types()).toEqual([])
     added.restore()
     document.removeEventListener('keydown', seen)
@@ -474,7 +474,7 @@ describe('the page behind', () => {
 
   it('is not modified: no element, attribute or style, open or closed', async () => {
     const snapshot = () => [...document.querySelectorAll('html, head, body, body *')]
-      .filter((e) => !e.localName.startsWith('openspeech-'))
+      .filter((e) => !e.localName.startsWith('speakaloud-'))
       .map((e) => `${e.localName} ${[...e.attributes].map((a) => `${a.name}=${a.value}`).join(' ')}`)
     const before = snapshot()
     const text = document.querySelector('article')!.outerHTML

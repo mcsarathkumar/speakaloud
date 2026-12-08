@@ -18,7 +18,7 @@ let top: number
 let scrollIntoView: ReturnType<typeof vi.fn>
 
 const tick = (ms = 30) => new Promise((r) => setTimeout(r, ms))
-const host = () => document.querySelector<HTMLElement>('openspeech-overlay')
+const host = () => document.querySelector<HTMLElement>('speakaloud-overlay')
 const root = () => host()!.shadowRoot!
 const bands = (kind = 'reading') => host()?.shadowRoot!.querySelectorAll<HTMLElement>(`[data-os-band="${kind}"]`) ?? []
 const button = (name: string | RegExp) =>
@@ -38,7 +38,7 @@ const playing = (index = 0) => {
 
 beforeEach(async () => {
   fake.reset()
-  document.documentElement.querySelectorAll('openspeech-overlay').forEach((e) => e.remove())
+  document.documentElement.querySelectorAll('speakaloud-overlay').forEach((e) => e.remove())
   document.body.innerHTML = '<p>Alpha beta gamma.</p><p>Delta epsilon.</p><p>Zeta eta.</p>'
   top = 300
   Range.prototype.getClientRects = function () {
@@ -58,8 +58,8 @@ beforeEach(async () => {
 afterEach(() => overlay.destroy())
 
 describe('the host', () => {
-  it('is one openspeech-overlay child of <html> with an open shadow root and its own style', () => {
-    expect(document.querySelectorAll('openspeech-overlay')).toHaveLength(1)
+  it('is one speakaloud-overlay child of <html> with an open shadow root and its own style', () => {
+    expect(document.querySelectorAll('speakaloud-overlay')).toHaveLength(1)
     expect(host()!.parentElement).toBe(document.documentElement)
     expect(root().querySelector('style')).not.toBeNull()
   })
@@ -67,7 +67,7 @@ describe('the host', () => {
   it('a second overlay (a new content script after an extension reload) removes the stale host', () => {
     const second = createOverlay({ win: window, send: () => {} })
     second.show()
-    expect(document.querySelectorAll('openspeech-overlay')).toHaveLength(1)
+    expect(document.querySelectorAll('speakaloud-overlay')).toHaveLength(1)
     second.destroy()
   })
 
@@ -77,7 +77,7 @@ describe('the host', () => {
     dead.show()
     dead.setPreview(() => extractPage(document) as ReaderDoc)
     await tick()
-    expect(document.querySelector('openspeech-listen')).not.toBeNull()
+    expect(document.querySelector('speakaloud-listen')).not.toBeNull()
     const storage = chrome.storage
     ;(chrome as unknown as { storage: unknown }).storage = undefined // an invalidated context
     try {
@@ -89,8 +89,8 @@ describe('the host', () => {
     window.dispatchEvent(new Event('scroll'))
     window.dispatchEvent(new Event('pointermove'))
     await tick()
-    expect(document.querySelector('openspeech-listen')).toBeNull()
-    expect(document.querySelector('openspeech-overlay')).toBeNull()
+    expect(document.querySelector('speakaloud-listen')).toBeNull()
+    expect(document.querySelector('speakaloud-overlay')).toBeNull()
   })
 
   it('hide removes it, show brings the same layer back, also after the page removed it', () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Zips the built extension (dist/) into release/openspeech_phonon-<version>.zip, with no dependencies:
+// Zips the built extension (dist/) into release/speakaloud-<version>.zip, with no dependencies:
 // a small zip writer over node:zlib. Deterministic (sorted paths, fixed timestamps), skips dotfiles (.DS_Store,
 // .vite/) and source maps, forward-slash paths, manifest.json at the zip root. Run via `npm run package` (builds first).
 // Options (used by the tests): --dist <dir> (default dist), --out-dir <dir> (default release).
@@ -116,7 +116,7 @@ function main() {
   const files = listFiles(distDir).map((name) => ({ name, data: readFileSync(path.join(distDir, ...name.split('/'))) }))
   const archive = zip(files)
   mkdirSync(outDir, { recursive: true })
-  const zipPath = path.join(outDir, `openspeech_phonon-${version}.zip`)
+  const zipPath = path.join(outDir, `speakaloud-${version}.zip`)
   writeFileSync(zipPath, archive)
   console.log(`${zipPath} (${files.length} files, ${(archive.length / 1024).toFixed(1)} KiB)`)
 }

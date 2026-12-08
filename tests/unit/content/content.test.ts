@@ -386,8 +386,8 @@ describe('content script install (src/content/index.ts)', () => {
   }
 
   beforeEach(() => {
-    delete (globalThis as Record<string, unknown>).__openspeechContent
-    delete (globalThis as Record<string, unknown>).__openspeechRetire
+    delete (globalThis as Record<string, unknown>).__speakaloudContent
+    delete (globalThis as Record<string, unknown>).__speakaloudRetire
   })
 
   it('a second injection into a live page installs no second listener', async () => {

@@ -1,5 +1,5 @@
 // Keyboard commands, context menus and the side panel. Playwright cannot press extension shortcuts or click
-// context-menu items, so the worker's own handlers are called through its read-only test hook (globalThis.__openspeech).
+// context-menu items, so the worker's own handlers are called through its read-only test hook (globalThis.__speakaloud).
 import { expect, test, type Page } from '@playwright/test'
 import { launchWithExtension } from './fixtures'
 import { highlightText } from './bands'
@@ -39,10 +39,10 @@ async function openFixture(name: string): Promise<{ page: Page; tabId: number }>
 }
 
 const command = (c: string) =>
-  h.sw.evaluate((name) => (globalThis as unknown as { __openspeech: Hook }).__openspeech.onCommand(name), c)
+  h.sw.evaluate((name) => (globalThis as unknown as { __speakaloud: Hook }).__speakaloud.onCommand(name), c)
 const menuClick = (menuItemId: string, tabId: number) =>
   h.sw.evaluate(
-    ([id, tab]) => (globalThis as unknown as { __openspeech: Hook }).__openspeech.onContextMenuClicked({ menuItemId: id }, { id: tab }),
+    ([id, tab]) => (globalThis as unknown as { __speakaloud: Hook }).__speakaloud.onContextMenuClicked({ menuItemId: id }, { id: tab }),
     [menuItemId, tabId] as const,
   )
 /** The live status, from the offscreen document when one is open (cmd/get-snapshot through the worker). */
@@ -115,12 +115,12 @@ test.describe('errors with no side panel open', () => {
     h = await launchWithExtension()
     await openFixture('empty.html')
     await command('toggle-play')
-    await expect.poll(badge).toEqual({ text: '!', title: 'openspeech_phonon: Nothing to read on this page.' })
+    await expect.poll(badge).toEqual({ text: '!', title: 'SpeakAloud: Nothing to read on this page.' })
 
     await openFixture('article.html')
     await command('toggle-play')
     await expect.poll(status, { timeout: 10_000 }).toBe('playing')
-    await expect.poll(badge).toEqual({ text: '', title: 'openspeech_phonon' })
+    await expect.poll(badge).toEqual({ text: '', title: 'SpeakAloud' })
   })
 
   test('Ollama rejecting the origin during an Alt+A read shows on the toolbar button', async () => {
@@ -128,7 +128,7 @@ test.describe('errors with no side panel open', () => {
     await openFixture('article.html')
     await command('toggle-play')
     await expect.poll(async () => (await badge()).text, { timeout: 10_000 }).toBe('!')
-    expect((await badge()).title).toMatch(/^openspeech_phonon: Ollama rejected the extension origin/)
+    expect((await badge()).title).toMatch(/^SpeakAloud: Ollama rejected the extension origin/)
   })
 })
 
@@ -224,7 +224,7 @@ test.describe('side panel', () => {
     await expect.poll(() => highlightText(page)).toBe(ARTICLE[2])
     await expect.poll(() => h.mock.calls[callsBefore]?.input).toBe(ARTICLE[3])
     await expect.poll(async () => (await h.sw.evaluate(() =>
-      (globalThis as unknown as { __openspeech: Hook }).__openspeech.readSnapshot()))?.index).toBe(2)
+      (globalThis as unknown as { __speakaloud: Hook }).__speakaloud.readSnapshot()))?.index).toBe(2)
   })
 
   test('clicking a sentence while idle sends no cmd/jump and shows a hint', async () => {
@@ -256,7 +256,7 @@ test.describe('the toolbar button', () => {
     page.on('pageerror', (e) => errors.push(e))
     // Playwright cannot click the toolbar button: sidePanel.open is refused without the gesture, the rest runs.
     await h.sw.evaluate(
-      ([id, url]) => (globalThis as unknown as { __openspeech: ClickHook }).__openspeech.onActionClicked({ id, url }),
+      ([id, url]) => (globalThis as unknown as { __speakaloud: ClickHook }).__speakaloud.onActionClicked({ id, url }),
       [tabId, page.url()] as const,
     )
     // The content script is in place: it answers an extraction without being injected again.

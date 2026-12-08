@@ -42,12 +42,12 @@ for (const theme of ['light', 'dark'] as const) {
     await page.goto(url)
     await h.sw.evaluate(async (u) => {
       const tab = (await chrome.tabs.query({})).find((t) => t.url === u)!
-      const hook = (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech
+      const hook = (globalThis as unknown as { __speakaloud: { onActionClicked(t: object): void } }).__speakaloud
       hook.onActionClicked({ id: tab.id!, url: u })
     }, url)
-    await expect(page.getByRole('toolbar', { name: 'openspeech reader' })).toBeVisible()
+    await expect(page.getByRole('toolbar', { name: 'speakaloud reader' })).toBeVisible()
     await expect.poll(() => page.evaluate(() => {
-      const root = document.querySelector('openspeech-overlay')!.shadowRoot!.querySelector('.os-root')!
+      const root = document.querySelector('speakaloud-overlay')!.shadowRoot!.querySelector('.os-root')!
       return getComputedStyle(root).getPropertyValue('--theme-mark').trim()
     })).toBe('#22b450')
     await shot(page, 'web-page')

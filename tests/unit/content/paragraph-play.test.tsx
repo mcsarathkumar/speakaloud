@@ -21,7 +21,7 @@ const wait = (ms = 40) => new Promise((r) => setTimeout(r, ms))
 const state = (status: PlaybackState['status'], total = 4): PlaybackEvent =>
   ({ type: 'evt/state', state: { status, index: 0, total, voice: 'v', speed: 1 }, sourceTabId: 1 })
 const para = (n: number) => document.querySelectorAll('p')[n]!
-const root = () => document.querySelector('openspeech-overlay')!.shadowRoot!
+const root = () => document.querySelector('speakaloud-overlay')!.shadowRoot!
 const play = () => root().querySelector<HTMLButtonElement>('button[aria-label="Play from this paragraph"]')
 const move = async (target: Element, p: { x: number; y: number }) => {
   target.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, composed: true, clientX: p.x, clientY: p.y }))
@@ -44,7 +44,7 @@ async function mount(left?: number): Promise<void> {
 
 beforeEach(async () => {
   fake.reset()
-  document.documentElement.querySelectorAll('openspeech-overlay, openspeech-listen').forEach((e) => e.remove())
+  document.documentElement.querySelectorAll('speakaloud-overlay, speakaloud-listen').forEach((e) => e.remove())
   await mount()
 })
 afterEach(() => {
@@ -129,7 +129,7 @@ describe('paragraph play', () => {
     await move(para(1), at(2, 3))
     await move(document.body, { x: 80, y: at(2, 0).y }) // the gap between button and text
     expect(play()).not.toBeNull()
-    await move(document.querySelector('openspeech-overlay')!, { x: 70, y: at(2, 0).y })
+    await move(document.querySelector('speakaloud-overlay')!, { x: 70, y: at(2, 0).y })
     expect(play()).not.toBeNull()
     await move(document.body, { x: 400, y: 600 })
     expect(play()).toBeNull()

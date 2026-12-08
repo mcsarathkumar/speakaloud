@@ -33,7 +33,7 @@ test('the launch options really drop the autoplay flag and keep the rest', () =>
 test('offscreen play() with no user gesture plays to the end under the default autoplay policy', async () => {
   h = await launchWithExtension({ audioMs: 400 }, defaultPolicyLaunch)
   await h.sw.evaluate(() =>
-    (globalThis as unknown as { __openspeech: { ensureOffscreen(): Promise<boolean> } }).__openspeech.ensureOffscreen())
+    (globalThis as unknown as { __speakaloud: { ensureOffscreen(): Promise<boolean> } }).__speakaloud.ensureOffscreen())
 
   // 1) A bare play() on a fresh element, and the AudioEngine's started/ended, inside the offscreen document.
   const wav = makeWav(400, 440, false).toString('base64')
@@ -48,7 +48,7 @@ test('offscreen play() with no user gesture plays to the end under the default a
     const timeBare = a.currentTime
 
     type Engine = { play(b: Blob, r: number): { started: Promise<void>; ended: Promise<void> } }
-    const E = (window as unknown as { __openspeech: { AudioEngine: new () => Engine } }).__openspeech.AudioEngine
+    const E = (window as unknown as { __speakaloud: { AudioEngine: new () => Engine } }).__speakaloud.AudioEngine
     const hd = new E().play(blob, 1)
     const engineEnded = await within(hd.ended, 3000).then(() => 'ended', (e: Error) => `${e.name}: ${e.message}`)
     return { playResult, endedBare, timeBare, engineEnded, activation: navigator.userActivation?.hasBeenActive ?? null }
@@ -64,8 +64,8 @@ test('offscreen play() with no user gesture plays to the end under the default a
   await h.sw.evaluate((its) => chrome.runtime.sendMessage({ type: 'cmd/read', items: its, sourceTabId: 0 }), items)
   const state = () =>
     evalInOffscreen(h.context, () =>
-      (window as unknown as { __openspeech: { audioState(): { currentTime: number; state: { status: string } } } })
-        .__openspeech.audioState())
+      (window as unknown as { __speakaloud: { audioState(): { currentTime: number; state: { status: string } } } })
+        .__speakaloud.audioState())
   await expect.poll(async () => (await state()).currentTime, { timeout: 10_000 }).toBeGreaterThan(0)
   await expect.poll(async () => (await state()).state.status, { timeout: 15_000 }).toBe('idle')
   expect(h.mock.calls.map((c) => c.input)).toEqual(items.map((i) => i.text))

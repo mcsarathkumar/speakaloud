@@ -1,4 +1,4 @@
-# openspeech_phonon
+# SpeakAloud
 
 Read webpages and documents aloud in Chrome with your own local text-to-speech: the Ollama `phonon` model.
 No accounts, no telemetry. The extension talks only to the Ollama (or proxy) address you configure.
@@ -35,8 +35,8 @@ No accounts, no telemetry. The extension talks only to the Ollama (or proxy) add
 ## Install
 
 ```sh
-git clone <this repository>
-cd openspeech_phonon
+git clone https://github.com/mcsarathkumar/speakaloud.git
+cd speakaloud
 npm install
 npm run build
 ```
@@ -44,7 +44,7 @@ npm run build
 Then in Chrome open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the
 `dist/` folder.
 
-**Packaged zip:** `npm run package` builds the extension and writes `release/openspeech_phonon-<version>.zip`. It
+**Packaged zip:** `npm run package` builds the extension and writes `release/speakaloud-<version>.zip`. It
 contains the contents of `dist/`, with `manifest.json` at the root. Unzip it anywhere and load that folder with
 **Load unpacked**.
 
@@ -54,7 +54,7 @@ Ollama answers a Chrome extension with HTTP 403 until `OLLAMA_ORIGINS` allows it
 setting: the address Ollama listens on. Leave it alone.)
 
 **1. Find the extension's ID.** Open `chrome://extensions`, turn on **Developer mode**, and copy the 32-letter ID on the
-openspeech_phonon card. When Ollama refuses the extension, the extension shows the command below with your ID already
+SpeakAloud card. When Ollama refuses the extension, the extension shows the command below with your ID already
 filled in, ready to copy.
 
 **2. Allow it and restart Ollama.** Replace `<id>` with your ID.
@@ -105,7 +105,7 @@ If you would rather not change how Ollama starts, run the bundled zero-dependenc
 `127.0.0.1:11435` and forwards only the three routes the extension uses to Ollama, without the `Origin` header. It
 allows CORS only for the extension IDs you name. Details and security notes are in [proxy/README.md](proxy/README.md).
 
-1. Find the extension ID: `chrome://extensions`, Developer mode, copy the ID on the openspeech_phonon card.
+1. Find the extension ID: `chrome://extensions`, Developer mode, copy the ID on the SpeakAloud card.
 2. Start the proxy:
 
    ```sh
@@ -115,9 +115,9 @@ allows CORS only for the extension IDs you name. Details and security notes are 
 
 3. In the extension's options page, set **Ollama address** to `http://127.0.0.1:11435` and click **Save address**.
 
-With `--cache-dir <dir>`, synthesized sentences are cached on disk and replayed (`X-OpenSpeech-Cache: hit`). Only
+With `--cache-dir <dir>`, synthesized sentences are cached on disk and replayed (`X-SpeakAloud-Cache: hit`). Only
 requests whose body has exactly the fields `model`, `voice` and `input` are cached. Any other speech request is
-forwarded unchanged with `X-OpenSpeech-Cache: bypass` and is never stored. The cache holds audio of what you
+forwarded unchanged with `X-SpeakAloud-Cache: bypass` and is never stored. The cache holds audio of what you
 listened to, so keep that directory private.
 
 ## Usage
@@ -252,7 +252,7 @@ reloaded. Turning it on again needs the access: Chrome asks if you removed it.
   that site: the viewer has to download the file. In the viewer, press Play in the player at the bottom.
 - **Local PDFs** (`file://`): Chrome needs two things before the extension can read a file from your computer, and
   both are required:
-  1. **Allow access to file URLs** turned on for openspeech_phonon (its details page in `chrome://extensions`).
+  1. **Allow access to file URLs** turned on for SpeakAloud (its details page in `chrome://extensions`).
      Without it the viewer says so and links to that page; turn it on, then reload the viewer tab.
   2. Access to local files granted to the extension. Click **Read this PDF** in the side panel and Chrome asks to
      allow access to your local files: accept. (If you open the viewer some other way, it shows
@@ -537,13 +537,13 @@ Limits of the PDF reader:
 | `npm run e2e:live` | Build, then the live Playwright tests against your real Ollama (`OLLAMA_URL` overrides the address) |
 | `npm run test:proxy` | Proxy tests (`node --test`) |
 | `npm run proxy` | Start the optional proxy (pass options after `--`) |
-| `npm run package` | Build and zip into `release/openspeech_phonon-<version>.zip` |
+| `npm run package` | Build and zip into `release/speakaloud-<version>.zip` |
 
-If Playwright's bundled Chromium is not installed, point `OPENSPEECH_CHROME` at a Chrome or Chromium binary. Chrome
+If Playwright's bundled Chromium is not installed, point `SPEAKALOUD_CHROME` at a Chrome or Chromium binary. Chrome
 for Testing works:
 
 ```sh
-OPENSPEECH_CHROME="/path/to/Google Chrome for Testing" npm run e2e
+SPEAKALOUD_CHROME="/path/to/Google Chrome for Testing" npm run e2e
 ```
 
 Tests are layered:
@@ -623,6 +623,10 @@ The built extension includes these licenses in `dist/licenses/` and lists them, 
 
 This project is not affiliated with Ollama or Gradium.
 
-## License
+## License and credit
 
-MIT. See [LICENSE](LICENSE).
+[Apache License 2.0](LICENSE). Use, change, share and sell it freely. If you pass on this code, or something built from
+it, you must include the [NOTICE](NOTICE) file's credit, keep the license, and mark the files you changed. The line to
+carry:
+
+> This product includes software from SpeakAloud: https://github.com/mcsarathkumar/speakaloud

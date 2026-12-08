@@ -62,7 +62,7 @@ jobs:
         if: steps.version.outputs.release == 'true'
         run: |
           npx playwright install --with-deps chromium
-          export OPENSPEECH_CHROME=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")
+          export SPEAKALOUD_CHROME=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")
           npm run e2e -- --retries=1
 
       - name: Package

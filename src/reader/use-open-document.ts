@@ -64,7 +64,7 @@ export function useOpenDocument(source: ReaderSource): ReaderShellProps {
 
   useEffect(() => {
     const setTitle = (title: string): void => {
-      document.title = `${title} – openspeech_phonon`
+      document.title = `${title} – SpeakAloud`
       show({ title })
     }
     const askPassword = (wrong: boolean): Promise<string> =>

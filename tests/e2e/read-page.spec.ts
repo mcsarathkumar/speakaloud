@@ -169,15 +169,15 @@ test.describe('the on-page layer', () => {
     const { page, tabId, errors } = await openFixture('article.html')
     await page.addStyleTag({
       content: 'html { font-size: 40px } * { box-sizing: content-box !important } ' +
-        'openspeech-overlay { display: none !important; opacity: 0 !important; transform: scale(0) !important } ' +
+        'speakaloud-overlay { display: none !important; opacity: 0 !important; transform: scale(0) !important } ' +
         // The margin keeps the large text out of the rail's strip (the rail folds away rather than cover text).
         'button { display: none !important } body > article { padding-bottom: 300vh; margin-right: 120px }',
     })
     await h.sw.evaluate(
-      ([id, url]) => (globalThis as unknown as { __openspeech: ClickHook }).__openspeech.onActionClicked({ id, url }),
+      ([id, url]) => (globalThis as unknown as { __speakaloud: ClickHook }).__speakaloud.onActionClicked({ id, url }),
       [tabId, page.url()] as const,
     )
-    const rail = page.getByRole('toolbar', { name: 'openspeech reader' })
+    const rail = page.getByRole('toolbar', { name: 'speakaloud reader' })
     await expect(rail).toBeVisible()
     const box = (await rail.boundingBox())!
     expect(box.width).toBe(48)
@@ -206,7 +206,7 @@ test.describe('the on-page layer', () => {
     await expect.poll(() => page.getByText('First paragraph is short.').evaluate((e) => e.getBoundingClientRect().top > 0)).toBe(true)
 
     await rail.getByRole('button', { name: 'Close' }).click()
-    await expect(page.locator('openspeech-overlay')).toHaveCount(0)
+    await expect(page.locator('speakaloud-overlay')).toHaveCount(0)
     await expect.poll(() => h.sw.evaluate(async () => (await chrome.storage.session.get('snapshot')).snapshot ?? null)).toBeNull()
 
     // A new read brings the layer back, once.
@@ -214,7 +214,7 @@ test.describe('the on-page layer', () => {
     const panel = await openPanel(tabId)
     await mainButton(panel).click()
     await expect.poll(() => highlightText(page), { timeout: 5000 }).toBe(ARTICLE[0])
-    await expect(page.locator('openspeech-overlay')).toHaveCount(1)
+    await expect(page.locator('speakaloud-overlay')).toHaveCount(1)
     expect(errors).toEqual([])
   })
 })
@@ -224,10 +224,10 @@ test.describe('nothing to read', () => {
     h = await launchWithExtension()
     const { page, tabId } = await openFixture('empty.html')
     await h.sw.evaluate(
-      ([id, url]) => (globalThis as unknown as { __openspeech: { onActionClicked(t: object): void } }).__openspeech.onActionClicked({ id, url }),
+      ([id, url]) => (globalThis as unknown as { __speakaloud: { onActionClicked(t: object): void } }).__speakaloud.onActionClicked({ id, url }),
       [tabId, page.url()] as const,
     )
-    await page.getByRole('toolbar', { name: 'openspeech reader' }).getByRole('button', { name: 'Play' }).dblclick()
+    await page.getByRole('toolbar', { name: 'speakaloud reader' }).getByRole('button', { name: 'Play' }).dblclick()
     await expect(page.getByRole('alert')).toHaveText('Nothing to read on this page.')
     await page.getByRole('button', { name: 'Dismiss' }).click()
     await expect(page.getByRole('alert')).toHaveCount(0)
@@ -268,7 +268,7 @@ test.describe('nothing to read', () => {
     const panel = await openPanel(tabId!)
     await mainButton(panel).click()
     await expect(panel.getByRole('alert').filter({ hasText: 'cannot be read' })).toHaveText(
-      'This page cannot be read. If it is a web page or a PDF, click the openspeech_phonon toolbar button on it first.',
+      'This page cannot be read. If it is a web page or a PDF, click the SpeakAloud toolbar button on it first.',
     )
     await expect(panel.locator('.panel')).toHaveAttribute('data-error-kind', 'no-text')
   })

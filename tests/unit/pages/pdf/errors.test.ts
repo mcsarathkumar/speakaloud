@@ -43,7 +43,7 @@ describe('describeLoadError', () => {
   it('file URL, toggle on but file:///* not granted: asks for permission, not the toggle', () => {
     const e = describeLoadError(named('LoadError'), src('file:///a.pdf'), 'abc', { allowed: true, granted: false })
     expect(e.kind).toBe('file-permission')
-    expect(e.message).toBe('openspeech_phonon needs permission to read local files.')
+    expect(e.message).toBe('SpeakAloud needs permission to read local files.')
     expect(e.message).toBe(FILE_PERMISSION_MESSAGE)
     expect(e.message).not.toContain('Allow access to file URLs')
   })

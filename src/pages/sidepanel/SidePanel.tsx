@@ -21,7 +21,7 @@ import { useTargetTab } from './use-target-tab'
 const PLATFORM = currentPlatform()
 
 const CANNOT_SCRIPT =
-  'This page cannot be read. If it is a web page or a PDF, click the openspeech_phonon toolbar button on it first.'
+  'This page cannot be read. If it is a web page or a PDF, click the SpeakAloud toolbar button on it first.'
 
 function send(msg: PlaybackCommand | TabRequest): void {
   chrome.runtime.sendMessage(msg).catch(() => {})

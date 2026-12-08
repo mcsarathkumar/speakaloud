@@ -9,7 +9,7 @@ let listener: Listener
 const ports: { name: string; onDisconnect: FakeEvent<() => void> }[] = []
 let audio: HTMLAudioElement // the engine's element
 const audioState = () =>
-  (globalThis as unknown as { __openspeech: { audioState(): AudioState } }).__openspeech.audioState()
+  (globalThis as unknown as { __speakaloud: { audioState(): AudioState } }).__speakaloud.audioState()
 const send = (msg: object) => listener(msg, {}, () => {})
 const configure = { type: 'cmd/configure', baseUrl: 'http://localhost:11434', voice: 'default', speed: 1 }
 
