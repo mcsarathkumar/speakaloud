@@ -105,6 +105,16 @@ const WRAPPERS = new Set(['sdt', 'sdtContent', 'ins', 'moveTo', 'customXml', 'sm
 const within = (el: Element, name: string): Element[] =>
   children(el).flatMap((c) => (c.localName === name ? [c] : WRAPPERS.has(c.localName) ? within(c, name) : []))
 
+/** The text boxes anchored in paragraph `p`. Word keeps a second, older copy of each under "Fallback". */
+function textBoxes(p: Element): Element[] {
+  return all(p, 'txbxContent').filter((box) => {
+    for (let el = box.parentElement; el && el !== p; el = el.parentElement) {
+      if (el.localName === 'Fallback' || el.localName === 'txbxContent') return false
+    }
+    return true
+  })
+}
+
 /** The paragraphs and tables of `el` (the body, or a table cell) into `into`. */
 export function blocks(el: Element, into: HTMLElement, ctx: DocxContext, lists = listBuilder(into, ctx)): void {
   for (const c of children(el)) {
@@ -113,12 +123,15 @@ export function blocks(el: Element, into: HTMLElement, ctx: DocxContext, lists =
       const style = ctx.styles.get(val(properties, 'pStyle') ?? '') ?? {}
       if (style.contents) continue // the reader has its own contents, and these carry page numbers
       const made = paragraph(c, style, ctx)
-      if (!made) continue
-      const place = made.localName === 'p' ? (listPlace(properties) ?? style.list) : undefined
-      if (place) lists.add(made, place)
-      else {
+      const place = made?.localName === 'p' ? (listPlace(properties) ?? style.list) : undefined
+      if (made && place) lists.add(made, place)
+      else if (made) {
         lists.end()
         into.append(made)
+      }
+      for (const box of textBoxes(c)) {
+        lists.end()
+        blocks(box, into, ctx)
       }
     } else if (c.localName === 'tbl') {
       lists.end()

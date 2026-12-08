@@ -46,3 +46,11 @@ describe('OpenDocument text', () => {
     await expect(load(new Uint8Array([1, 2, 3]))).rejects.toThrow('not an OpenDocument text file')
   })
 })
+
+describe('OpenDocument text boxes', () => {
+  it('keeps their lines apart', async () => {
+    const body = '<text:p>Before.<draw:frame><draw:text-box><text:p>One line</text:p><text:p>Another line</text:p></draw:text-box></draw:frame></text:p>'
+    const [section] = await renderBook(await load(new Uint8Array(odt(body))))
+    expect(section!.querySelectorAll('br')).toHaveLength(2)
+  })
+})

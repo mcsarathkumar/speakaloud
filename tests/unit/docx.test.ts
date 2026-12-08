@@ -3,6 +3,7 @@ import { load } from '../../src/formats/docx'
 import type { BookDocument } from '../../src/formats/types'
 import { extractElement } from '../../src/text/extract'
 import { docx } from '../docx-fixture'
+import { renderBook } from '../support/render-book'
 
 let book: BookDocument
 let sections: HTMLElement[]
@@ -57,5 +58,16 @@ describe('Word', () => {
 
   it('says what to do with a file that is not a modern Word file', async () => {
     await expect(load(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 1, 2, 3, 4]))).rejects.toThrow(/save it as \.docx/i)
+  })
+})
+
+describe('Word text boxes', () => {
+  it('reads them after the paragraph that holds them, once', async () => {
+    const box = '<w:txbxContent><w:p><w:r><w:t>In the box.</w:t></w:r></w:p></w:txbxContent>'
+    const holder = '<w:p><w:r><mc:AlternateContent xmlns:mc="urn:mc"><mc:Choice><w:drawing>' + box +
+      '</w:drawing></mc:Choice><mc:Fallback><w:pict>' + box + '</w:pict></mc:Fallback></mc:AlternateContent></w:r>' +
+      '<w:r><w:t>Beside it.</w:t></w:r></w:p>'
+    const [section] = await renderBook(await load(new Uint8Array(docx(holder))))
+    expect(extractElement(section!).items.map((i) => i.text)).toEqual(['Beside it.', 'In the box.'])
   })
 })

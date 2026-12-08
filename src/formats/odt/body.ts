@@ -30,6 +30,11 @@ function inline(el: Element, into: HTMLElement, ctx: OdtContext): void {
     else if (name === 'tab') into.append(' ')
     else if (name === 'line-break') into.append(document.createElement('br'))
     else if (name === 'frame') frame(node, into, ctx)
+    else if (name === 'p' || name === 'h') {
+      // A paragraph inside a paragraph is a line of a text box.
+      into.append(document.createElement('br'))
+      inline(node, into, ctx)
+    }
     else if (name === 'bookmark' || name === 'bookmark-start') into.dataset.anchor = attr(node, 'name')!
     else if (name === 'span') {
       const style = attr(node, 'style-name') ?? ''
