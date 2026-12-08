@@ -57,3 +57,12 @@
 .os-dialog__body { min-height: 0; overflow: auto; } /* a long body scrolls; the title and footer stay */
 .os-dialog__foot { color: var(--os-text-muted); font-size: 0.85em; }
 .os-dialog button:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; }
+
+.os-swatches { display: flex; justify-content: space-between; gap: var(--os-space-1); padding: 2px var(--os-space-1); }
+.os-swatch { padding: 2px; background: transparent; border: 2px solid transparent; border-radius: var(--os-radius-md); cursor: pointer; }
+.os-swatch[aria-checked="true"] { border-color: var(--os-text); }
+.os-swatch:focus-visible { outline-offset: 0; }
+.os-swatch__chip {
+  display: flex; align-items: center; justify-content: center; width: 36px; height: 28px; font: 600 14px var(--os-font);
+  color: var(--os-on-swatch); background: var(--theme-accent); border-radius: var(--os-radius-sm);
+}

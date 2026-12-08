@@ -1,6 +1,6 @@
 export type ThemeSetting = 'system' | 'light' | 'dark'
 
-/** The colour of the reading band in the PDF viewer; the values live in src/ui-kit/tokens.css. */
+/** The colour theme (controls and reading highlight), named for its first use; the colours are in src/ui-kit/themes.css. */
 export type CursorColor = 'blue' | 'pink' | 'red' | 'green' | 'orange'
 export const CURSOR_COLORS: readonly CursorColor[] = ['blue', 'pink', 'red', 'green', 'orange']
 

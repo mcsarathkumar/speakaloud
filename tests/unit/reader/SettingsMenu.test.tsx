@@ -37,7 +37,7 @@ describe('SettingsMenu', () => {
   it('is a popover labelled "Settings" with the rows in order, and their names', () => {
     mount()
     expect(menu().getAttribute('aria-label')).toBe('Settings')
-    expect([...menu().querySelectorAll('[role="radiogroup"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Theme', 'Cursor colour'])
+    expect([...menu().querySelectorAll('[role="radiogroup"]')].map((g) => g.getAttribute('aria-label'))).toEqual(['Theme', 'Colour theme'])
     const rows = [...menu().querySelectorAll('[role="radio"], [role="switch"], button.rd-menu__item, a, hr')].map((e) =>
       e.tagName === 'HR' ? '---' : [...e.querySelectorAll('.os-toggle__label, .os-toggle__desc, .rd-menu__label, .rd-menu__desc')].map((x) => x.textContent).join(' | ') || e.getAttribute('aria-label') || e.textContent)
     expect(rows).toEqual([
@@ -82,7 +82,7 @@ describe('SettingsMenu', () => {
     expect(document.activeElement).toBe(radio('Dark'))
   })
 
-  const colours = () => [...menu().querySelectorAll<HTMLButtonElement>('[role="radiogroup"][aria-label="Cursor colour"] [role="radio"]')]
+  const colours = () => [...menu().querySelectorAll<HTMLButtonElement>('[role="radiogroup"][aria-label="Colour theme"] [role="radio"]')]
   const colour = (name: string) => colours().find((b) => b.getAttribute('aria-label') === name)!
   const press = (el: Element, key: string) => {
     const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
@@ -90,7 +90,7 @@ describe('SettingsMenu', () => {
     return e
   }
 
-  it('Cursor colour: five "Aa" chips named by colour, each on its own swatch; the checked one follows the setting', () => {
+  it('Colour theme: five "Aa" chips named by colour, each on its own swatch; the checked one follows the setting', () => {
     mount()
     expect(colours().map((b) => b.getAttribute('aria-label'))).toEqual(['Blue', 'Pink', 'Red', 'Green', 'Orange'])
     expect(colours().map((b) => b.textContent)).toEqual(['Aa', 'Aa', 'Aa', 'Aa', 'Aa'])

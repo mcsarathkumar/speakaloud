@@ -5,7 +5,7 @@ import { estimateSeconds, wordsRemaining } from '../../reader/math'
 import type { PlaybackStatus } from '../../shared/types'
 import type { ReaderDoc } from '../../text/extract'
 import { Icon } from '../../ui-kit/icons'
-import { applyTheme, type ThemeSetting } from '../../ui-kit/theme'
+import { applyTheme, type Appearance } from '../../ui-kit/theme'
 import { byUser } from './by-user'
 import css from './overlay.css?inline'
 
@@ -122,9 +122,9 @@ export function createListenBar(win: Window) {
     hidden(hidden: boolean): void {
       root.style.visibility = hidden ? 'hidden' : ''
     },
-    theme(setting: ThemeSetting): void {
+    theme(look: Appearance): void {
       untheme()
-      untheme = applyTheme(root, setting, win)
+      untheme = applyTheme(root, look, win)
     },
     destroy(): void {
       untheme()

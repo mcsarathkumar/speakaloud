@@ -2,6 +2,7 @@
 // via OllamaClient). The components in this folder stay props-driven; only the page entry points use these.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { OllamaClient, type Health } from '../ollama/client'
+import { applyTheme, type Appearance } from '../ui-kit/theme'
 import { loadSettings, onSettingsChanged, sanitise, saveSettings, storeSettings, type Settings } from '../shared/settings'
 
 /**
@@ -89,4 +90,10 @@ export function useHealth(baseUrl: string | undefined): [Health | null, () => vo
   }, [baseUrl, attempt])
 
   return [health, useCallback(() => setAttempt((n) => n + 1), [])]
+}
+
+/** The saved look (light or dark, and the colour theme) on this extension page. */
+export function useAppearance({ theme, cursorColor }: Appearance): void {
+  // The cleanup runs before the next apply.
+  useEffect(() => applyTheme(document.documentElement, { theme, cursorColor }), [theme, cursorColor])
 }

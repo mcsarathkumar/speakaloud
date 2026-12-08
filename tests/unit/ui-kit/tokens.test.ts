@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { contrast, over, parseHex } from '../../support/contrast'
+import { readCss, rules, themeVars } from '../../support/theme-vars'
+import { CURSOR_COLORS } from '../../../src/shared/settings'
 
 const css = readFileSync(path.resolve(import.meta.dirname, '../../../src/ui-kit/tokens.css'), 'utf8')
 
@@ -38,8 +40,10 @@ function rgba(v: string): { rgb: [number, number, number]; a: number } {
 const WHITE: [number, number, number] = [255, 255, 255]
 const BLACK: [number, number, number] = [0, 0, 0]
 
-describe.each(['dark', 'light'])('tokens (%s)', (theme) => {
-  const v = { ...vars(':root'), ...vars(`:root[data-theme="${theme}"]`) }
+const LOOKS = (['dark', 'light'] as const).flatMap((theme) => CURSOR_COLORS.map((colour) => [theme, colour] as const))
+
+describe.each(LOOKS)('tokens (%s, %s)', (theme, colour) => {
+  const v = themeVars(theme, colour)
   const c = (name: string) => parseHex(v[name]!)
 
   it('defines every colour variable in its own block (no inheritance)', () => {
@@ -76,43 +80,46 @@ describe.each(['dark', 'light'])('tokens (%s)', (theme) => {
   })
 })
 
-/** The variables of every rule whose selector list contains exactly `selector`, with that rule's selector list. */
-function cursorRule(selector: string): { selectors: string[]; v: Record<string, string> } {
-  const found = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)]
-    .map((m) => ({ selectors: m[1]!.split(',').map((x) => x.trim()), body: m[2]! }))
-    .filter((r) => r.selectors.includes(selector))
-  if (found.length !== 1) throw new Error(`${found.length} rules for ${selector}`)
-  const v: Record<string, string> = {}
-  for (const d of found[0]!.body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) v[d[1]!] = d[2]!.trim()
-  return { selectors: found[0]!.selectors, v }
+/** The one rule of themes.css that names `colour`. */
+function themeRule(colour: string) {
+  const found = rules(readCss('src/ui-kit/themes.css')).filter((r) => r.selectors.includes(`[data-cursor="${colour}"]`))
+  expect(found).toHaveLength(1)
+  return found[0]!
 }
 
-describe.each(['blue', 'pink', 'red', 'green', 'orange'])('cursor colour %s', (colour) => {
-  const rule = cursorRule(`:root[data-cursor="${colour}"]`)
-  const c = (name: string) => parseHex(rule.v[name]!)
-  const surface = (theme: string) => parseHex(vars(`:root[data-theme="${theme}"]`)['--os-surface']!)
+describe.each(CURSOR_COLORS)('colour theme %s', (colour) => {
+  const rule = themeRule(colour)
+  const c = (name: string) => parseHex(rule.vars[name]!)
+  const token = (theme: string, name: string) => parseHex(vars(`:root[data-theme="${theme}"]`)[name]!)
 
-  it('has one block with its three tokens, also usable on a menu chip', () => {
-    expect(Object.keys(rule.v).sort()).toEqual(['--os-cursor-swatch', '--os-page-band', '--os-page-word'])
+  it('has one block with its five colours, also usable on a menu chip', () => {
+    expect(Object.keys(rule.vars).sort()).toEqual(
+      ['--theme-accent', '--theme-accent-dark', '--theme-mark', '--theme-page-band', '--theme-page-word'])
     expect(rule.selectors).toContain(`[data-swatch="${colour}"]`)
     expect(rule.selectors.includes(':root')).toBe(colour === 'blue') // blue is the default
+    expect(rule.selectors.includes('.os-root')).toBe(colour === 'blue') // and on web pages
   })
   it('keeps black page text readable on the band and the word highlight', () => {
-    expect(contrast(BLACK, c('--os-page-word'))).toBeGreaterThanOrEqual(7)
-    expect(contrast(BLACK, c('--os-page-band'))).toBeGreaterThanOrEqual(7)
+    expect(contrast(BLACK, c('--theme-page-word'))).toBeGreaterThanOrEqual(7)
+    expect(contrast(BLACK, c('--theme-page-band'))).toBeGreaterThanOrEqual(7)
   })
   it('has a visible band (stronger than the hover tint) and a word highlight that stands out in it', () => {
-    expect(contrast(c('--os-page-band'), WHITE)).toBeGreaterThanOrEqual(1.1)
-    expect(contrast(WHITE, c('--os-page-band'))).toBeGreaterThan(contrast(WHITE, parseHex(vars(':root')['--os-page-hover']!)))
-    expect(contrast(c('--os-page-word'), c('--os-page-band'))).toBeGreaterThanOrEqual(1.3)
+    expect(contrast(c('--theme-page-band'), WHITE)).toBeGreaterThanOrEqual(1.1)
+    expect(contrast(WHITE, c('--theme-page-band'))).toBeGreaterThan(contrast(WHITE, parseHex(vars(':root')['--os-page-hover']!)))
+    expect(contrast(c('--theme-page-word'), c('--theme-page-band'))).toBeGreaterThanOrEqual(1.3)
   })
-  it('has a swatch that carries white text and shows on the surface and menu overlay of both themes', () => {
-    expect(contrast(WHITE, c('--os-cursor-swatch'))).toBeGreaterThanOrEqual(4.5)
-    expect(contrast(c('--os-cursor-swatch'), surface('dark'))).toBeGreaterThanOrEqual(3)
-    expect(contrast(c('--os-cursor-swatch'), surface('light'))).toBeGreaterThanOrEqual(3)
-    for (const theme of ['dark', 'light']) { // the settings menu's background
-      const overlay = parseHex(vars(`:root[data-theme="${theme}"]`)['--os-overlay']!)
-      expect(contrast(c('--os-cursor-swatch'), overlay), `overlay (${theme})`).toBeGreaterThanOrEqual(3)
+  it('has a menu chip that carries white text and shows on the surface and menu overlay of both themes', () => {
+    expect(contrast(WHITE, c('--theme-accent'))).toBeGreaterThanOrEqual(4.5)
+    for (const theme of ['dark', 'light']) {
+      for (const name of ['--os-surface', '--os-overlay']) {
+        expect(contrast(c('--theme-accent'), token(theme, name)), `${name} (${theme})`).toBeGreaterThanOrEqual(3)
+      }
+    }
+  })
+  it('is the only place that names it', () => {
+    for (const file of ['src/ui-kit/tokens.css', 'src/content/overlay/overlay.css']) {
+      expect(readCss(file), file).toContain("themes.css'")
+      expect(readCss(file).match(/--os-(accent|reading-band|reading-word|band|word|page-band|page-word):\s*(#|rgb)/g), file).toBeNull()
     }
   })
 })
@@ -127,9 +134,9 @@ describe('tokens.css structure', () => {
   it('the plain :root fallback declares color-scheme: dark', () => {
     expect(vars(':root')['color-scheme']).toBe('dark')
   })
-  it('no theme block defines the cursor tokens (the PDF page is white in both themes)', () => {
-    for (const sel of [':root', ':root[data-theme="dark"]', ':root[data-theme="light"]']) {
-      for (const k of ['--os-page-band', '--os-page-word', '--os-cursor-swatch']) expect(vars(sel)[k], `${sel} ${k}`).toBeUndefined()
+  it('no light or dark block defines the page highlight (the PDF page is white in both themes)', () => {
+    for (const sel of [':root[data-theme="dark"]', ':root[data-theme="light"]']) {
+      for (const k of ['--os-page-band', '--os-page-word']) expect(vars(sel)[k], `${sel} ${k}`).toBeUndefined()
     }
   })
   it('has a dark fallback under plain :root equal to dark', () => {

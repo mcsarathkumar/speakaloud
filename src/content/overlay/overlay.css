@@ -1,6 +1,8 @@
 /* The on-page layer, inside its shadow root. Sizes are in px only: rem would follow the page's root font size.
    !important on :host so that no page rule on the host element (opacity, transform, display…) wins over the reset.
    Shared by the two hosts: the layer's <openspeech-overlay> and the listening bar's <openspeech-listen>. */
+@import '../../ui-kit/themes.css';
+
 :host { all: initial !important; }
 /* The one host in the page's flow: its own line, so it covers nothing. */
 :host(openspeech-listen) { display: block !important; clear: both !important; margin: 10px 0 14px !important; }
@@ -11,12 +13,13 @@
   --os-text-muted: #4a5163;
   --os-border: #d3d6e2;
   --os-hover: rgba(120, 126, 140, 0.16);
-  --os-accent: #5b4ae0;
+  --os-accent: var(--theme-accent);
   --os-accent-contrast: #ffffff;
-  --os-focus: #3b2fc0;
+  --os-focus: color-mix(in srgb, var(--os-accent) 75%, black);
   --os-shadow: 0 1px 3px rgba(20, 22, 28, 0.14), 0 8px 24px rgba(20, 22, 28, 0.16);
-  --os-band: rgba(60, 120, 245, 0.2);
-  --os-word: rgba(60, 120, 245, 0.34);
+  --os-band: color-mix(in srgb, var(--theme-mark) 21%, transparent);
+  --os-word: color-mix(in srgb, var(--theme-mark) 36%, transparent);
+  accent-color: var(--os-accent);
   --os-paper: #fcfbf8;
   --os-ink: #23242a;
   color-scheme: light;
@@ -30,18 +33,12 @@
   --os-text: #f2f4f8;
   --os-text-muted: #aab2c0;
   --os-border: #3a4150;
-  --os-accent: #8b7cff;
+  --os-accent: var(--theme-accent-dark);
   --os-accent-contrast: #0f1115;
-  --os-focus: #b3a9ff;
+  --os-focus: color-mix(in srgb, var(--os-accent) 70%, white);
   --os-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
-/* The cursor colours: translucent, so the page's text stays readable on light and on dark pages. */
-.os-root[data-cursor="pink"] { --os-band: rgba(236, 72, 153, 0.2); --os-word: rgba(236, 72, 153, 0.34); }
-.os-root[data-cursor="red"] { --os-band: rgba(239, 68, 68, 0.2); --os-word: rgba(239, 68, 68, 0.34); }
-.os-root[data-cursor="green"] { --os-band: rgba(34, 180, 80, 0.22); --os-word: rgba(34, 180, 80, 0.38); }
-.os-root[data-cursor="orange"] { --os-band: rgba(245, 140, 20, 0.22); --os-word: rgba(245, 140, 20, 0.38); }
-
 *, *::before, *::after { box-sizing: border-box; }
 
 .os-bands { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 2147483646; }

@@ -562,10 +562,10 @@ test.describe('reader UI', () => {
   test('cursor colour drives the reading band in both themes', async () => {
     h = await launchWithExtension({ audioMs: 30_000 })
     const { page, problems } = await openViewer('list.pdf')
-    const GREEN = 'rgb(209, 240, 215)' // --os-page-band of green (tokens.css)
+    const GREEN = 'rgb(209, 240, 215)' // --os-page-band of green (themes.css)
     const band = page.locator('.os-bands--reading .os-band').first()
     const html = page.locator('html')
-    const radio = (name: string) => menu(page).getByRole('radiogroup', { name: 'Cursor colour' }).getByRole('radio', { name })
+    const radio = (name: string) => menu(page).getByRole('radiogroup', { name: 'Colour theme' }).getByRole('radio', { name })
     const setTheme = async (theme: 'Dark' | 'Light') => {
       await menu(page).getByRole('radio', { name: theme }).click()
       await expect(html).toHaveAttribute('data-theme', theme.toLowerCase())

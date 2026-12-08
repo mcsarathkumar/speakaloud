@@ -1,0 +1,47 @@
+/* The colour themes: the one place their colours are written. data-cursor (set by applyTheme, theme.ts) picks one, on a
+   page's root and on the web-page layer's .os-root; data-swatch gives a picker chip its own. Blue is the default.
+     --theme-accent, --theme-accent-dark   buttons and controls in the light and in the dark theme
+     --theme-mark                          the reading highlight over a web page or a book, drawn translucent
+     --theme-page-band, --theme-page-word  the same over the white PDF page: opaque, multiplied over it */
+:root,
+.os-root,
+[data-cursor="blue"],
+[data-swatch="blue"] {
+  --theme-accent: #3c70d6;
+  --theme-accent-dark: #7ba4ff;
+  --theme-mark: #3c78f5;
+  --theme-page-band: #dbe6ff;
+  --theme-page-word: #a8c4ff;
+}
+[data-cursor="pink"],
+[data-swatch="pink"] {
+  --theme-accent: #c34481;
+  --theme-accent-dark: #f27ab4;
+  --theme-mark: #ec4899;
+  --theme-page-band: #ffdcef;
+  --theme-page-word: #ffaad6;
+}
+[data-cursor="red"],
+[data-swatch="red"] {
+  --theme-accent: #ce4141;
+  --theme-accent-dark: #ff8585;
+  --theme-mark: #ef4444;
+  --theme-page-band: #ffdcdc;
+  --theme-page-word: #ffadad;
+}
+[data-cursor="green"],
+[data-swatch="green"] {
+  --theme-accent: #28843b;
+  --theme-accent-dark: #5fce78;
+  --theme-mark: #22b450;
+  --theme-page-band: #d1f0d7;
+  --theme-page-word: #86d99a;
+}
+[data-cursor="orange"],
+[data-swatch="orange"] {
+  --theme-accent: #b65a00;
+  --theme-accent-dark: #ffa047;
+  --theme-mark: #f58c14;
+  --theme-page-band: #ffe4c9;
+  --theme-page-word: #ffb870;
+}

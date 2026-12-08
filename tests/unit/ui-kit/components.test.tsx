@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { contrast, parseHex } from '../../support/contrast'
+import { themeVars } from '../../support/theme-vars'
+import { CURSOR_COLORS } from '../../../src/shared/settings'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -321,14 +323,11 @@ describe('components: focus, placement, keyboard and contrast edge cases', () =>
   })
 
   describe('contrast of component pairs', () => {
-    const css = readFileSync('src/ui-kit/tokens.css', 'utf8')
-    const theme = (sel: string): Record<string, string> => {
-      const block = css.split(sel + ' {')[1]!.split('}')[0]!
-      return Object.fromEntries([...block.matchAll(/--os-([\w-]+):\s*(#[0-9a-fA-F]{3,6});/g)].map((m) => [m[1]!, m[2]!]))
-    }
-    for (const name of ['dark', 'light']) {
-      it(`${name}: 3:1 for UI boundaries and 4.5:1 for labels`, () => {
-        const t = theme(`:root[data-theme="${name}"]`)
+    const theme = (mode: 'dark' | 'light', colour: string): Record<string, string> =>
+      Object.fromEntries(Object.entries(themeVars(mode, colour)).filter(([, v]) => v.startsWith('#')).map(([k, v]) => [k.replace('--os-', ''), v]))
+    for (const name of ['dark', 'light'] as const) {
+      it.each(CURSOR_COLORS)(`${name}, %s: 3:1 for UI boundaries and 4.5:1 for labels`, (colour) => {
+        const t = theme(name, colour)
         const c = (a: string, b: string) => contrast(parseHex(t[a]!), parseHex(t[b]!))
         const surfaces = ['bg', 'surface', 'overlay']
         for (const s of surfaces) {

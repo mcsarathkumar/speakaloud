@@ -10,9 +10,8 @@ import type { PlaybackCommand, TabRequest } from '../shared/messages'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { ErrorInfo, PlaybackState } from '../shared/types'
 import { HealthBanner } from '../ui/HealthBanner'
-import { useHealth, useSettings } from '../ui/hooks'
+import { useAppearance, useHealth, useSettings } from '../ui/hooks'
 import { currentPlatform } from '../ui/platform'
-import { applyTheme } from '../ui-kit/theme'
 import { PanelActions } from './PanelActions'
 import { jumpCommand, ReaderList } from './ReaderList'
 import { SiteSettings } from './SiteSettings'
@@ -60,8 +59,7 @@ export function SidePanel() {
   const loaded = isLoaded(state)
   useEffect(() => { if (loaded) setHint(false) }, [loaded])
 
-  const theme = s.theme
-  useEffect(() => applyTheme(document.documentElement, theme), [theme]) // the cleanup runs before the next apply
+  useAppearance(s)
 
   const onSelect = (index: number) => {
     const cmd = jumpCommand(state, index)

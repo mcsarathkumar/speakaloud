@@ -12,10 +12,9 @@ import type { PlaybackCommand } from '../shared/messages'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
 import type { PlaybackState, SentenceItem } from '../shared/types'
 import { HealthBanner } from '../ui/HealthBanner'
-import { useHealth, useSettings } from '../ui/hooks'
+import { useAppearance, useHealth, useSettings } from '../ui/hooks'
 import { currentPlatform } from '../ui/platform'
 import { Icon } from '../ui-kit/icons'
-import { applyTheme } from '../ui-kit/theme'
 import { createAutoSpeed } from './auto-speed'
 import { countWords, firstWord, stepSpeed, wordLabel, wordsRemaining } from './math'
 import { PlayerPill } from './PlayerPill'
@@ -167,11 +166,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
     return true
   })
 
-  const theme = s.theme
-  useEffect(() => applyTheme(document.documentElement, theme), [theme]) // the cleanup runs before the next apply
-
-  const cursorColor = s.cursorColor
-  useEffect(() => void (document.documentElement.dataset.cursor = cursorColor), [cursorColor]) // tokens.css: the band's colour
+  useAppearance(s)
 
   const active = state.status === 'loading' || state.status === 'playing'
   useEffect(() => {

@@ -1,4 +1,6 @@
 /* openspeech design tokens: original palette, system fonts only, no remote assets. */
+@import './themes.css';
+
 /* plain :root is the fallback and equals dark */
 :root {
   color-scheme: dark;
@@ -9,15 +11,15 @@
   --os-border: #3a4150;
   --os-text: #f2f4f8;
   --os-text-muted: #aab2c0;
-  --os-accent: #8b7cff;
+  --os-accent: var(--theme-accent-dark);
   --os-accent-contrast: #0f1115;
-  --os-reading-band: rgba(139, 124, 255, 0.22);
-  --os-reading-word: rgba(139, 124, 255, 0.4);
+  --os-reading-band: color-mix(in srgb, var(--os-accent) 22%, transparent);
+  --os-reading-word: color-mix(in srgb, var(--os-accent) 40%, transparent);
   --os-hover: rgba(120, 126, 140, 0.16);
   /* Opaque hover tint for the white PDF page, multiplied over it (sentence-bands.ts). */
   --os-page-hover: #e8e9ee;
   --os-danger: #ff7a7a;
-  --os-focus: #b3a9ff;
+  --os-focus: color-mix(in srgb, var(--os-accent) 70%, white);
   --os-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --os-shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
 
@@ -41,15 +43,15 @@
   --os-border: #3a4150;
   --os-text: #f2f4f8;
   --os-text-muted: #aab2c0;
-  --os-accent: #8b7cff;
+  --os-accent: var(--theme-accent-dark);
   --os-accent-contrast: #0f1115;
-  --os-reading-band: rgba(139, 124, 255, 0.22);
-  --os-reading-word: rgba(139, 124, 255, 0.4);
+  --os-reading-band: color-mix(in srgb, var(--os-accent) 22%, transparent);
+  --os-reading-word: color-mix(in srgb, var(--os-accent) 40%, transparent);
   --os-hover: rgba(120, 126, 140, 0.16);
   /* Opaque hover tint for the white PDF page, multiplied over it (sentence-bands.ts). */
   --os-page-hover: #e8e9ee;
   --os-danger: #ff7a7a;
-  --os-focus: #b3a9ff;
+  --os-focus: color-mix(in srgb, var(--os-accent) 70%, white);
   --os-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
   --os-shadow-2: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
@@ -63,51 +65,25 @@
   --os-border: #c9cddb;
   --os-text: #14161c;
   --os-text-muted: #4a5163;
-  --os-accent: #5b4ae0;
+  --os-accent: var(--theme-accent);
   --os-accent-contrast: #ffffff;
-  --os-reading-band: rgba(91, 74, 224, 0.2);
-  --os-reading-word: rgba(91, 74, 224, 0.35);
+  --os-reading-band: color-mix(in srgb, var(--os-accent) 20%, transparent);
+  --os-reading-word: color-mix(in srgb, var(--os-accent) 35%, transparent);
   --os-hover: rgba(120, 126, 140, 0.16);
   --os-page-hover: #e8e9ee;
   --os-danger: #c0262d;
-  --os-focus: #3b2fc0;
+  --os-focus: color-mix(in srgb, var(--os-accent) 75%, black);
   --os-shadow-1: 0 1px 2px rgba(20, 22, 28, 0.12);
   --os-shadow-2: 0 8px 24px rgba(20, 22, 28, 0.18);
 }
 
-/* Cursor colour (data-cursor on the root, set by the viewer): the reading band and the word highlight on the PDF
-   page, which is white in both themes, so these do not follow the theme. All opaque and multiplied over the page.
-   The swatch is the settings menu's chip (white text on it); data-swatch gives each chip its own colour. */
-:root,
-:root[data-cursor="blue"],
-[data-swatch="blue"] {
-  --os-page-band: #dbe6ff;
-  --os-page-word: #a8c4ff;
-  --os-cursor-swatch: #3c70d6;
-}
-:root[data-cursor="pink"],
-[data-swatch="pink"] {
-  --os-page-band: #ffdcef;
-  --os-page-word: #ffaad6;
-  --os-cursor-swatch: #c34481;
-}
-:root[data-cursor="red"],
-[data-swatch="red"] {
-  --os-page-band: #ffdcdc;
-  --os-page-word: #ffadad;
-  --os-cursor-swatch: #ce4141;
-}
-:root[data-cursor="green"],
-[data-swatch="green"] {
-  --os-page-band: #d1f0d7;
-  --os-page-word: #86d99a;
-  --os-cursor-swatch: #28843b;
-}
-:root[data-cursor="orange"],
-[data-swatch="orange"] {
-  --os-page-band: #ffe4c9;
-  --os-page-word: #ffb870;
-  --os-cursor-swatch: #b65a00;
+/* The PDF page is white in both themes, so its highlight does not follow light or dark. Native checkboxes, sliders and
+   lists take the accent too. */
+:root {
+  --os-page-band: var(--theme-page-band);
+  --os-page-word: var(--theme-page-word);
+  --os-on-swatch: #ffffff; /* the "Aa" on a picker chip, in light and in dark */
+  accent-color: var(--os-accent);
 }
 
 /* Search matches on the white PDF page (both themes), multiplied over it: the current one orange, the others yellow-green. */

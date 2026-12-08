@@ -256,9 +256,8 @@ export function createOverlay(deps: { win: Window; send(msg: PlaybackCommand | P
     const first = settings === null
     settings = s
     untheme()
-    untheme = applyTheme(root, s.theme, win)
-    page.theme(s.theme)
-    root.dataset.cursor = s.cursorColor
+    untheme = applyTheme(root, s, win)
+    page.theme(s)
     redraw()
     if (first) followSentence()
   }

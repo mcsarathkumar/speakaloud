@@ -2,9 +2,8 @@
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { DEFAULT_SETTINGS } from '../shared/settings'
-import { useSettings } from '../ui/hooks'
+import { useAppearance, useSettings } from '../ui/hooks'
 import { IconButton } from '../ui-kit/components'
-import { applyTheme } from '../ui-kit/theme'
 import { keepBook, listBooks, removeBook, type Book } from './book-store'
 import { ACCEPT, readerFor, refusal } from '../formats/registry'
 
@@ -14,8 +13,7 @@ const size = (bytes: number): string => (bytes < 1e6 ? `${Math.ceil(bytes / 1e3)
 
 export function Library(): JSX.Element {
   const [settings] = useSettings()
-  const theme = (settings ?? DEFAULT_SETTINGS).theme
-  useEffect(() => applyTheme(document.documentElement, theme), [theme])
+  useAppearance(settings ?? DEFAULT_SETTINGS)
   const [books, setBooks] = useState<Book[]>([])
   const [problem, setProblem] = useState<string | null>(null)
   const [over, setOver] = useState(false)

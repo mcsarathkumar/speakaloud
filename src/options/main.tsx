@@ -1,12 +1,22 @@
 import { render } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { OllamaClient, SynthError } from '../ollama/client'
-import { isLocalBaseUrl, validateBaseUrl } from '../shared/settings'
+import { DEFAULT_SETTINGS, isLocalBaseUrl, validateBaseUrl, type ThemeSetting } from '../shared/settings'
 import { HealthBanner } from '../ui/HealthBanner'
-import { useHealth, useSettings } from '../ui/hooks'
+import { useAppearance, useHealth, useSettings } from '../ui/hooks'
 import { currentPlatform } from '../ui/platform'
 import { SpeedSlider } from '../ui/SpeedSlider'
 import { VoiceSelect } from '../ui/VoiceSelect'
+import { ColorSwatches, Segmented } from '../ui-kit/components'
+import '../ui-kit/tokens.css'
+import '../ui-kit/components.css'
+import './options.css'
+
+const THEMES: { value: ThemeSetting; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]
 
 const PLATFORM = currentPlatform()
 const SAMPLE = 'This is a voice test.'
@@ -16,6 +26,7 @@ type PitchAudio = HTMLAudioElement & { preservesPitch: boolean }
 
 function Options() {
   const [settings, update] = useSettings()
+  useAppearance(settings ?? DEFAULT_SETTINGS)
   const [health, recheck] = useHealth(settings?.baseUrl)
   const [draft, setDraft] = useState('')
   const [urlError, setUrlError] = useState<string | null>(null)
@@ -87,6 +98,17 @@ function Options() {
   return (
     <main class="options">
       <h1>openspeech_phonon settings</h1>
+
+      <section aria-labelledby="look-h">
+        <h2 id="look-h">Appearance</h2>
+        <div class="row">
+          <Segmented label="Theme" value={settings.theme} options={THEMES} onChange={(theme) => update({ theme })} />
+        </div>
+        <div class="row">
+          <span aria-hidden="true">Colour theme</span>
+          <ColorSwatches label="Colour theme" value={settings.cursorColor} onChange={(cursorColor) => update({ cursorColor })} />
+        </div>
+      </section>
 
       <section aria-labelledby="conn-h">
         <h2 id="conn-h">Ollama connection</h2>

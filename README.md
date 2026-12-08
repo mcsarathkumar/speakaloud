@@ -265,7 +265,7 @@ reloaded. Turning it on again needs the access: Chrome asks if you removed it.
 
 ### Options page
 
-Ollama address, voice (with **Test voice**), speed, sentence highlight, scroll-follow and skipping of citations,
+Light or dark, colour theme, Ollama address, voice (with **Test voice**), speed, sentence highlight, scroll-follow and skipping of citations,
 references and infoboxes.
 
 ## The PDF reader
@@ -371,8 +371,9 @@ These lists are kept on this computer only.
 The **Settings** button in the header opens a menu. Every choice is saved in your settings and applies at once.
 
 - **Theme:** System, Light or Dark. System follows the browser. Pages stay white in every theme.
-- **Cursor colour:** the colour of the reading band and the word box: Blue (default), Pink, Red, Green or Orange.
-  The band sits on the white page, so it looks the same in both themes.
+- **Colour theme:** Blue (default), Pink, Red, Green or Orange, for the whole extension: buttons, switches, sliders,
+  the player and the reading highlight, here, on the home page, in the side panel, on the settings page and on web
+  pages. The highlight on a PDF page, which is white, looks the same in light and dark.
 - **Highlight Sentence:** the reading band and the current-word box. Off: neither is drawn, and the viewer no longer
   scrolls to follow the reading. This is the same setting as **Highlight the sentence being read** on the options
   page.
