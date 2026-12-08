@@ -5,7 +5,7 @@ import { Icon, type IconName } from '../../../../src/ui/kit/icons'
 const NAMES: IconName[] = ['play', 'pause', 'skip-back', 'skip-forward', 'rotate-ccw', 'volume-2', 'volume-x', 'x',
   'search', 'chevron-up', 'chevron-down', 'chevron-right', 'plus', 'minus', 'settings', 'arrow-down-to-line',
   'heart', 'user-round', 'square', 'list', 'moon', 'sun', 'monitor', 'gauge',
-  'ellipsis', 'keyboard', 'circle-help']
+  'ellipsis', 'keyboard', 'circle-help', 'lock', 'eye', 'eye-off']
 
 describe('Icon', () => {
   it.each(NAMES)('%s renders a decorative svg', (name) => {

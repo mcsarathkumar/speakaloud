@@ -1,6 +1,7 @@
 import type { JSX } from 'preact'
 import {
-  ArrowDownToLine, BookOpen, ChevronDown, ChevronRight, ChevronUp, CircleQuestionMark, Ellipsis, Gauge, Heart, House, Keyboard, List,
+  ArrowDownToLine, BookOpen, ChevronDown, ChevronRight, ChevronUp, CircleQuestionMark, Ellipsis, Eye, EyeOff, Gauge, Heart, House,
+  Keyboard, List, Lock,
   Minus, Monitor, Moon, PanelLeft, Pause, Play, Plus, RotateCcw, Search, Settings, SkipBack, SkipForward, Square, Sun,
   UserRound, Volume2, VolumeX, X,
 } from 'lucide-preact'
@@ -9,6 +10,7 @@ export type IconName = 'play' | 'pause' | 'skip-back' | 'skip-forward' | 'rotate
   | 'search' | 'chevron-up' | 'chevron-down' | 'chevron-right' | 'plus' | 'minus' | 'settings' | 'arrow-down-to-line'
   | 'heart' | 'user-round' | 'square' | 'list' | 'moon' | 'sun' | 'monitor' | 'gauge'
   | 'ellipsis' | 'keyboard' | 'circle-help' | 'book-open' | 'panel-left' | 'home'
+  | 'lock' | 'eye' | 'eye-off'
 
 const ICONS = {
   play: Play, pause: Pause, 'skip-back': SkipBack, 'skip-forward': SkipForward, 'rotate-ccw': RotateCcw,
@@ -17,6 +19,7 @@ const ICONS = {
   heart: Heart, 'user-round': UserRound, square: Square, list: List, moon: Moon, sun: Sun, monitor: Monitor, gauge: Gauge,
   ellipsis: Ellipsis, keyboard: Keyboard, 'circle-help': CircleQuestionMark,
   'book-open': BookOpen, 'panel-left': PanelLeft, home: House,
+  lock: Lock, eye: Eye, 'eye-off': EyeOff,
 } satisfies Record<IconName, unknown>
 
 /** Decorative (aria-hidden) unless `title` is given, then an img with that accessible name. */

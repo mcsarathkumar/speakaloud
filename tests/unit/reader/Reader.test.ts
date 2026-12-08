@@ -95,29 +95,54 @@ describe('a reader page', () => {
     expect(events).toEqual(['highlight:1:with-controls', 'reveal:1', 'read:1'])
   })
 
-  it('asks for a password, again after a wrong one, and goes on opening', async () => {
+  it('shows a locked file as its own screen, says when the password is wrong, then goes on opening', async () => {
     const given: string[] = []
+    let refuse = () => {}
     await start(async ({ askPassword }) => {
       given.push(await askPassword(false))
+      await new Promise<void>((resolve) => (refuse = resolve)) // the file is being tried
       given.push(await askPassword(true))
       return { view: view() }
     })
-    const field = () => shell.querySelector<HTMLInputElement>('.pdf-notice input[type="password"]')
+    const field = () => shell.querySelector<HTMLInputElement>('.rd-lock input')
+    const open = () => shell.querySelector<HTMLButtonElement>('.rd-lock button[type="submit"]')!
     const enter = (value: string) =>
       act(async () => {
         field()!.value = value
         field()!.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
       })
     await vi.waitFor(() => expect(field()).not.toBeNull())
-    expect(shell.textContent).toContain('password-protected')
+    expect(shell.querySelector('.rd-lock')!.textContent).toContain('This file is locked')
+    expect(shell.querySelector('.rd-lock')!.textContent).toContain('It is not saved')
+    expect(field()!.labels![0]!.textContent).toBe('Password')
+    expect(field()!.type).toBe('password')
     expect(field()!.getAttribute('autocomplete')).toBe('off')
+    expect(shell.querySelector('.rd-pill')).toBeNull()
+
+    const show = shell.querySelector<HTMLButtonElement>('button[aria-label="Show password"]')!
+    await act(async () => show.click())
+    expect(field()!.type).toBe('text')
+    await act(async () => show.click())
+    expect(field()!.type).toBe('password')
+
     await enter('')
     expect(given).toEqual([])
     await enter('guess')
-    await vi.waitFor(() => expect(shell.textContent).toContain('not right'))
+    expect(open().disabled).toBe(true)
+    expect(open().textContent).toBe('Opening…')
+    expect(shell.querySelector('.rd-lock')).not.toBeNull()
+
+    await act(async () => refuse())
+    await vi.waitFor(() => expect(field()!.getAttribute('aria-invalid')).toBe('true'))
+    const error = shell.querySelector('.rd-lock [role="alert"]')!
+    expect(error.textContent).toBe('Wrong password. Try again.')
+    expect(field()!.getAttribute('aria-describedby')).toContain(error.id)
     expect(field()!.value).toBe('')
+    expect(open().disabled).toBe(false)
+
     await enter('secret')
-    await vi.waitFor(() => expect(field()).toBeNull())
+    await vi.waitFor(() => expect(shell.querySelector('.rd-lock')).toBeNull())
+    expect(shell.querySelector('.rd-pill')).not.toBeNull()
     expect(given).toEqual(['guess', 'secret'])
   })
 

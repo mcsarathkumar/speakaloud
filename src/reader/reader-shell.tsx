@@ -22,6 +22,7 @@ import type { Timing } from '../highlight/word-timing'
 import { FollowScroll, RESUMES_FOLLOWING } from '../highlight/follow-scroll'
 import type { Notice } from './notice'
 import { attachSentencePointer, type ReadingTargets } from '../highlight/sentence-pointer'
+import { PasswordCard } from './PasswordCard'
 import { NoticeCard, PlaybackErrorCard } from './ShellCards'
 import { ReaderHeader, type ViewerNav } from './header/ReaderHeader'
 import type { ReaderKeyAction } from '../shared/keys'
@@ -207,13 +208,14 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const error = state.status === 'error' ? state.error : undefined
   // The no-text error is already the no-text notice; any other error (or a no-text start-up failure) gets a card.
   const showError = error && !(error.kind === 'no-text' && p.notice?.kind === 'no-text')
+  const password = p.notice?.password // a locked file: its own screen, and nothing to play yet
   const position = state.total > 0 && state.status !== 'idle' ? `${state.index + 1} / ${state.total}` : undefined
 
   return (
     <div class="rd-shell" data-status={state.status} data-error-kind={error?.kind} data-position={position}>
       <ReaderHeader title={p.title} view={p.view} settings={s} update={update} />
       <div class="rd-cards">
-        {p.notice && <NoticeCard notice={p.notice} />}
+        {p.notice && !password && <NoticeCard notice={p.notice} />}
         {health && !health.ok && (
           <div class="os-card rd-card rd-card--health">
             <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />
@@ -221,30 +223,33 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
         )}
         {showError && <PlaybackErrorCard error={error} />}
       </div>
-      <div class="rd-pill-host">
-        <ScrollToListening visible={listening.visible} direction={listening.direction} onClick={listening.scrollToListening}
-          word={listeningWord} />
-        <PlayerPill
-          state={{ ...state, speed: s.speed }}
-          muted={s.muted}
-          autoSpeed={s.autoSpeed}
-          wordsLeft={wordsLeft}
-          voices={voices}
-          voice={s.voice}
-          baseUrl={s.baseUrl}
-          model={s.model}
-          hasDocument={!!p.items && p.items.length > 0}
-          onCommand={(c) => {
-            if (RESUMES_FOLLOWING.has(c.type)) follow.resume()
-            send(c)
-          }}
-          onPlayFromStart={() => void startHere()}
-          onMuted={(muted) => update({ muted })}
-          onSpeed={(speed) => update({ speed })}
-          onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
-          onVoice={(voice) => update({ voice })}
-        />
-      </div>
+      {password && <PasswordCard notice={{ ...p.notice!, password }} />}
+      {!password && (
+        <div class="rd-pill-host">
+          <ScrollToListening visible={listening.visible} direction={listening.direction} onClick={listening.scrollToListening}
+            word={listeningWord} />
+          <PlayerPill
+            state={{ ...state, speed: s.speed }}
+            muted={s.muted}
+            autoSpeed={s.autoSpeed}
+            wordsLeft={wordsLeft}
+            voices={voices}
+            voice={s.voice}
+            baseUrl={s.baseUrl}
+            model={s.model}
+            hasDocument={!!p.items && p.items.length > 0}
+            onCommand={(c) => {
+              if (RESUMES_FOLLOWING.has(c.type)) follow.resume()
+              send(c)
+            }}
+            onPlayFromStart={() => void startHere()}
+            onMuted={(muted) => update({ muted })}
+            onSpeed={(speed) => update({ speed })}
+            onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
+            onVoice={(voice) => update({ voice })}
+          />
+        </div>
+      )}
     </div>
   )
 }

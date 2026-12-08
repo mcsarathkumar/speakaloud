@@ -73,11 +73,6 @@ html { overflow-y: scroll; }
 .pdf-notice[data-notice-kind='loading'] { border-style: dashed; }
 .pdf-notice[data-notice-kind='loading'] .rd-card__message { font-weight: 400; color: var(--os-text-muted); }
 .pdf-notice-detail, .pdf-notice-debug { color: var(--os-text-muted); }
-.pdf-notice-password { display: flex; flex-wrap: wrap; gap: 8px; }
-.pdf-notice-password input {
-  font: inherit; color: var(--os-text); background: var(--os-surface-raised);
-  border: 1px solid var(--os-border); border-radius: var(--os-radius-sm); padding: 6px 10px; min-width: 0;
-}
 .rd-error, .rd-card--health { border-left: 4px solid var(--os-danger); }
 .rd-card--health .health-banner { display: flex; flex-direction: column; gap: var(--os-space-2); }
 .rd-card--health .health-banner p { margin: 0; }
@@ -85,6 +80,24 @@ html { overflow-y: scroll; }
   margin: var(--os-space-2) 0; padding: var(--os-space-2) var(--os-space-3); overflow-x: auto; white-space: pre-wrap;
   font-size: 12px; color: var(--os-text); background: var(--os-surface-raised); border-radius: var(--os-radius-sm);
 }
+
+/* A locked file (PasswordCard.tsx): centred in the window below the header. Fixed, so it takes no room from the pages. */
+.rd-lock {
+  position: fixed; inset: 48px 0 0; z-index: 10; display: flex; justify-content: center; align-items: safe center;
+  padding: var(--os-space-4); overflow: auto; pointer-events: none;
+}
+.rd-lock__card { width: min(360px, 100%); flex: none; text-align: center; pointer-events: auto; }
+.rd-lock__icon { display: inline-flex; color: var(--os-text-muted); }
+.rd-lock h2 { margin: var(--os-space-2) 0 var(--os-space-1); font-size: 18px; }
+.rd-lock__help { margin: 0 0 var(--os-space-4); color: var(--os-text-muted); }
+.rd-lock form { display: flex; flex-direction: column; gap: var(--os-space-2); text-align: left; }
+.rd-lock label { font-weight: 600; }
+.rd-lock__field { position: relative; display: flex; }
+.rd-lock__field input { flex: 1; min-width: 0; min-height: 40px; padding-right: 40px; }
+.rd-lock__field .os-iconbtn { position: absolute; right: 6px; top: 6px; }
+.rd-lock .rd-lock__error { margin: 0; color: var(--os-danger); }
+.rd-lock input[aria-invalid='true'] { border-color: var(--os-danger); }
+.rd-lock button[type='submit'] { margin-top: var(--os-space-2); }
 
 /* Pages: white and centred on the canvas, with room at the bottom so the pill never covers the last lines. */
 /* No overflow clipping here: a page wider than the window overflows to the right (`safe center`) and the window's

@@ -13,8 +13,7 @@ type Screen = Pick<ReaderShellProps, 'title' | 'tabId' | 'items' | 'notice' | 'l
   doc: ReaderView | null
 }
 
-const ASK_PASSWORD = 'This file is password-protected. Enter its password to open it.'
-const WRONG_PASSWORD = 'That password is not right. Try again.'
+const LOCKED = { kind: 'password', message: 'This file is locked', detail: 'Enter its password to open it. It is not saved.' }
 
 const errorState = (s: Pick<Settings, 'voice' | 'speed'>, message: string): PlaybackState =>
   ({ status: 'error', index: 0, total: 0, voice: s.voice, speed: s.speed, error: { kind: 'no-text', message } })
@@ -70,11 +69,12 @@ export function useOpenDocument(source: ReaderSource): ReaderShellProps {
     }
     const askPassword = (wrong: boolean): Promise<string> =>
       new Promise((resolve) => {
+        const ask = (busy: boolean): void => show({ notice: { ...LOCKED, password: { wrong, busy, submit } } })
         const submit = (value: string): void => {
-          show({ notice: loading })
+          ask(true)
           resolve(value)
         }
-        show({ notice: { kind: 'password', message: wrong ? WRONG_PASSWORD : ASK_PASSWORD, password: { submit } } })
+        ask(false)
       })
     const open = async (): Promise<void> => {
       const tabId = (await chrome.tabs.getCurrent().catch(() => undefined))?.id ?? null

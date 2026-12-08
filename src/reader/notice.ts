@@ -7,6 +7,6 @@ export interface Notice {
   debug?: string
   /** A button; when run() resolves to a message (e.g. the user declined), it is shown under the button. */
   action?: { label: string; run(): void | Promise<string | undefined | void> }
-  /** Asks for the file's password. The value is handed over once and kept nowhere. */
-  password?: { submit(value: string): void }
+  /** The file is locked (PasswordCard.tsx): `wrong` after a wrong password, `busy` while one is tried. */
+  password?: { wrong: boolean; busy: boolean; submit(value: string): void }
 }
