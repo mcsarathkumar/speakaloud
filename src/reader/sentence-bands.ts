@@ -5,7 +5,7 @@
 // after its last character, mid-line, even when two sentences share a line. The text-layer spans keep their os-hover /
 // os-reading classes (tests and the follow-scroll target use them); only the drawing lives here. The estimated current
 // word (use-word-highlight.ts) is a third layer above the reading band, redrawn on its own as the word moves. Search
-// matches (search-bands.ts) are two more, drawn one page at a time (setPageBands).
+// matches (pages/pdf/search.ts) are two more, drawn one page at a time (setPageBands).
 
 export interface Box { left: number; top: number; right: number; bottom: number }
 export type BandKind = 'hover' | 'reading' | 'word' | 'search' | 'search-current'

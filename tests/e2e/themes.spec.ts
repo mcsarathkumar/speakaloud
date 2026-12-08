@@ -20,11 +20,11 @@ for (const theme of ['light', 'dark'] as const) {
     page.on('pageerror', (e) => errors.push(e))
     const extension = (path: string) => `chrome-extension://${h.extensionId}/${path}`
 
-    await page.goto(extension('src/library/library.html'))
+    await page.goto(extension('src/pages/library/library.html'))
     await expect(page.getByRole('button', { name: 'Open file' })).toHaveCSS('background-color', GREEN[theme])
     await shot(page, 'home')
 
-    await page.goto(extension('src/options/index.html'))
+    await page.goto(extension('src/pages/options/index.html'))
     await expect(page.getByRole('button', { name: 'Test voice' })).toHaveCSS('background-color', GREEN[theme])
     await shot(page, 'settings')
     // Picking another colour there changes the page at once.
@@ -34,7 +34,7 @@ for (const theme of ['light', 'dark'] as const) {
     await shot(page, 'settings-pink')
     await h.setSettings({ cursorColor: 'green' })
 
-    await page.goto(extension('src/sidepanel/index.html'))
+    await page.goto(extension('src/pages/sidepanel/index.html'))
     await expect(page.locator('.os-iconbtn--accent').first()).toHaveCSS('background-color', GREEN[theme])
     await shot(page, 'side-panel')
 

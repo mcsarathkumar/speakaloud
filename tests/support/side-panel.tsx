@@ -2,7 +2,7 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, vi } from 'vitest'
-import { SidePanel } from '../../src/sidepanel/SidePanel'
+import { SidePanel } from '../../src/pages/sidepanel/SidePanel'
 import type { Snapshot } from '../../src/shared/messages'
 import type { PlaybackState, PlaybackStatus, SentenceItem } from '../../src/shared/types'
 import { FakeEvent, installChromeFake } from './chrome-fake'

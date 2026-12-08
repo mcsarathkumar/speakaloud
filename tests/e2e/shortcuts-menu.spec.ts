@@ -201,7 +201,7 @@ test.describe('side panel', () => {
     h = await launchWithExtension({ audioMs: 4000 })
     const { page } = await openFixture('article.html')
     const panel = await h.context.newPage()
-    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html`)
+    await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html`)
     await panel.locator('.panel').waitFor()
     await expect(panel.locator('.reader-empty')).toBeVisible()
     // Idle: the pill offers Play for the active tab, and the hint names the other ways to start.
@@ -231,7 +231,7 @@ test.describe('side panel', () => {
     h = await launchWithExtension({ audioMs: 2500 })
     const { page } = await openFixture('article.html')
     const panel = await h.context.newPage()
-    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html`)
+    await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html`)
     await page.bringToFront()
     await command('toggle-play')
     await expect(panel.locator('button[data-index]')).toHaveCount(ARTICLE.length, { timeout: 5000 })
@@ -276,7 +276,7 @@ test.describe('the PDF viewer tab', () => {
 
   async function openViewer(): Promise<{ page: Page; tabId: number }> {
     const page = await h.context.newPage()
-    const url = `chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`
+    const url = `chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`
     await page.goto(url)
     await page.bringToFront()
     await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 }) // the PDF's sentences are in

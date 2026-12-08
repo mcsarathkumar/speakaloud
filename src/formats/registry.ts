@@ -1,10 +1,10 @@
 // The one list of the files the reader opens: the extensions of each and the page that reads it. The file picker, the
 // home page, the side panel and the service worker all follow from it. Pure data: no parser is imported here (the book
-// viewer maps each book format to its loader, src/viewers/book/loaders.ts).
+// viewer maps each book format to its loader, src/pages/book/loaders.ts).
 
-export const PDF_VIEWER = 'src/viewers/pdf/viewer.html'
+export const PDF_VIEWER = 'src/pages/pdf/viewer.html'
 /** Flowing text in our own typography: every format but PDF. */
-export const BOOK_VIEWER = 'src/viewers/book/viewer.html'
+export const BOOK_VIEWER = 'src/pages/book/viewer.html'
 export const READER_PAGES = [PDF_VIEWER, BOOK_VIEWER]
 
 export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx' | 'doc' | 'odt' | 'pptx' | 'rtf'

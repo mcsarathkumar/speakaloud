@@ -5,10 +5,10 @@ import { LIBRARY_PATH, openReader } from '../../src/library/open-reader'
 
 describe('readerFor', () => {
   it('names the reader page by the file name, whatever its case', () => {
-    expect(readerFor('Book.PDF')).toBe('src/viewers/pdf/viewer.html')
-    expect(readerFor('notes.TXT')).toBe('src/viewers/book/viewer.html')
+    expect(readerFor('Book.PDF')).toBe('src/pages/pdf/viewer.html')
+    expect(readerFor('notes.TXT')).toBe('src/pages/book/viewer.html')
     expect(readerFor('photo.png')).toBeNull()
-    expect(readerFor('old.doc')).toBe('src/viewers/book/viewer.html')
+    expect(readerFor('old.doc')).toBe('src/pages/book/viewer.html')
     expect(readerFor('old.ppt')).toBeNull()
     expect(refusal('old.ppt')).toContain('save it as .pptx')
     expect(refusal('new.docx')).toBeNull()
@@ -16,7 +16,7 @@ describe('readerFor', () => {
   })
 
   it('takes the zip Chrome makes of a folder-style book for the book', () => {
-    expect(readerFor('Permanent Record.epub.zip')).toBe('src/viewers/book/viewer.html')
+    expect(readerFor('Permanent Record.epub.zip')).toBe('src/pages/book/viewer.html')
     expect(bookName('Permanent Record.epub.zip')).toBe('Permanent Record.epub')
     expect(readerFor('photos.zip')).toBeNull()
   })

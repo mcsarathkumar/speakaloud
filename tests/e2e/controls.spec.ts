@@ -25,7 +25,7 @@ async function openFixture(name: string): Promise<{ page: Page; tabId: number }>
 /** The built side panel page opened as a tab that targets `tabId`; records evt/sentence indexes. */
 async function openPanel(tabId: number): Promise<Page> {
   const panel = await h.context.newPage()
-  await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+  await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html?tabId=${tabId}`)
   await panel.locator('.panel').waitFor()
   await panel.evaluate(() => {
     const w = window as unknown as { __sentences: number[] }
@@ -192,7 +192,7 @@ test.describe('retry after an error mid-read', () => {
 test.describe('options page', () => {
   async function openOptions(): Promise<Page> {
     const page = await h.context.newPage()
-    await page.goto(`chrome-extension://${h.extensionId}/src/options/index.html`)
+    await page.goto(`chrome-extension://${h.extensionId}/src/pages/options/index.html`)
     await page.getByLabel('Ollama address').waitFor()
     return page
   }

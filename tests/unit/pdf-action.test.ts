@@ -16,9 +16,9 @@ describe('pdfActionFor', () => {
   })
 
   it('recognises its own viewer page', () => {
-    expect(pdfActionFor(`${OWN}/src/viewers/pdf/viewer.html?src=x`, OWN)).toBe('viewer')
-    expect(pdfActionFor(`${OWN}/src/viewers/book/viewer.html?book=x`, OWN)).toBe('viewer')
-    expect(pdfActionFor('chrome-extension://other/src/viewers/pdf/viewer.html?src=x', OWN)).toBe('none')
+    expect(pdfActionFor(`${OWN}/src/pages/pdf/viewer.html?src=x`, OWN)).toBe('viewer')
+    expect(pdfActionFor(`${OWN}/src/pages/book/viewer.html?book=x`, OWN)).toBe('viewer')
+    expect(pdfActionFor('chrome-extension://other/src/pages/pdf/viewer.html?src=x', OWN)).toBe('none')
   })
 
   it('offers nothing for unknown, unparseable or non-web URLs', () => {
@@ -27,7 +27,7 @@ describe('pdfActionFor', () => {
     expect(pdfActionFor('not a url', OWN)).toBe('none')
     expect(pdfActionFor('chrome://newtab/', OWN)).toBe('none')
     expect(pdfActionFor('file:///Users/me/notes.txt', OWN)).toBe('none')
-    expect(pdfActionFor(`${OWN}/src/sidepanel/index.html`, OWN)).toBe('none')
+    expect(pdfActionFor(`${OWN}/src/pages/sidepanel/index.html`, OWN)).toBe('none')
   })
 })
 
@@ -47,7 +47,7 @@ describe('originPattern', () => {
 describe('viewerUrl', () => {
   it('encodes the source URL into ?src=', () => {
     expect(viewerUrl(OWN + '/', 'https://e.com/a b.pdf?x=1&y=2')).toBe(
-      `${OWN}/src/viewers/pdf/viewer.html?src=${encodeURIComponent('https://e.com/a b.pdf?x=1&y=2')}`,
+      `${OWN}/src/pages/pdf/viewer.html?src=${encodeURIComponent('https://e.com/a b.pdf?x=1&y=2')}`,
     )
   })
 })

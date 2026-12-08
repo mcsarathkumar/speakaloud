@@ -14,7 +14,7 @@ test('picking a model reloads the voices, moves off a voice it lacks, and speaks
   })
   await h.setSettings({ voice: 'marius' })
   const page = await h.context.newPage()
-  await page.goto(`chrome-extension://${h.extensionId}/src/options/index.html`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/pages/options/index.html`)
   const model = page.getByLabel('Model')
   const voice = page.getByLabel('Voice', { exact: true })
   await expect(model).toHaveValue('phonon:latest')

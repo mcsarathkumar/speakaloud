@@ -99,7 +99,7 @@ async function openFixture(name: string): Promise<{ page: Page; tabId: number }>
 
 async function openPanel(tabId: number): Promise<Page> {
   const panel = await h!.context.newPage()
-  await panel.goto(`chrome-extension://${h!.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+  await panel.goto(`chrome-extension://${h!.extensionId}/src/pages/sidepanel/index.html?tabId=${tabId}`)
   await panel.locator('.panel').waitFor()
   await recordSentences(panel)
   return panel
@@ -111,7 +111,7 @@ test.describe('live Ollama', () => {
   test('(a) an extension page can call Ollama: OLLAMA_ORIGINS admits the chrome-extension:// origin', async () => {
     h = await launchWithOllama(BASE_URL)
     const page = await h.context.newPage()
-    await page.goto(`chrome-extension://${h.extensionId}/src/options/index.html`)
+    await page.goto(`chrome-extension://${h.extensionId}/src/pages/options/index.html`)
     const r = await page.evaluate(async (base) => {
       const tags = await fetch(`${base}/api/tags`)
       const speech = await fetch(`${base}/v1/audio/speech`, {
@@ -228,7 +228,7 @@ test.describe('live Ollama', () => {
     h = await launchWithOllama(BASE_URL)
     await h.setSettings({ voice: 'Freya', speed: 1 })
     const page = await h.context.newPage()
-    await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`)
+    await page.goto(`chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('text.pdf'))}`)
     await page.locator('.rd-pill').waitFor()
     await expect(page.locator('.os-page')).toHaveCount(2)
     await recordSentences(page)

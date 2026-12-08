@@ -2,7 +2,7 @@
 // still pointer, so a tint never stays on text that is no longer read (or on the old sentence number).
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { attachSentencePointer, HOVER_CLASS } from '../../src/reader/sentence-pointer'
-import { SentenceTargets } from '../../src/formats/pdf/sentence-targets'
+import { SentenceTargets } from '../../src/pages/pdf/sentences'
 
 let container: HTMLElement
 let divs: HTMLElement[]

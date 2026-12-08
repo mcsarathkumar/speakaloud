@@ -35,7 +35,7 @@ async function openFixture(name: string): Promise<{ page: Page; tabId: number; e
 /** The built side panel page, opened as a tab that targets `tabId`; it also records evt/sentence indexes for the test. */
 async function openPanel(tabId: number): Promise<Page> {
   const panel = await h.context.newPage()
-  await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+  await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html?tabId=${tabId}`)
   await panel.locator('.panel').waitFor()
   await panel.evaluate(() => {
     const w = window as unknown as { __sentences: number[] }

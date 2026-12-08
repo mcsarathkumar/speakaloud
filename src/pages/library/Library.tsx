@@ -1,11 +1,11 @@
 // The reader's home page: open a file (button or drag and drop) and the recently opened books.
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { DEFAULT_SETTINGS } from '../shared/settings'
-import { useAppearance, useSettings } from '../ui/hooks'
-import { IconButton } from '../ui-kit/components'
-import { keepBook, listBooks, removeBook, type Book } from './book-store'
-import { ACCEPT, readerFor, refusal } from '../formats/registry'
+import { DEFAULT_SETTINGS } from '../../shared/settings'
+import { useAppearance, useSettings } from '../../ui/hooks'
+import { IconButton } from '../../ui-kit/components'
+import { keepBook, listBooks, removeBook, type Book } from '../../library/book-store'
+import { ACCEPT, readerFor, refusal } from '../../formats/registry'
 
 const bookUrl = (reader: string, id: string): string => `${chrome.runtime.getURL(reader)}?book=${id}`
 

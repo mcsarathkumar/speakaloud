@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
-import { MAX_LIVE_CANVASES } from '../../src/formats/pdf/page-cache'
+import { MAX_LIVE_CANVASES } from '../../src/pages/pdf/page-cache'
 import { evalInOffscreen, launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
@@ -21,7 +21,7 @@ test.afterEach(async () => {
   await h?.close()
 })
 
-const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(src)}`
+const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(src)}`
 
 async function tabIdOf(url: string): Promise<number> {
   const id = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)
@@ -103,7 +103,7 @@ test.describe('reading a PDF in the viewer', () => {
     await expect.poll(() => status(page), { timeout: 5000 }).toBe('playing')
 
     const panel = await h.context.newPage()
-    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+    await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html?tabId=${tabId}`)
     await expect(panel.getByText('Use the controls in the reader tab.')).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Read selection' })).toHaveCount(0)
     await expect(panel.locator('.rd-pill__main button')).toHaveAttribute('aria-label', 'Pause')
@@ -213,7 +213,7 @@ test.describe('side panel "Read this PDF"', () => {
       .toBe(pdfUrl)
 
     const panel = await h.context.newPage()
-    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+    await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html?tabId=${tabId}`)
     const button = panel.getByRole('button', { name: 'Read this PDF' })
     await expect(button).toBeVisible()
     await panel.evaluate(() => {

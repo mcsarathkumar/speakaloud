@@ -1,4 +1,4 @@
-// PDF viewer page (chrome-extension://<id>/src/viewers/pdf/viewer.html?src=<encoded URL>): downloads the PDF, extracts its
+// PDF viewer page (chrome-extension://<id>/src/pages/pdf/viewer.html?src=<encoded URL>): downloads the PDF, extracts its
 // text with PDF.js into sentences (pdf-text.ts), renders pages with canvas + text layer lazily (pages near the
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
 // the sentence being read. Everything around the pages (header, player, resume, errors) is the shared reader (boot.ts).
@@ -10,16 +10,16 @@ import '../../reader/viewer.css'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'
 // oxlint-disable-next-line import/default -- Vite's ?url import is the file's address
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom } from '../../formats/pdf/pdf-errors'
-import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from '../../formats/pdf/file-access'
+import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom } from './errors'
+import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
 import { groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from '../../formats/pdf/pdf-text'
 import { buildPdfItems, paragraphRange } from '../../formats/pdf/pdf-items'
-import { PdfPages } from '../../formats/pdf/pdf-pages'
+import { PdfPages } from './pages'
 import type { Notice } from '../../reader/notice'
 import { openBook } from '../../library/book-store'
-import { PdfSearch } from '../../formats/pdf/search-bands'
-import { SentenceTargets } from '../../formats/pdf/sentence-targets'
-import { ThumbnailRenderer } from '../../formats/pdf/thumbnail-renderer'
+import { PdfSearch } from './search'
+import { SentenceTargets } from './sentences'
+import { ThumbnailRenderer } from './thumbnails'
 import { bootReader, type OpenContext, type ReaderView } from '../../reader/boot'
 
 GlobalWorkerOptions.workerSrc = workerSrc

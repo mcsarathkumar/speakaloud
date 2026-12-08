@@ -16,7 +16,7 @@ async function open(fixture: string, size = { width: 1280, height: 720 }): Promi
   const errors: Error[] = []
   page.on('pageerror', (e) => errors.push(e))
   await page.setViewportSize(size)
-  await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`)
   await expect(page.locator('.rd-pill__main button')).toBeEnabled({ timeout: 10_000 })
   await expect(page.locator('.os-page[data-page="1"] .textLayer span').first()).toBeAttached({ timeout: 5000 })
   return { page, errors }
@@ -337,7 +337,7 @@ test('thumbnails opened by keyboard focus the current thumbnail; by pointer the 
 test('a fax-compressed image (scanned books) is drawn', async () => {
   h = await launchWithExtension()
   const page = await h.context.newPage()
-  await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('fax.pdf'))}`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('fax.pdf'))}`)
   const centre = () =>
     page.evaluate(() => {
       const c = document.querySelector<HTMLCanvasElement>('.os-page canvas')
@@ -366,7 +366,7 @@ test('browser zoom magnifies the page: "Fit" does not shrink it back', async () 
 })
 
 const viewerUrl = (fixture: string) =>
-  `chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`
+  `chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl(fixture))}`
 const play = (p: Page) => p.locator('.rd-pill__main button')
 const next = (p: Page) => p.getByRole('button', { name: 'Next sentence' })
 

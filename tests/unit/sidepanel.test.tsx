@@ -2,7 +2,7 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import { jumpCommand, ReaderList } from '../../src/sidepanel/ReaderList'
+import { jumpCommand, ReaderList } from '../../src/pages/sidepanel/ReaderList'
 import type { PlaybackState, PlaybackStatus, SentenceItem } from '../../src/shared/types'
 
 const fake = installChromeFake()

@@ -1,5 +1,5 @@
 // What every flowing-text format (EPUB and the others) gives the book viewer. Adding a format: a folder with its
-// `load`, a row in registry.ts and in src/viewers/book/loaders.ts, and a test.
+// `load`, a row in registry.ts and in src/pages/book/loaders.ts, and a test.
 
 export interface TocEntry {
   label: string

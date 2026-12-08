@@ -1,6 +1,6 @@
 // The search bar under the header: live results as you type, "n/m", Next and Previous (Enter and Shift+Enter), Close
 // (Escape). The input is a native field, so the reader's keys leave it alone (reader-keys.ts). The matching and the
-// drawing are PdfSearch's (search-bands.ts); this only asks it.
+// drawing are PdfSearch's (pages/pdf/search.ts); this only asks it.
 import type { JSX, RefObject } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { IconButton } from '../ui-kit/components'

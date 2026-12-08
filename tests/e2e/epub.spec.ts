@@ -10,7 +10,7 @@ test.afterEach(async () => {
   await h?.close()
 })
 
-const home = () => `chrome-extension://${h.extensionId}/src/library/library.html`
+const home = () => `chrome-extension://${h.extensionId}/src/pages/library/library.html`
 const play = (p: Page) => p.locator('.rd-pill__main button')
 const next = (p: Page) => p.getByRole('button', { name: 'Next sentence' })
 const chapter = (p: Page) => p.getByRole('textbox', { name: 'Chapter' })

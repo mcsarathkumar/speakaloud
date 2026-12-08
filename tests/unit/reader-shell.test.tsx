@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
 import { ReaderShell, type ReaderShellProps } from '../../src/reader/reader-shell'
 import { CLICK_DELAY_MS } from '../../src/reader/sentence-pointer'
-import { SentenceTargets } from '../../src/formats/pdf/sentence-targets'
+import { SentenceTargets } from '../../src/pages/pdf/sentences'
 import type { Notice } from '../../src/reader/notice'
 import type { PlaybackState, SentenceItem } from '../../src/shared/types'
 

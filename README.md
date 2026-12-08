@@ -435,8 +435,8 @@ Limits of the PDF reader:
     and the voice name, and asks for the model list and voices;
   - the PDF you chose to read, which the viewer downloads (or reads from disk for `file://`).
 
-  These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/viewers/pdf/viewer.ts`,
-  `src/formats/pdf/file-access.ts`).
+  These are the only `fetch`/`XMLHttpRequest` calls in the source (`src/ollama/client.ts`, `src/pages/pdf/viewer.ts`,
+  `src/pages/pdf/file-access.ts`).
   PDF.js is bundled, not loaded from a CDN.
 - The extension's script runs in a web page when you ask for it (toolbar button, a read) or, in all-sites mode, in
   every `http` and `https` page you load, where it looks at the text to decide whether to show the controls. Page text

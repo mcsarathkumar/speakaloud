@@ -4,7 +4,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 const read = (f: string) => readFileSync(path.resolve(import.meta.dirname, '../..', f), 'utf8')
-const css = read('src/sidepanel/sidepanel.css').replace(/\/\*[\s\S]*?\*\//g, '')
+const css = read('src/pages/sidepanel/sidepanel.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
 describe('sidepanel.css', () => {
   it('uses theme tokens, no hard-coded colours', () => {

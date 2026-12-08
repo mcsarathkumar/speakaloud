@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canvasRatio, LiveCanvases, liveCanvasLimit, MAX_LIVE_CANVASES, MAX_PAGE_PIXELS, pagesToRelease } from '../../src/formats/pdf/page-cache'
+import { canvasRatio, LiveCanvases, liveCanvasLimit, MAX_LIVE_CANVASES, MAX_PAGE_PIXELS, pagesToRelease } from '../../src/pages/pdf/page-cache'
 
 describe('pagesToRelease', () => {
   it('releases nothing while under the cap', () => {

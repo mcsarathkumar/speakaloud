@@ -6,8 +6,8 @@
 // paint of off-screen paragraphs. No windowing: the full text stays in the DOM, searchable with Ctrl+F.
 import { memo } from 'preact/compat'
 import { useEffect, useMemo, useRef } from 'preact/hooks'
-import type { PlaybackCommand } from '../shared/messages'
-import type { PlaybackState, SentenceItem } from '../shared/types'
+import type { PlaybackCommand } from '../../shared/messages'
+import type { PlaybackState, SentenceItem } from '../../shared/types'
 
 export interface ReaderListProps {
   items: SentenceItem[]

@@ -15,7 +15,7 @@ test.afterEach(async () => {
 })
 
 const TEXT_PDF_LAST = 'Page two has one paragraph only.'
-const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(src)}`
+const viewerUrl = (src: string) => `chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(src)}`
 
 /** Opens the viewer on fixture `name`; collects page errors and console errors (both must stay empty). */
 async function openViewer(name: string, o: { colorScheme?: 'dark' | 'light'; height?: number } = {}): Promise<{ page: Page; problems: string[] }> {

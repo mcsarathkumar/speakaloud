@@ -12,7 +12,7 @@ test.afterEach(async () => {
   await h?.close()
 })
 
-const home = () => `chrome-extension://${h.extensionId}/src/library/library.html`
+const home = () => `chrome-extension://${h.extensionId}/src/pages/library/library.html`
 const pdf = (name: string) => ({
   name,
   mimeType: 'application/pdf',
@@ -63,7 +63,7 @@ test('a file opened from the home page is read, listed under Recent, opened agai
 test('the side panel and the toolbar menu open the reader, and reuse its tab', async () => {
   h = await launchWithExtension()
   const panel = await h.context.newPage()
-  await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html`)
+  await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html`)
   const opened = h.context.waitForEvent('page')
   await panel.getByRole('button', { name: 'Open reader' }).click()
   const reader = await opened

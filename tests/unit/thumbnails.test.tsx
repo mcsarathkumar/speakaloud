@@ -4,7 +4,7 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Thumbnails, type ThumbSource } from '../../src/reader/Thumbnails'
-import { ThumbnailRenderer } from '../../src/formats/pdf/thumbnail-renderer'
+import { ThumbnailRenderer } from '../../src/pages/pdf/thumbnails'
 
 /** A fake IntersectionObserver: nothing intersects until a test says which elements do. */
 class FakeIO {

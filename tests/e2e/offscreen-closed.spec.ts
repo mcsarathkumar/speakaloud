@@ -28,7 +28,7 @@ test.describe('Chrome closes the audio document mid-read', () => {
     await page.goto(h.pageUrl('article.html'))
     const tabId = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, h.pageUrl('article.html'))
     const panel = await h.context.newPage()
-    await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+    await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html?tabId=${tabId}`)
     const status = () => panel.locator('.panel').getAttribute('data-status')
     const highlight = () => highlightText(page)
     await panel.locator('.rd-pill__main button').click()
@@ -58,7 +58,7 @@ test.describe('Chrome closes the audio document mid-read', () => {
     const problems: string[] = []
     page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
     page.on('console', (m) => { if (m.type() === 'error') problems.push(`console: ${m.text()}`) })
-    await page.goto(`chrome-extension://${h.extensionId}/src/viewers/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('long.pdf'))}`)
+    await page.goto(`chrome-extension://${h.extensionId}/src/pages/pdf/viewer.html?src=${encodeURIComponent(h.pageUrl('long.pdf'))}`)
     const main = page.locator('.rd-pill__main button')
     await expect(main).toBeEnabled({ timeout: 10_000 })
     const status = () => page.locator('.rd-shell').getAttribute('data-status')

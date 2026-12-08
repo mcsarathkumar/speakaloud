@@ -1,5 +1,5 @@
 // The thumbnails panel: every page as a button "Page n" with its number, images drawn only near the panel's viewport
-// (thumbnail-renderer.ts). The page in view is marked and kept visible. On a narrow window the panel overlays the
+// (pages/pdf/thumbnails.ts). The page in view is marked and kept visible. On a narrow window the panel overlays the
 // pages and closes after a click; on a wide one the pages make room for it (viewer.css).
 import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'

@@ -68,7 +68,7 @@ async function open(file: { name: string; buffer: Buffer }): Promise<{ page: Pag
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto(`chrome-extension://${h.extensionId}/src/library/library.html`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/pages/library/library.html`)
   await page.locator('input[type="file"]').setInputFiles({ name: file.name, mimeType: 'application/octet-stream', buffer: file.buffer })
   return { page, errors }
 }

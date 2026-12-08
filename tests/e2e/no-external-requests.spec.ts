@@ -56,7 +56,7 @@ test('a full read talks only to localhost, 127.0.0.1 and the extension itself', 
   await page.goto(url)
   const tabId = await h.sw.evaluate(async (u) => (await chrome.tabs.query({})).find((t) => t.url === u)?.id, url)
   const panel = await h.context.newPage()
-  await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${tabId}`)
+  await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html?tabId=${tabId}`)
   const attached = await recordExtensionTargets(h.context, panel, extUrls)
   expect(attached).toContain('background_page')
   expect(attached).toContain('service_worker')

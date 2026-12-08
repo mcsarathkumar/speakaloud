@@ -5,12 +5,12 @@ import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import type { Settings } from '../../shared/settings'
 import type { FollowScroll } from '../../reader/follow-scroll'
 import { canvasRatio, LiveCanvases, liveCanvasLimit } from './page-cache'
-import type { PdfSentenceSpan } from './pdf-items'
-import type { SentenceSpan } from './sentence-map'
+import type { PdfSentenceSpan } from '../../formats/pdf/pdf-items'
+import type { SentenceSpan } from '../../formats/pdf/sentence-map'
 import { headerBottom, PageTracker, resizeInPlace } from '../../reader/page-scroll'
 import { setBand, type BandPart } from '../../reader/sentence-bands'
-import { bandParts, type SentenceTargets } from './sentence-targets'
-import { sentenceParts } from './text-offsets'
+import { bandParts, type SentenceTargets } from './sentences'
+import { sentenceParts } from '../../formats/pdf/text-offsets'
 import { CSS_PER_PT, scaleFor, type Zoom } from '../../reader/zoom'
 
 /** How long the window must keep its width before "Fit" redraws the pages. */
@@ -56,7 +56,7 @@ export class PdfPages {
   private word: { parts: BandPart[]; sentence: number } | null = null
   private tracker = new PageTracker(() => this.container.children) // only the page elements are in it
   private resizeTimer: ReturnType<typeof setTimeout> | undefined
-  /** Search (search-bands.ts) draws its matches: on a page whose text layer is ready (`num`), and on all after a zoom. */
+  /** Search (pages/pdf/search.ts) draws its matches: on a page whose text layer is ready (`num`), and on all after a zoom. */
   onLayout: ((num?: number) => void) | null = null
 
   constructor(

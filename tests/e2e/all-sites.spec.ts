@@ -17,7 +17,7 @@ const tabIdOf = (url: string) =>
 
 async function panelFor(url: string): Promise<Page> {
   const panel = await h.context.newPage()
-  await panel.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html?tabId=${await tabIdOf(url)}`)
+  await panel.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html?tabId=${await tabIdOf(url)}`)
   await panel.getByText(`Settings for ${new URL(url).host}`).click()
   return panel
 }

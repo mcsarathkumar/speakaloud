@@ -1,5 +1,5 @@
 // Goes to the reader's home page from anywhere: the side panel's button and the toolbar icon's menu.
-export const LIBRARY_PATH = 'src/library/library.html'
+export const LIBRARY_PATH = 'src/pages/library/library.html'
 
 /**
  * Switches to the home page if a tab has it, else opens it in a new tab. (Not in a blank new tab's place: without the

@@ -1,9 +1,9 @@
 // The panel's view of the current read: the snapshot on mount, then evt/*. Like every UI page it handles evt/* only
 // (it also receives the cmd/* and tab/* broadcasts), never returns true from its listener and never sends evt/*.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
-import type { PlaybackCommand, PlaybackEvent, Snapshot } from '../shared/messages'
-import { DEFAULT_SETTINGS } from '../shared/settings'
-import type { PlaybackState, SentenceItem } from '../shared/types'
+import type { PlaybackCommand, PlaybackEvent, Snapshot } from '../../shared/messages'
+import { DEFAULT_SETTINGS } from '../../shared/settings'
+import type { PlaybackState, SentenceItem } from '../../shared/types'
 
 const INITIAL: PlaybackState = { status: 'idle', index: 0, total: 0, voice: DEFAULT_SETTINGS.voice, speed: DEFAULT_SETTINGS.speed }
 

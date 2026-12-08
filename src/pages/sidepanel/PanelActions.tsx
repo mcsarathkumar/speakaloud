@@ -1,10 +1,10 @@
 // The actions on the panel's tab (read its selection, its PDF in the reader) and the settings button.
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import type { PlaybackCommand, TabRequest } from '../shared/messages'
-import { IconButton } from '../ui-kit/components'
-import { openReader } from '../library/open-reader'
-import { openInPdfReader, pdfActionFor } from '../library/pdf-action'
+import type { PlaybackCommand, TabRequest } from '../../shared/messages'
+import { IconButton } from '../../ui-kit/components'
+import { openReader } from '../../library/open-reader'
+import { openInPdfReader, pdfActionFor } from '../../library/pdf-action'
 import type { TargetTab } from './use-target-tab'
 
 export interface PanelActionsProps {

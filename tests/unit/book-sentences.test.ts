@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { BookSentences } from '../../src/viewers/book/sentences'
+import { BookSentences } from '../../src/pages/book/sentences'
 
 describe('BookSentences', () => {
   it('reads every cell and adds no span between the cells of a table or the items of a list', () => {

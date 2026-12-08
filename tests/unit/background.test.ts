@@ -678,7 +678,7 @@ describe('page/* from the content script', () => {
   })
 
   it.each(['page/read', 'page/open-panel'])('%s without sender.tab is ignored', async (type) => {
-    dispatch({ type }, { id: 'ext', url: 'chrome-extension://ext/src/sidepanel/index.html' })
+    dispatch({ type }, { id: 'ext', url: 'chrome-extension://ext/src/pages/sidepanel/index.html' })
     await flush()
     expect(calls).toEqual([])
     expect(tabSent).toEqual([])
@@ -688,7 +688,7 @@ describe('page/* from the content script', () => {
 
 describe('tab/open-pdf', () => {
   let update: ReturnType<typeof vi.fn>
-  const VIEWER = 'chrome-extension://ext/src/viewers/pdf/viewer.html'
+  const VIEWER = 'chrome-extension://ext/src/pages/pdf/viewer.html'
   beforeEach(() => {
     update = vi.fn(async () => ({}))
     const tabs = chrome.tabs as unknown as Record<string, unknown>
@@ -781,7 +781,7 @@ describe('error badge', () => {
 })
 
 describe('playback events from senders other than the offscreen document', () => {
-  const VIEWER_SENDER = { id: 'ext', url: 'chrome-extension://ext/src/viewers/pdf/viewer.html?src=x', tab: { id: 9 } }
+  const VIEWER_SENDER = { id: 'ext', url: 'chrome-extension://ext/src/pages/pdf/viewer.html?src=x', tab: { id: 9 } }
   const POPUP_SENDER = { id: 'ext', url: 'chrome-extension://ext/src/popup/index.html' }
   const CONTENT_SENDER = { id: 'ext', url: 'http://localhost/page', tab: { id: 4 } }
   const foreign = [

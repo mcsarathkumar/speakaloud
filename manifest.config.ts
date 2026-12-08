@@ -20,8 +20,8 @@ export default defineManifest({
       '32': 'icons/icon-32.png',
     },
   },
-  side_panel: { default_path: 'src/sidepanel/index.html' },
-  options_ui: { page: 'src/options/index.html', open_in_tab: true },
+  side_panel: { default_path: 'src/pages/sidepanel/index.html' },
+  options_ui: { page: 'src/pages/options/index.html', open_in_tab: true },
   background: { service_worker: 'src/background/index.ts', type: 'module' },
   permissions: ['activeTab', 'scripting', 'storage', 'contextMenus', 'offscreen', 'sidePanel'],
   // All sites by default: the on-page layer is registered for every http(s) page (background/all-sites.ts).

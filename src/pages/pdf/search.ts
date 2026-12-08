@@ -4,13 +4,13 @@
 // Moving to a match scrolls it to the middle as the user's own scroll (follow-scroll pauses if the reading leaves the
 // view) and never touches playback.
 import type { FollowScroll } from '../../reader/follow-scroll'
-import type { PdfPages } from './pdf-pages'
-import type { PdfParagraph } from './pdf-text'
+import type { PdfPages } from './pages'
+import type { PdfParagraph } from '../../formats/pdf/pdf-text'
 import { findMatches, nearestMatch, type Match, type SearchState } from '../../reader/search'
 import { clearBands, setPageBands, type BandPart } from '../../reader/sentence-bands'
-import { bandParts } from './sentence-targets'
+import { bandParts } from './sentences'
 import { headerBottom } from '../../reader/page-scroll'
-import { sentenceParts } from './text-offsets'
+import { sentenceParts } from '../../formats/pdf/text-offsets'
 
 
 export class PdfSearch {

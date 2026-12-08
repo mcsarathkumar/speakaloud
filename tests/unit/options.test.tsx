@@ -18,7 +18,7 @@ afterEach(() => vi.unstubAllGlobals())
 
 describe('options page', () => {
   it('"Skip citations, references and infoboxes" is on by default and writes skipClutter', async () => {
-    await act(async () => void (await import('../../src/options/main')))
+    await act(async () => void (await import('../../src/pages/options/main')))
     await settle()
     const label = [...document.querySelectorAll('label')].find(
       (l) => l.textContent?.trim() === 'Skip citations, references and infoboxes',

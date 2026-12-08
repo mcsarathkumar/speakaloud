@@ -37,6 +37,6 @@ describe('manifest', () => {
     expect(m.action.default_popup).toBeUndefined()
   })
   test('the side panel page is the reader', () => {
-    expect(m.side_panel.default_path).toBe('src/sidepanel/index.html')
+    expect(m.side_panel.default_path).toBe('src/pages/sidepanel/index.html')
   })
 })

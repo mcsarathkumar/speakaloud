@@ -90,9 +90,9 @@ export default defineConfig({
       // Pages the manifest does not reference directly.
       input: {
         offscreen: 'src/offscreen/offscreen.html',
-        pdfViewer: 'src/viewers/pdf/viewer.html',
-        library: 'src/library/library.html',
-        epubViewer: 'src/viewers/book/viewer.html',
+        pdfViewer: 'src/pages/pdf/viewer.html',
+        library: 'src/pages/library/library.html',
+        bookViewer: 'src/pages/book/viewer.html',
       },
     },
   },

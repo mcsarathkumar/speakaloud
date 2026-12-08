@@ -5,8 +5,8 @@ import { useEffect, useState } from 'preact/hooks'
 import {
   ALL_URLS, loadAllSites, loadSite, onAllSitesChanged, onSiteChanged, saveAllSites, saveSite,
   type SiteSettings as Site,
-} from '../shared/site-settings'
-import { Toggle } from '../ui-kit/components'
+} from '../../shared/site-settings'
+import { Toggle } from '../../ui-kit/components'
 import type { TargetTab } from './use-target-tab'
 
 const SWITCHES: { key: keyof Site; label: string }[] = [

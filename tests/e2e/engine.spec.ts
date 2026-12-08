@@ -20,7 +20,7 @@ test.afterEach(async () => {
 /** An extension page to broadcast commands from, like the side panel does. */
 async function extensionPage(): Promise<Page> {
   const page = await h.context.newPage()
-  await page.goto(`chrome-extension://${h.extensionId}/src/sidepanel/index.html`)
+  await page.goto(`chrome-extension://${h.extensionId}/src/pages/sidepanel/index.html`)
   return page
 }
 

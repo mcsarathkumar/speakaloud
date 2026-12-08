@@ -340,7 +340,7 @@ describe('tab/read with mode auto', () => {
 })
 
 describe('the extension\'s own PDF viewer tab', () => {
-  const VIEWER = 'chrome-extension://ext/src/viewers/pdf/viewer.html?src=http%3A%2F%2Flocalhost%2Fa.pdf#p2'
+  const VIEWER = 'chrome-extension://ext/src/pages/pdf/viewer.html?src=http%3A%2F%2Flocalhost%2Fa.pdf#p2'
   let executeScript: ReturnType<typeof vi.fn>
   /** What the viewer answers viewer/read with; a function may throw (viewer closed or not listening). */
   let viewerReply: () => unknown
@@ -436,7 +436,7 @@ describe('the extension\'s own PDF viewer tab', () => {
 
   it('a look-alike URL from another extension or a web page is not the viewer', async () => {
     const tabs = chrome.tabs as unknown as Record<string, unknown>
-    tabs.get = async (id: number) => ({ id, url: 'chrome-extension://other/src/viewers/pdf/viewer.html' })
+    tabs.get = async (id: number) => ({ id, url: 'chrome-extension://other/src/pages/pdf/viewer.html' })
     await hook().onContextMenuClicked({ menuItemId: 'read-page' }, { id: 4 })
     await flush()
     expect(toViewer()).toEqual([])

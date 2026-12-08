@@ -2,7 +2,7 @@
 // pure reverse index of sentence-map.ts. Pages whose text layer is not built yet have no mapped spans.
 import type { BandPart } from '../../reader/sentence-bands'
 import type { ReadingTargets } from '../../reader/sentence-pointer'
-import { buildSentenceIndex, sentenceAt, type ItemHit, type SentenceSpan } from './sentence-map'
+import { buildSentenceIndex, sentenceAt, type ItemHit, type SentenceSpan } from '../../formats/pdf/sentence-map'
 
 /** Sentence `span`'s band parts over its page's text-layer spans `divs` (span i = item i); missing spans are skipped. */
 export function bandParts(span: SentenceSpan, divs: readonly HTMLElement[]): BandPart[] {

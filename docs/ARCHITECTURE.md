@@ -30,7 +30,7 @@ panel, the service worker and the reader follow from them.
 1. `src/formats/<name>/index.ts` exporting `load: LoadBook` (`src/formats/types.ts`): bytes in, a `BookDocument` out
    (title, sections that render into an element, contents).
 2. A row in `src/formats/registry.ts`: its extensions, the book viewer, and what a part of the file is called.
-3. A line in `src/viewers/book/loaders.ts`.
+3. A line in `src/pages/book/loaders.ts`.
 
 Add a unit test with a file generated in code (see `tests/epub-fixture.ts`) and a browser test in `tests/e2e/`.
 
