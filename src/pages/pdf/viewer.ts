@@ -1,7 +1,7 @@
 // PDF viewer page (chrome-extension://<id>/src/pages/pdf/viewer.html?src=<encoded URL>): downloads the PDF, extracts its
 // text with PDF.js into sentences (pdf-text.ts), renders pages with canvas + text layer lazily (pages near the
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
-// the sentence being read. Everything around the pages (header, player, resume, errors) is the shared reader (boot.ts).
+// the sentence being read. Everything around the pages (header, player, resume, errors) is the shared reader (Reader.tsx).
 // PDF.js and its worker are bundled with the extension: no remote code.
 import '../../ui/kit/tokens.css'
 import '../../ui/kit/components.css'
@@ -20,7 +20,8 @@ import { openBook } from '../../library/book-store'
 import { PdfSearch } from './search'
 import { SentenceTargets } from './sentences'
 import { ThumbnailRenderer } from './thumbnails'
-import { bootReader, type OpenContext, type ReaderView } from '../../reader/boot'
+import { renderReader } from '../../reader/Reader'
+import type { OpenContext, ReaderView } from '../../reader/source'
 
 GlobalWorkerOptions.workerSrc = workerSrc
 
@@ -144,4 +145,4 @@ async function open({ tabId, follow, setTitle }: OpenContext): Promise<{ view: R
   }
 }
 
-void bootReader(document.getElementById('shell')!, pagesEl, { title: 'PDF', loading: 'Opening the PDF…', open })
+renderReader(document.getElementById('shell')!, pagesEl, { title: 'PDF', loading: 'Opening the PDF…', open })

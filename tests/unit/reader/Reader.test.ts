@@ -2,7 +2,8 @@
 import { act } from 'preact/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../../support/chrome-fake'
-import { bootReader, type ReaderSource, type ReaderView } from '../../../src/reader/boot'
+import { renderReader } from '../../../src/reader/Reader'
+import type { ReaderSource, ReaderView } from '../../../src/reader/source'
 
 const fake = installChromeFake()
 let shell: HTMLElement
@@ -30,10 +31,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('Failed to fetch') }))
 })
 
-const start = (open: ReaderSource['open']) =>
-  act(async () => {
-    await bootReader(shell, pages, { title: 'Book', loading: 'Opening…', open })
-  })
+const start = (open: ReaderSource['open']) => act(async () => renderReader(shell, pages, { title: 'Book', loading: 'Opening…', open }))
 
 /** Three sentences: one on page 1, two on page 2. */
 function view(over: Partial<ReaderView> = {}): ReaderView {

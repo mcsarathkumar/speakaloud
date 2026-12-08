@@ -34,8 +34,8 @@ Tests in `tests/unit/` follow the same folders; test helpers and generated fixtu
 
 ## How a reader page works
 
-A viewer opens its file and returns a `ReaderView` (`src/reader/boot.ts`): the sentences, where each is, how to mark
-the one being read and its current word, and the header's controls. `bootReader()` does the rest the same way for every
+A viewer opens its file and returns a `ReaderView` (`src/reader/source.ts`): the sentences, where each is, how to mark
+the one being read and its current word, and the header's controls. `<Reader>` (`src/reader/Reader.tsx`) does the rest the same way for every
 format: the player, resume, notices and errors.
 
 ## Adding a file type

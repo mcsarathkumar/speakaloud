@@ -6,7 +6,7 @@
 // automatic speed-up (auto-speed.ts): each step is an update({ speed }) of the settings, made from evt/sentence only
 // (never from a settings change, so the settings echo cannot step again). Follow-scroll pauses when the user scrolls
 // the reading away (follow-scroll.ts) and "Scroll to listening" brings it back (use-scroll-to-listening.ts).
-import { render, type JSX } from 'preact'
+import type { JSX } from 'preact'
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import type { PlaybackCommand } from '../shared/messages'
 import { DEFAULT_SETTINGS, type Settings } from '../shared/settings'
@@ -247,9 +247,4 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       </div>
     </div>
   )
-}
-
-/** Renders (or re-renders with new props) the shell into `el`. */
-export function renderShell(el: HTMLElement, props: ReaderShellProps): void {
-  render(<ReaderShell {...props} />, el)
 }

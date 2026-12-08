@@ -1,6 +1,6 @@
 // Book reader page (viewer.html?book=<id>): a file opened from the reader's home page, as flowing text. Its format
 // gives the sections (src/formats); here they become one scroll of elements whose sentences are wrapped
-// (sentences.ts). Everything around them (header, player, resume, errors) is the shared reader (boot.ts).
+// (sentences.ts). Everything around them (header, player, resume, errors) is the shared reader (Reader.tsx).
 import '../../ui/kit/tokens.css'
 import '../../ui/kit/components.css'
 import '../../reader/reader.css'
@@ -9,7 +9,8 @@ import './book.css'
 import { FORMATS, formatOf, type Format } from '../../formats/registry'
 import type { BookDocument } from '../../formats/types'
 import { openBook } from '../../library/book-store'
-import { bootReader, type OpenContext, type ReaderView } from '../../reader/boot'
+import { renderReader } from '../../reader/Reader'
+import type { OpenContext, ReaderView } from '../../reader/source'
 import type { Notice } from '../../reader/notice'
 import { LOADERS } from './loaders'
 import { BookPages } from './pages'
@@ -86,4 +87,4 @@ async function open({ follow, setTitle }: OpenContext): Promise<{ view: ReaderVi
   }
 }
 
-void bootReader(document.getElementById('shell')!, pagesEl, { title: 'Book', loading: 'Opening the file…', open })
+renderReader(document.getElementById('shell')!, pagesEl, { title: 'Book', loading: 'Opening the file…', open })
