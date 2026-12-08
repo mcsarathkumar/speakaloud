@@ -7,4 +7,5 @@ export const LOADERS: Record<BookFormat, () => Promise<LoadBook>> = {
   txt: async () => (await import('../../formats/txt')).load,
   markdown: async () => (await import('../../formats/markdown')).load,
   docx: async () => (await import('../../formats/docx')).load,
+  odt: async () => (await import('../../formats/odt')).load,
 }

@@ -7,7 +7,7 @@ import type { LoadBook } from '../types'
 import { openZip, type Zip } from '../zip'
 import { blocks } from './body'
 import { readNumbering, readStyles } from './styles'
-import { all, attr, parse } from './xml'
+import { all, attr, parse } from '../xml'
 
 const NOT_WORD = 'This is not a modern Word file. If it is an old .doc or has a password, save it as .docx without one.'
 const DOCUMENT = 'word/document.xml'

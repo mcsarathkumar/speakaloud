@@ -7,7 +7,7 @@ export const PDF_VIEWER = 'src/viewers/pdf/viewer.html'
 export const BOOK_VIEWER = 'src/viewers/book/viewer.html'
 export const READER_PAGES = [PDF_VIEWER, BOOK_VIEWER]
 
-export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx'
+export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx' | 'odt'
 export type Format = 'pdf' | BookFormat
 
 export const FORMATS: Record<Format, { extensions: string[]; page: string }> = {
@@ -16,6 +16,7 @@ export const FORMATS: Record<Format, { extensions: string[]; page: string }> = {
   txt: { extensions: ['.txt'], page: BOOK_VIEWER },
   markdown: { extensions: ['.md', '.markdown'], page: BOOK_VIEWER },
   docx: { extensions: ['.docx', '.docm', '.dotx'], page: BOOK_VIEWER },
+  odt: { extensions: ['.odt', '.ott'], page: BOOK_VIEWER },
 }
 
 /** What the file picker offers. */

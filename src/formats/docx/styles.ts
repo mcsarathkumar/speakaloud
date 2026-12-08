@@ -1,6 +1,6 @@
 // What a paragraph is: styles.xml says which styles are headings or printed contents, numbering.xml which lists are
 // numbered.
-import { all, attr, child, val } from './xml'
+import { all, attr, child, val } from '../xml'
 
 export interface ListPlace { id: string; level: number }
 export interface Style {
