@@ -7,7 +7,7 @@ export const PDF_VIEWER = 'src/viewers/pdf/viewer.html'
 export const BOOK_VIEWER = 'src/viewers/book/viewer.html'
 export const READER_PAGES = [PDF_VIEWER, BOOK_VIEWER]
 
-export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx' | 'odt' | 'pptx' | 'rtf'
+export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx' | 'doc' | 'odt' | 'pptx' | 'rtf'
 export type Format = 'pdf' | BookFormat
 
 /** `unit`: what the reader calls a part of such a file (default: "Section"; a PDF has its pages). */
@@ -17,6 +17,7 @@ export const FORMATS: Record<Format, { extensions: string[]; page: string; unit?
   txt: { extensions: ['.txt'], page: BOOK_VIEWER },
   markdown: { extensions: ['.md', '.markdown'], page: BOOK_VIEWER },
   docx: { extensions: ['.docx', '.docm', '.dotx'], page: BOOK_VIEWER },
+  doc: { extensions: ['.doc', '.dot'], page: BOOK_VIEWER },
   odt: { extensions: ['.odt', '.ott'], page: BOOK_VIEWER },
   rtf: { extensions: ['.rtf'], page: BOOK_VIEWER },
   pptx: { extensions: ['.pptx', '.pptm', '.ppsx'], page: BOOK_VIEWER, unit: 'Slide' },
@@ -38,7 +39,6 @@ export function formatOf(name: string): Format | null {
 
 /** What to say about a file the reader does not open, when there is something more useful than the list. */
 export function refusal(name: string): string | null {
-  if (/\.(doc|dot)$/i.test(name)) return 'Old .doc files cannot be read: open it in Word (or Pages) and save it as .docx.'
   if (/\.(ppt|pps|pot)$/i.test(name)) return 'Old .ppt files cannot be read: open it in PowerPoint (or Keynote) and save it as .pptx.'
   return null
 }

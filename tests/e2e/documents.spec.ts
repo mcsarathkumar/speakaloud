@@ -1,6 +1,10 @@
-// TXT, Markdown and Word in real Chrome (mock Ollama), opened with Open file on the reader's home page.
+// TXT, Markdown, Word, OpenDocument, PowerPoint and Rich Text in real Chrome (mock Ollama), opened with Open file on the reader's home page.
 import { expect, test, type Page } from '@playwright/test'
+import { doc } from '../doc-fixture'
 import { docx } from '../docx-fixture'
+import { odt } from '../odt-fixture'
+import { pptx } from '../pptx-fixture'
+import { RTF } from '../rtf-fixture'
 import { launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>
@@ -28,6 +32,30 @@ const FILES = [
     buffer: docx(),
     spoken: ['The report', 'First part', 'Plain, bold and added.', 'Bullet one'],
     contents: ['The report', 'First part', 'Second part'],
+  },
+  {
+    name: 'letter.doc',
+    buffer: doc(),
+    spoken: ['First paragraph.', 'Un café — “quoted”.', 'Привет.'],
+    contents: [],
+  },
+  {
+    name: 'report.odt',
+    buffer: odt(),
+    spoken: ['First part', 'Plain, bold and slanted.', 'Bullet one'],
+    contents: ['First part', 'Second part'],
+  },
+  {
+    name: 'memo.rtf',
+    buffer: Buffer.from(RTF, 'latin1'),
+    spoken: ['First part', 'Plain, bold and slanted.'],
+    contents: ['First part', 'Second part'],
+  },
+  {
+    name: 'deck.pptx',
+    buffer: pptx(),
+    spoken: ['Quarterly results', 'Body before the title in the file.', 'Sales rose.'],
+    contents: ['Quarterly results', 'Slide 2'],
   },
 ]
 
@@ -64,8 +92,10 @@ for (const file of FILES) {
   })
 }
 
-test('an old .doc file is answered with what to do', async () => {
+test('a file that cannot be read is answered with what to do', async () => {
   h = await launchWithExtension()
   const { page } = await open({ name: 'letter.doc', buffer: Buffer.from('x') })
   await expect(page.getByText('save it as .docx')).toBeVisible()
+  const { page: other } = await open({ name: 'deck.ppt', buffer: Buffer.from('x') })
+  await expect(other.getByText('save it as .pptx')).toBeVisible()
 })
