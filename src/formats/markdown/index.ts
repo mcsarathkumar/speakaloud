@@ -1,8 +1,8 @@
 // Markdown: to HTML with marked, then through the same safe renderer as a book's chapters (a file is untrusted).
 import { marked } from 'marked'
-import { decodeText } from '../decode'
-import { renderChapter } from '../safe-html'
-import { sectionsByHeadings } from '../sections'
+import { decodeText } from '../common/decode'
+import { renderChapter } from '../common/safe-html'
+import { sectionsByHeadings } from '../common/sections'
 import type { LoadBook } from '../types'
 
 /** The settings block some editors put first. */

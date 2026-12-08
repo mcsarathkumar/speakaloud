@@ -4,8 +4,8 @@ import { CLICK_DELAY_MS } from '../../highlight/sentence-pointer'
 import { isPlainClick } from '../../highlight/sentence-rules'
 import type { ReaderDoc } from '../../text/extract'
 import { isOwnHost } from '../../text/skip-rules'
-import { rectsOf } from './bands'
-import { isTrusted } from './is-trusted'
+import { rectsOf } from '../reading/bands'
+import { isTrusted } from '../is-trusted'
 
 /** A click in one of these belongs to the page. */
 const INTERACTIVE = 'a, button, input, select, textarea, summary, label, video, audio, [contenteditable], ' +

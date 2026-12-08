@@ -4,10 +4,10 @@
 // Help is a plain link: nothing is fetched. Styles: .rd-menu in src/reader/viewer.css.
 import type { JSX } from 'preact'
 import { useLayoutEffect, useRef } from 'preact/hooks'
-import type { Settings } from '../shared/settings'
-import { ColorSwatches, Popover, Segmented, Toggle } from '../ui-kit/components'
-import { Icon, type IconName } from '../ui-kit/icons'
-import type { ThemeSetting } from '../ui-kit/theme'
+import type { Settings } from '../../shared/settings'
+import { ColorSwatches, Popover, Segmented, Toggle } from '../../ui/kit/components'
+import { Icon, type IconName } from '../../ui/kit/icons'
+import type { ThemeSetting } from '../../ui/kit/theme'
 
 export const HELP_URL = 'https://github.com/mcsarathkumar/openspeech_phonon/issues'
 

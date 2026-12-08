@@ -1,6 +1,6 @@
 // Which named styles are bold or italic, and which list styles number their items. A document's own styles are in
 // content.xml, the shared ones in styles.xml.
-import { all, attr, child } from '../xml'
+import { all, attr, child } from '../common/xml'
 
 export interface OdtStyles {
   bold(style: string): boolean

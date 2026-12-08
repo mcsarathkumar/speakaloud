@@ -1,5 +1,5 @@
 // Plain text: blank lines make paragraphs; one section, no contents.
-import { decodeText } from '../decode'
+import { decodeText } from '../common/decode'
 import type { LoadBook } from '../types'
 
 /** A line at least this long was probably wrapped by an editor, so the next one continues it. */

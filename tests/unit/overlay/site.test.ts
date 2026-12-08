@@ -1,6 +1,6 @@
 // The per-site switches on the page: the rail, the listening bar and paragraph play, applied live.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createOverlay, type Overlay } from '../../../src/content/overlay/host'
+import { createOverlay, type Overlay } from '../../../src/content/host'
 import { saveSite } from '../../../src/shared/site-settings'
 import { extractPage, type ReaderDoc } from '../../../src/text/extract'
 import { installChromeFake } from '../../support/chrome-fake'

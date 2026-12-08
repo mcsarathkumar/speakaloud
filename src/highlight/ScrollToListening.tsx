@@ -2,7 +2,7 @@
 // and the word being read. Named "Scroll to listening" (the word first when shown, so the visible text is in the name), titled
 // "Scroll to listening". Props-driven.
 import type { JSX } from 'preact'
-import { Icon } from '../ui-kit/icons'
+import { Icon } from '../ui/kit/icons'
 
 /** `direction`: where the sentence is from here (the arrow points that way); down by default. */
 export function ScrollToListening(p: {

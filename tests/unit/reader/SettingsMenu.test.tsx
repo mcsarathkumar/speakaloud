@@ -3,7 +3,7 @@ import { render } from 'preact'
 import { useState } from 'preact/hooks'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { HELP_URL, SettingsMenu } from '../../../src/reader/SettingsMenu'
+import { HELP_URL, SettingsMenu } from '../../../src/reader/header/SettingsMenu'
 import { DEFAULT_SETTINGS, type Settings } from '../../../src/shared/settings'
 
 let root: HTMLElement

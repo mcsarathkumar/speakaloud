@@ -1,11 +1,11 @@
 // OpenDocument text (.odt, .ott: LibreOffice, Google Docs and others export it): a zip of XML. The text with its
 // headings, lists, tables and pictures, not the page layout. Headers and footers live in another file.
-import { resolvePath } from '../paths'
-import { pictures } from '../pictures'
-import { sectionsByHeadings } from '../sections'
+import { resolvePath } from '../common/paths'
+import { pictures } from '../common/pictures'
+import { sectionsByHeadings } from '../common/sections'
 import type { LoadBook } from '../types'
-import { all, parse } from '../xml'
-import { openZip, type Zip } from '../zip'
+import { all, parse } from '../common/xml'
+import { openZip, type Zip } from '../common/zip'
 import { blocks } from './body'
 import { readStyles } from './styles'
 

@@ -1,4 +1,4 @@
-/* Side panel styles. Tokens only (see src/ui-kit/tokens.css).
+/* Side panel styles. Tokens only (see src/ui/kit/tokens.css).
    WARNING: no transform, filter, will-change, contain, container-type, perspective or backdrop-filter on the panel,
    the dock or the pill: the pill's popovers are position: fixed in viewport coordinates (see .os-popover). */
 html, body, #app { height: 100%; }

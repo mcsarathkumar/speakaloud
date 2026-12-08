@@ -1,7 +1,7 @@
 // One voice preview at a time: a short sentence from Ollama, played here. Starting one pauses an active read
 // (never resumed); pressing again, choosing a voice, closing the menu or leaving stops the audio and aborts the request.
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
-import { OllamaClient } from '../ollama/client'
+import { OllamaClient } from '../../ollama/client'
 
 export const PREVIEW_TEXT = 'Hello, this is how I sound.'
 

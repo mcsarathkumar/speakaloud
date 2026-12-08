@@ -1,6 +1,6 @@
 // office:text -> elements. Everything is built with createElement from what we know; anything else is passed through to
 // its content or left out.
-import { attr, child, children } from '../xml'
+import { attr, child, children } from '../common/xml'
 import type { OdtStyles } from './styles'
 
 export interface OdtContext extends OdtStyles {

@@ -1,9 +1,9 @@
 // "Play from this paragraph": a round button beside the first line of the paragraph under the pointer.
 import type { JSX } from 'preact'
 import { BLOCKS, type ReaderDoc } from '../../text/extract'
-import { Icon } from '../../ui-kit/icons'
-import { rectsOf } from './bands'
-import { byUser } from './by-user'
+import { Icon } from '../../ui/kit/icons'
+import { rectsOf } from '../reading/bands'
+import { byUser } from '../by-user'
 import type { PagePoint } from './pointer'
 
 const SIZE = 28

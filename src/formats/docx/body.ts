@@ -2,7 +2,7 @@
 // through to its content or left out (headers, footers, comments and footnotes are in other files).
 import type { ListPlace, Style } from './styles'
 import { headingLevel, listPlace } from './styles'
-import { all, attr, child, children, val } from '../xml'
+import { all, attr, child, children, val } from '../common/xml'
 
 export interface DocxContext {
   styles: Map<string, Style>

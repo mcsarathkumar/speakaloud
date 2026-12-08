@@ -1,8 +1,8 @@
 // EPUB: a zip of XHTML chapters, one section each.
-import { pictures } from '../pictures'
-import { renderChapter } from '../safe-html'
+import { pictures } from '../common/pictures'
+import { renderChapter } from '../common/safe-html'
 import type { LoadBook } from '../types'
-import { openZip } from '../zip'
+import { openZip } from '../common/zip'
 import { readPackage } from './package'
 
 export const load: LoadBook = async (bytes) => {

@@ -1,6 +1,6 @@
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
-import { Avatar, Chip, IconButton, Popover } from '../ui-kit/components'
+import { Avatar, Chip, IconButton, Popover } from '../../ui/kit/components'
 import { styleOf, type VoiceStyle } from './voice-catalog'
 import { loadVoicePrefs, noteRecent, toggleFavourite, type VoicePrefs } from './voice-prefs'
 import { useVoicePreview } from './use-voice-preview'

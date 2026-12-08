@@ -1,6 +1,6 @@
 // The colour themes as "Aa" chips: a radio group with one tab stop; arrow keys move and wrap, selection follows focus.
 import type { JSX } from 'preact'
-import { CURSOR_COLORS, type CursorColor } from '../../shared/settings'
+import { CURSOR_COLORS, type CursorColor } from '../../../shared/settings'
 
 const NAMES: Record<CursorColor, string> = { blue: 'Blue', pink: 'Pink', red: 'Red', green: 'Green', orange: 'Orange' }
 

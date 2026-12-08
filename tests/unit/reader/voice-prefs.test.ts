@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { installChromeFake } from '../../support/chrome-fake'
-import { loadVoicePrefs, noteRecent, toggleFavourite } from '../../../src/reader/voice-prefs'
-import { styleOf } from '../../../src/reader/voice-catalog'
+import { loadVoicePrefs, noteRecent, toggleFavourite } from '../../../src/reader/player/voice-prefs'
+import { styleOf } from '../../../src/reader/player/voice-catalog'
 
 beforeEach(() => { installChromeFake() })
 

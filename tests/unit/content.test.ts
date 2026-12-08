@@ -2,13 +2,13 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createContentHandler, mayShowByItself } from '../../src/content/handler'
-import { createOverlay, type Overlay } from '../../src/content/overlay/host'
+import { createOverlay, type Overlay } from '../../src/content/host'
 import type { ReaderDoc } from '../../src/text/extract'
 import { installChromeFake } from '../support/chrome-fake'
 
 /** Stands in for a user's event where a test needs one (jsdom's own are all untrusted). */
 const real = vi.hoisted(() => ({ trust: false }))
-vi.mock('../../src/content/overlay/is-trusted', () => ({ isTrusted: (e: Event) => real.trust || e.isTrusted }))
+vi.mock('../../src/content/is-trusted', () => ({ isTrusted: (e: Event) => real.trust || e.isTrusted }))
 
 const html = readFileSync(resolve(process.cwd(), 'tests/fixtures/article.html'), 'utf8')
 
@@ -413,7 +413,7 @@ describe('content script install (src/content/index.ts)', () => {
 
   it('after a reload the new script destroys the old layer and stops listening for its page, before making its own', async () => {
     const made: ReturnType<typeof spyOverlay>[] = []
-    vi.doMock('../../src/content/overlay/host', () => ({
+    vi.doMock('../../src/content/host', () => ({
       createOverlay: () => {
         made.push(spyOverlay())
         return made.at(-1)!
@@ -442,7 +442,7 @@ describe('content script install (src/content/index.ts)', () => {
     expect(made[0]!.show).toHaveBeenCalledTimes(1)
     show(fresh)
     expect(made).toHaveLength(2)
-    vi.doUnmock('../../src/content/overlay/host')
+    vi.doUnmock('../../src/content/host')
     vi.unstubAllGlobals()
   })
 

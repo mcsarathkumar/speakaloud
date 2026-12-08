@@ -4,7 +4,7 @@ import { isProbablyReaderable } from '@mozilla/readability'
 import { wordsRemaining } from '../shared/reading-math'
 import type { ContentResult, ExtractMode, PlaybackEvent } from '../shared/messages'
 import { extractPage, extractSelection, type ExtractOptions, type ReaderDoc } from '../text/extract'
-import type { Overlay } from './overlay/host'
+import type { Overlay } from './host'
 
 export interface ContentDeps {
   doc: Document

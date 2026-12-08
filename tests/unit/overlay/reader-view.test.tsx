@@ -1,6 +1,6 @@
 // The reader view: a full-viewport article inside our shadow root, wired to the same read as the page's own layer.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createOverlay, type Overlay } from '../../../src/content/overlay/host'
+import { createOverlay, type Overlay } from '../../../src/content/host'
 import { CLICK_DELAY_MS } from '../../../src/highlight/sentence-pointer'
 import type { PlaybackStatus } from '../../../src/shared/types'
 import { saveSettings } from '../../../src/shared/settings'
@@ -9,7 +9,7 @@ import { installChromeFake } from '../../support/chrome-fake'
 
 // jsdom's events are all untrusted: `user.acting` stands for the user's.
 const user = vi.hoisted(() => ({ acting: true }))
-vi.mock('../../../src/content/overlay/is-trusted', () => ({ isTrusted: () => user.acting }))
+vi.mock('../../../src/content/is-trusted', () => ({ isTrusted: () => user.acting }))
 
 const fake = installChromeFake()
 let overlay: Overlay

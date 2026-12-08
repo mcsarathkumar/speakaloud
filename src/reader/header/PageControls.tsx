@@ -3,7 +3,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ZoomControl } from './ZoomControl'
-import type { Zoom } from './zoom'
+import type { Zoom } from '../zoom'
 
 /** What the header drives (PdfPages). */
 export interface PageNav {

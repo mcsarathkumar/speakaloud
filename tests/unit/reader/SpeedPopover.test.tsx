@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { SpeedPopover } from '../../../src/reader/SpeedPopover'
+import { SpeedPopover } from '../../../src/reader/player/SpeedPopover'
 import { SPEED_PRESETS, stepSpeed } from '../../../src/shared/reading-math'
 
 let root: HTMLElement

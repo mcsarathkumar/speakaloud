@@ -1,5 +1,5 @@
 // One slide's XML -> elements: the title first, then the shapes in the order the file lists them.
-import { all, attr, child, children } from '../xml'
+import { all, attr, child, children } from '../common/xml'
 
 export interface SlideContext {
   /** Shows the picture that relationship `id` names in `img`, or removes `img` when it is not in the file. */

@@ -1,5 +1,5 @@
 // This page's per-site switches, kept current. Null until they are known, so that a part switched off never flashes.
-import { DEFAULT_SITE, loadSite, onSiteChanged, type SiteSettings } from '../../shared/site-settings'
+import { DEFAULT_SITE, loadSite, onSiteChanged, type SiteSettings } from '../shared/site-settings'
 
 export function watchSite(origin: string, onChange: () => void) {
   let site: SiteSettings | null = null

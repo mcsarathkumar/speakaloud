@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createPreview, REBUILD_MS } from '../../../src/content/overlay/preview'
+import { createPreview, REBUILD_MS } from '../../../src/content/controls/preview'
 import type { ReaderDoc } from '../../../src/text/extract'
 
 let time: number

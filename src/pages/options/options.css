@@ -1,4 +1,4 @@
-/* The settings page. Tokens only (src/ui-kit/tokens.css). */
+/* The settings page. Tokens only (src/ui/kit/tokens.css). */
 body { margin: 0; font: 14px/1.5 var(--os-font); color: var(--os-text); background: var(--os-bg); }
 .options { max-width: 640px; margin: 0 auto; padding: var(--os-space-4); }
 .options h1 { font-size: 20px; }

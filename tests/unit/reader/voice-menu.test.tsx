@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { VoiceMenu, type VoiceMenuProps } from '../../../src/reader/VoiceMenu'
+import { VoiceMenu, type VoiceMenuProps } from '../../../src/reader/player/VoiceMenu'
 import { installChromeFake } from '../../support/chrome-fake'
 
 let root: HTMLElement

@@ -1,6 +1,6 @@
 // The user's settings, kept current: `apply` gets them once known (the defaults when they cannot be read) and on every
 // change. Returns the cleanup.
-import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings } from '../../shared/settings'
+import { DEFAULT_SETTINGS, loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 
 export function watchSettings(apply: (s: Settings) => void): () => void {
   try {

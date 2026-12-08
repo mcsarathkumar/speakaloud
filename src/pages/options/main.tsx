@@ -8,9 +8,9 @@ import { useAppearance, useHealth, useSettings } from '../../ui/hooks'
 import { currentPlatform } from '../../ui/platform'
 import { SpeedSlider } from '../../ui/SpeedSlider'
 import { VoiceSelect } from '../../ui/VoiceSelect'
-import { ColorSwatches, Segmented } from '../../ui-kit/components'
-import '../../ui-kit/tokens.css'
-import '../../ui-kit/components.css'
+import { ColorSwatches, Segmented } from '../../ui/kit/components'
+import '../../ui/kit/tokens.css'
+import '../../ui/kit/components.css'
 import './options.css'
 
 const THEMES: { value: ThemeSetting; label: string }[] = [

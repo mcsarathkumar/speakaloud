@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ShortcutsDialog } from '../../../src/reader/ShortcutsDialog'
+import { ShortcutsDialog } from '../../../src/reader/header/ShortcutsDialog'
 
 let root: HTMLElement
 beforeEach(() => {
@@ -54,7 +54,7 @@ describe('ShortcutsDialog', () => {
 
 describe('ShortcutsHost', () => {
   const open = async () => {
-    const { ShortcutsHost } = await import('../../../src/reader/ReaderHeader')
+    const { ShortcutsHost } = await import('../../../src/reader/header/ReaderHeader')
     act(() => { render(<ShortcutsHost open onClose={() => {}} />, root) })
     await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
     return rows()[0]![1]

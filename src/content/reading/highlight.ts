@@ -2,7 +2,7 @@
 // also what the reader view marks (so the word's clock runs whether or not the page is drawn on).
 import type { createBands } from './bands'
 import type { ReadState } from './read-state'
-import type { WordSpan } from './reader-view'
+import type { WordSpan } from '../reader-view/reader-view'
 import { createWordClock, subRanges } from '../../highlight/dom-words'
 
 export interface HighlightDeps {

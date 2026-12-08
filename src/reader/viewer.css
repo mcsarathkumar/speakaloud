@@ -1,4 +1,4 @@
-/* PDF viewer: reader shell layout over the --os-* tokens (src/ui-kit/tokens.css). The PDF pages stay white. */
+/* PDF viewer: reader shell layout over the --os-* tokens (src/ui/kit/tokens.css). The PDF pages stay white. */
 html, body { margin: 0; background: var(--os-bg); color: var(--os-text); font: 14px/1.45 var(--os-font); }
 #shell, .rd-shell { display: contents; } /* the header sticks to the viewport, the pill host is fixed */
 

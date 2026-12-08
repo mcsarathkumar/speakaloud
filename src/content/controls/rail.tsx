@@ -2,10 +2,10 @@
 // beside it when a read failed. Props-driven.
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { Icon } from '../../ui-kit/icons'
-import { IconButton } from '../../ui-kit/components/IconButton'
+import { Icon } from '../../ui/kit/icons'
+import { IconButton } from '../../ui/kit/components/IconButton'
 import type { PlaybackStatus } from '../../shared/types'
-import { byUser } from './by-user'
+import { byUser } from '../by-user'
 
 export interface RailProps {
   status: PlaybackStatus

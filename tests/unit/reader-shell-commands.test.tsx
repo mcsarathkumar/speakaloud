@@ -4,11 +4,11 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import type { PlayerPillProps } from '../../src/reader/PlayerPill'
+import type { PlayerPillProps } from '../../src/reader/player/PlayerPill'
 import type { PlaybackCommand } from '../../src/shared/messages'
 
 let pill: PlayerPillProps | null = null
-vi.mock('../../src/reader/PlayerPill', () => ({
+vi.mock('../../src/reader/player/PlayerPill', () => ({
   PlayerPill: (p: PlayerPillProps) => {
     pill = p
     return null

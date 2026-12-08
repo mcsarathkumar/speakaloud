@@ -3,7 +3,7 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
-import { PageControls, type PageNav } from '../../src/reader/PageControls'
+import { PageControls, type PageNav } from '../../src/reader/header/PageControls'
 import { ReaderShell } from '../../src/reader/reader-shell'
 
 const fake = installChromeFake()

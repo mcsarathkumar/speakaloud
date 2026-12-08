@@ -1,13 +1,13 @@
 // Word (.docx, .docm, .dotx): a zip of XML. The text with its headings, lists, tables and pictures, not Word's layout.
 // Macros are never looked at.
-import { pictures } from '../pictures'
-import { relationships } from '../relationships'
-import { sectionsByHeadings } from '../sections'
+import { pictures } from '../common/pictures'
+import { relationships } from '../common/relationships'
+import { sectionsByHeadings } from '../common/sections'
 import type { LoadBook } from '../types'
-import { openZip, type Zip } from '../zip'
+import { openZip, type Zip } from '../common/zip'
 import { blocks } from './body'
 import { readNumbering, readStyles } from './styles'
-import { all, parse } from '../xml'
+import { all, parse } from '../common/xml'
 
 const NOT_WORD = 'This is not a modern Word file. If it is an old .doc or has a password, save it as .docx without one.'
 const DOCUMENT = 'word/document.xml'

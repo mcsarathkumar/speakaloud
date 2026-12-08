@@ -3,8 +3,8 @@
 // viewport, or on demand when a sentence on an unrendered page is reached), and highlights the text-layer spans of
 // the sentence being read. Everything around the pages (header, player, resume, errors) is the shared reader (boot.ts).
 // PDF.js and its worker are bundled with the extension: no remote code.
-import '../../ui-kit/tokens.css'
-import '../../ui-kit/components.css'
+import '../../ui/kit/tokens.css'
+import '../../ui/kit/components.css'
 import '../../reader/reader.css'
 import '../../reader/viewer.css'
 import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from 'pdfjs-dist'

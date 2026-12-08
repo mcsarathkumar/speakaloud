@@ -4,8 +4,8 @@
 import { Component, type JSX } from 'preact'
 import { ScrollToListening } from '../../highlight/ScrollToListening'
 import type { ReaderDoc } from '../../text/extract'
-import { Icon } from '../../ui-kit/icons'
-import { byUser } from './by-user'
+import { Icon } from '../../ui/kit/icons'
+import { byUser } from '../by-user'
 import { sectionsOf, type Paragraph, type Section } from './reader-sections'
 
 export interface WordSpan { from: number; to: number }

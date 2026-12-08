@@ -6,7 +6,7 @@ import { FollowScroll } from '../highlight/follow-scroll'
 import { createListeningPlace } from './listening-place'
 import type { Notice } from './notice'
 import { renderShell, type ReaderShellProps } from './reader-shell'
-import type { ViewerNav } from './ReaderHeader'
+import type { ViewerNav } from './header/ReaderHeader'
 import type { ReadingTargets } from '../highlight/sentence-pointer'
 
 /** An open document, as the reader drives it. Pages (or sections) are numbered from 1. */

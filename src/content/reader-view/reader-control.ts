@@ -5,7 +5,7 @@ import { FollowScroll } from '../../highlight/follow-scroll'
 import { isPlainClick } from '../../highlight/sentence-rules'
 import { CLICK_DELAY_MS } from '../../highlight/sentence-pointer'
 import type { ReaderDoc } from '../../text/extract'
-import { isTrusted } from './is-trusted'
+import { isTrusted } from '../is-trusted'
 
 export interface ReaderControlDeps {
   win: Window

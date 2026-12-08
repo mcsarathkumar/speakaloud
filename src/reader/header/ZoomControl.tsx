@@ -2,7 +2,7 @@
 // controls, so the reader's keys leave them alone (shared/keys.ts). Zoom is not stored.
 import type { JSX } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
-import { stepZoom, ZOOM_MAX, ZOOM_MIN, type Zoom } from './zoom'
+import { stepZoom, ZOOM_MAX, ZOOM_MIN, type Zoom } from '../zoom'
 import type { PageNav } from './PageControls'
 
 export function ZoomControl({ nav, page }: { nav: PageNav; page: number }): JSX.Element {

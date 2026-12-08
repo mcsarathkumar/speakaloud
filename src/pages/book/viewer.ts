@@ -1,8 +1,8 @@
 // Book reader page (viewer.html?book=<id>): a file opened from the reader's home page, as flowing text. Its format
 // gives the sections (src/formats); here they become one scroll of elements whose sentences are wrapped
 // (sentences.ts). Everything around them (header, player, resume, errors) is the shared reader (boot.ts).
-import '../../ui-kit/tokens.css'
-import '../../ui-kit/components.css'
+import '../../ui/kit/tokens.css'
+import '../../ui/kit/components.css'
 import '../../reader/reader.css'
 import '../../reader/viewer.css'
 import './book.css'

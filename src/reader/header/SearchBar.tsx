@@ -3,8 +3,8 @@
 // drawing are PdfSearch's (pages/pdf/search.ts); this only asks it.
 import type { JSX, RefObject } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
-import { IconButton } from '../ui-kit/components'
-import type { SearchState } from './search'
+import { IconButton } from '../../ui/kit/components'
+import type { SearchState } from '../search'
 
 /** What the bar drives (PdfSearch). */
 export interface SearchNav {

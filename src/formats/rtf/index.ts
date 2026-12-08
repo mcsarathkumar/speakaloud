@@ -1,6 +1,6 @@
 // Rich Text Format (.rtf): the text with its headings, bold and italic, tables and list markers; not pictures, headers,
 // footnotes or embedded objects.
-import { sectionsByHeadings } from '../sections'
+import { sectionsByHeadings } from '../common/sections'
 import type { LoadBook } from '../types'
 import { parseRtf } from './parse'
 

@@ -1,15 +1,15 @@
 // The page can reach our open shadow roots and our window listeners: nothing it synthesizes (element.click(),
 // dispatchEvent) may send a command or change the read. `real.trust` stands in for a user's event.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createOverlay, type Overlay } from '../../../src/content/overlay/host'
+import { createOverlay, type Overlay } from '../../../src/content/host'
 import { CLICK_DELAY_MS } from '../../../src/highlight/sentence-pointer'
 import type { PlaybackStatus } from '../../../src/shared/types'
 import { extractPage, type ReaderDoc } from '../../../src/text/extract'
 import { installChromeFake } from '../../support/chrome-fake'
 
 const real = vi.hoisted(() => ({ trust: false }))
-vi.mock('../../../src/content/overlay/is-trusted', async (original) => {
-  const actual = await original<typeof import('../../../src/content/overlay/is-trusted')>()
+vi.mock('../../../src/content/is-trusted', async (original) => {
+  const actual = await original<typeof import('../../../src/content/is-trusted')>()
   return { isTrusted: (e: Event) => real.trust || actual.isTrusted(e) }
 })
 

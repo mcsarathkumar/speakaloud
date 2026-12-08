@@ -1,6 +1,6 @@
 // A document that is one long run of blocks (Markdown, Word) -> sections starting at its headings, and the contents
 // they make.
-import type { BookSection, TocEntry } from './types'
+import type { BookSection, TocEntry } from '../types'
 
 /** How deep the contents go. */
 const TOC_LEVELS = 3

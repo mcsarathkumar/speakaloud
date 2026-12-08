@@ -3,7 +3,7 @@
 // pause, auto speed through the saved settings, and the cursor colour. Deeper hover/click/selection cases live in read-pdf.spec.ts.
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { AUTO_SPEED_CAP } from '../../src/shared/reading-math'
-import { HELP_URL } from '../../src/reader/SettingsMenu'
+import { HELP_URL } from '../../src/reader/header/SettingsMenu'
 import { evalInOffscreen, launchWithExtension } from './fixtures'
 
 type Harness = Awaited<ReturnType<typeof launchWithExtension>>

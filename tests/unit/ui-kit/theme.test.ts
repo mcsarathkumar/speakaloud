@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyTheme, resolveTheme } from '../../../src/ui-kit/theme'
+import { applyTheme, resolveTheme } from '../../../src/ui/kit/theme'
 import type { ThemeSetting } from '../../../src/shared/settings'
 
 const look = (theme: ThemeSetting) => ({ theme, cursorColor: 'blue' as const })

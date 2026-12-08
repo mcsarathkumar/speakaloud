@@ -1,4 +1,4 @@
-import type { Settings, ThemeSetting } from '../shared/settings'
+import type { Settings, ThemeSetting } from '../../shared/settings'
 
 export type { ThemeSetting }
 

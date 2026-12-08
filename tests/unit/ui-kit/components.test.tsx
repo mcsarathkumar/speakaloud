@@ -7,7 +7,7 @@ import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   Avatar, Chip, Dialog, IconButton, Popover, Segmented, Slider, Toggle, VerticalSlider, avatarHue, placePopover, snapToStep,
-} from '../../../src/ui-kit/components'
+} from '../../../src/ui/kit/components'
 
 let root: HTMLElement
 beforeEach(() => {
@@ -225,7 +225,7 @@ describe('avatar', () => {
 
 describe('components.css', () => {
   it('uses only tokens for colours', () => {
-    const css = readFileSync('src/ui-kit/components.css', 'utf8')
+    const css = readFileSync('src/ui/kit/components.css', 'utf8')
     expect(css).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(css).not.toMatch(/\brgba?\(/)
     expect(css).not.toMatch(/url\(|https?:/)
@@ -342,7 +342,7 @@ describe('components: focus, placement, keyboard and contrast edge cases', () =>
       })
     }
     it('controls use the stronger border token, not --os-border', () => {
-      const comps = readFileSync('src/ui-kit/components.css', 'utf8')
+      const comps = readFileSync('src/ui/kit/components.css', 'utf8')
       for (const sel of ['.os-toggle__track', '.os-chip', '.os-iconbtn--solid', '.os-segmented']) {
         const rule = comps.split('\n').find((l) => l.startsWith(sel + ' {'))!
         expect(rule, sel).toContain('var(--os-text-muted)')

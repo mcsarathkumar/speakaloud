@@ -35,8 +35,8 @@ panel, the service worker and the reader follow from them.
 Add a unit test with a file generated in code (see `tests/epub-fixture.ts`) and a browser test in `tests/e2e/`.
 
 Formats made of one long run of blocks (Markdown, Word, OpenDocument, Rich Text) get their sections and contents from
-`src/formats/sections.ts`. Formats that are zips share `zip.ts`, `xml.ts`, `pictures.ts` and (Office Open XML)
+`src/formats/common/sections.ts`. Formats that are zips share `zip.ts`, `xml.ts`, `pictures.ts` and (Office Open XML)
 `relationships.ts`.
 
 **A file is untrusted.** A reader page is an extension page: never assign HTML strings. Build elements, or render HTML
-through `src/formats/safe-html.ts`, which keeps an allow-list of elements and attributes. Load nothing from the network.
+through `src/formats/common/safe-html.ts`, which keeps an allow-list of elements and attributes. Load nothing from the network.

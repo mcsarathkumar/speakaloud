@@ -1,9 +1,9 @@
 // Floating player pill. Props-driven: no chrome.* here. The host decides where "play from start" begins.
 import type { JSX } from 'preact'
 import { useState } from 'preact/hooks'
-import type { PlaybackCommand } from '../shared/messages'
-import type { PlaybackState } from '../shared/types'
-import { Avatar, IconButton } from '../ui-kit/components'
+import type { PlaybackCommand } from '../../shared/messages'
+import type { PlaybackState } from '../../shared/types'
+import { Avatar, IconButton } from '../../ui/kit/components'
 import { SpeedPopover } from './SpeedPopover'
 import { VoiceMenu } from './VoiceMenu'
 

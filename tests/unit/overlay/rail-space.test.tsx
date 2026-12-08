@@ -1,11 +1,11 @@
 import { vi, afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { createOverlay, type Overlay } from '../../../src/content/overlay/host'
+import { createOverlay, type Overlay } from '../../../src/content/host'
 import { extractPage } from '../../../src/text/extract'
 import { installChromeFake } from '../../support/chrome-fake'
 import { stubLayout } from '../../support/page-layout'
 
 // jsdom's events are all untrusted: here they stand for the user's (see trust.test.tsx).
-vi.mock('../../../src/content/overlay/is-trusted', () => ({ isTrusted: () => true }))
+vi.mock('../../../src/content/is-trusted', () => ({ isTrusted: () => true }))
 
 const fake = installChromeFake()
 let overlay: Overlay

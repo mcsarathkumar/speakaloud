@@ -1,4 +1,4 @@
-/* Reader UI styles. Tokens only (see src/ui-kit/tokens.css); no hard-coded colours or URLs. */
+/* Reader UI styles. Tokens only (see src/ui/kit/tokens.css); no hard-coded colours or URLs. */
 .rd-speed { display: flex; flex-direction: column; gap: var(--os-space-3); min-width: 260px; }
 .rd-speed__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--os-space-2); }
 .rd-speed__title { font-size: 18px; font-weight: 600; color: var(--os-text); }

@@ -3,7 +3,7 @@
 // Rich Text or .docx inside, and are read as that.
 import { load as loadDocx } from '../docx'
 import { load as loadRtf, isRtf } from '../rtf'
-import { sectionsByHeadings } from '../sections'
+import { sectionsByHeadings } from '../common/sections'
 import type { LoadBook } from '../types'
 import { body } from './body'
 import { openCompoundFile } from './compound-file'

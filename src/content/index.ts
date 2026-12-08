@@ -8,8 +8,8 @@
 import { loadSettings } from '../shared/settings'
 import { loadAllSites } from '../shared/site-settings'
 import { createContentHandler, mayShowByItself } from './handler'
-import { createOverlay, type Overlay } from './overlay/host'
-import { isTrusted } from './overlay/is-trusted'
+import { createOverlay, type Overlay } from './host'
+import { isTrusted } from './is-trusted'
 
 const FLAG = '__openspeechContent'
 const RETIRE = '__openspeechRetire'

@@ -1,7 +1,7 @@
 // Whether the control rail has room beside the page's text. In a narrow window (or with the side panel open) it has not,
 // and would sit on the ends of the lines.
 import type { ReaderDoc } from '../../text/extract'
-import { rectsOf } from './bands'
+import { rectsOf } from '../reading/bands'
 
 /** From the right edge: the rail's 48px, its 12px margin and a little air. */
 const RAIL_SPACE = 64

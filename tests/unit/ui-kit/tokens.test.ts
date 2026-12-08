@@ -5,7 +5,7 @@ import { contrast, over, parseHex } from '../../support/contrast'
 import { readCss, rules, themeVars } from '../../support/theme-vars'
 import { CURSOR_COLORS } from '../../../src/shared/settings'
 
-const css = readFileSync(path.resolve(import.meta.dirname, '../../../src/ui-kit/tokens.css'), 'utf8')
+const css = readFileSync(path.resolve(import.meta.dirname, '../../../src/ui/kit/tokens.css'), 'utf8')
 
 function varsIn(source: string, selector: string): Record<string, string> {
   const esc = selector.replace(/[[\]"]/g, '\\$&')
@@ -82,7 +82,7 @@ describe.each(LOOKS)('tokens (%s, %s)', (theme, colour) => {
 
 /** The one rule of themes.css that names `colour`. */
 function themeRule(colour: string) {
-  const found = rules(readCss('src/ui-kit/themes.css')).filter((r) => r.selectors.includes(`[data-cursor="${colour}"]`))
+  const found = rules(readCss('src/ui/kit/themes.css')).filter((r) => r.selectors.includes(`[data-cursor="${colour}"]`))
   expect(found).toHaveLength(1)
   return found[0]!
 }
@@ -117,7 +117,7 @@ describe.each(CURSOR_COLORS)('colour theme %s', (colour) => {
     }
   })
   it('is the only place that names it', () => {
-    for (const file of ['src/ui-kit/tokens.css', 'src/content/overlay/overlay.css']) {
+    for (const file of ['src/ui/kit/tokens.css', 'src/content/overlay.css']) {
       expect(readCss(file), file).toContain("themes.css'")
       expect(readCss(file).match(/--os-(accent|reading-band|reading-word|band|word|page-band|page-word):\s*(#|rgb)/g), file).toBeNull()
     }

@@ -133,7 +133,7 @@ export async function onCommand(cmd: PlaybackCommand, reply: (r: Snapshot) => vo
  * (or, for stop/pause, waits for one being created) and delivers it once.
  * Known limitation (no dedupe protocol): a command *broadcast by a UI page* while the document is being
  * created can reach the new document directly and again via onCommand's re-send. That is harmless for the
- * idempotent commands; UI pages therefore never send navigation commands while idle (see src/reader/PlayerPill.tsx).
+ * idempotent commands; UI pages therefore never send navigation commands while idle (see src/reader/player/PlayerPill.tsx).
  */
 export async function deliver(cmd: PlaybackCommand): Promise<void> {
   if (!pendingDocument() && (await hasOffscreen())) await send(cmd)

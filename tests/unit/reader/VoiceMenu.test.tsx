@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { VoiceMenu } from '../../../src/reader/VoiceMenu'
+import { VoiceMenu } from '../../../src/reader/player/VoiceMenu'
 
 let root: HTMLElement
 let anchor: HTMLButtonElement

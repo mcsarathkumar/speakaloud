@@ -1,6 +1,6 @@
 import { render } from 'preact'
 import { describe, expect, it } from 'vitest'
-import { Icon, type IconName } from '../../../src/ui-kit/icons'
+import { Icon, type IconName } from '../../../src/ui/kit/icons'
 
 const NAMES: IconName[] = ['play', 'pause', 'skip-back', 'skip-forward', 'rotate-ccw', 'volume-2', 'volume-x', 'x',
   'search', 'chevron-up', 'chevron-down', 'chevron-right', 'plus', 'minus', 'settings', 'arrow-down-to-line',

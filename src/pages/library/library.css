@@ -1,4 +1,4 @@
-/* The reader's home page. Tokens only (src/ui-kit/tokens.css). */
+/* The reader's home page. Tokens only (src/ui/kit/tokens.css). */
 html, body, #app { min-height: 100%; }
 body { margin: 0; font: 14px/1.45 var(--os-font); color: var(--os-text); background: var(--os-bg); }
 .lib { box-sizing: border-box; max-width: 680px; min-height: 100vh; margin: 0 auto; padding: var(--os-space-4); border: 2px dashed transparent; }

@@ -1,10 +1,10 @@
 // PowerPoint (.pptx, .pptm, .ppsx): a zip of XML. A section per slide, in the order shown, with its speaker notes; not
 // the layout, charts, diagrams or animations. Hidden slides and macros are never looked at.
-import { pictures } from '../pictures'
-import { relationships } from '../relationships'
+import { pictures } from '../common/pictures'
+import { relationships } from '../common/relationships'
 import type { BookSection, LoadBook, TocEntry } from '../types'
-import { all, attr, parse } from '../xml'
-import { openZip, type Zip } from '../zip'
+import { all, attr, parse } from '../common/xml'
+import { openZip, type Zip } from '../common/zip'
 import { notes, slide, titleOf } from './slide'
 
 const NOT_PPTX = 'This is not a modern PowerPoint file. If it is an old .ppt or has a password, save it as .pptx without one.'

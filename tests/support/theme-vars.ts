@@ -32,7 +32,7 @@ function resolve(value: string, vars: Record<string, string>): string {
 
 export function themeVars(mode: 'light' | 'dark', colour: string): Record<string, string> {
   const wanted = [':root', `[data-cursor="${colour}"]`, `:root[data-theme="${mode}"]`]
-  const found = [...rules(readCss('src/ui-kit/themes.css')), ...rules(readCss('src/ui-kit/tokens.css'))]
+  const found = [...rules(readCss('src/ui/kit/themes.css')), ...rules(readCss('src/ui/kit/tokens.css'))]
   // In order of strength: the plain :root, then the colour, then the light or dark block.
   const vars = Object.assign({}, ...wanted.flatMap((s) => found.filter((r) => r.selectors.includes(s)).map((r) => r.vars))) as Record<string, string>
   return Object.fromEntries(Object.entries(vars).map(([name, value]) => [name, resolve(value, vars)]))

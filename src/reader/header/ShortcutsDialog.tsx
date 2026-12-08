@@ -1,5 +1,5 @@
 import type { JSX } from 'preact'
-import { Dialog } from '../ui-kit/components'
+import { Dialog } from '../../ui/kit/components'
 
 export interface ShortcutsDialogProps {
   open: boolean

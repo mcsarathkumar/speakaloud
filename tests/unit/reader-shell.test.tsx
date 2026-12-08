@@ -776,7 +776,7 @@ describe('viewer.css', () => {
   it('gives the popovers\' ancestors no transform, filter, will-change, contain, perspective or backdrop-filter', () => {
     // The pill's popovers are position: fixed in viewport coordinates, rendered inside .rd-pill inside .rd-pill-host
     // inside .rd-shell (#shell, body, html). Any of these properties on an ancestor makes it their containing block.
-    const files = ['src/reader/viewer.css', 'src/reader/reader.css', 'src/ui-kit/components.css']
+    const files = ['src/reader/viewer.css', 'src/reader/reader.css', 'src/ui/kit/components.css']
       .map((f) => readFileSync(path.resolve(import.meta.dirname, '../..', f), 'utf8'))
     const ANCESTORS = new Set(['.rd-pill', '.rd-pill-host', '.rd-shell', '#shell', 'body', 'html', ':root'])
     const BAD = /(^|[;{\s])(transform|filter|will-change|contain|perspective|backdrop-filter|-webkit-backdrop-filter)\s*:/

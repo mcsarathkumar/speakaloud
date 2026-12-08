@@ -3,7 +3,7 @@ import type { JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { DEFAULT_SETTINGS } from '../../shared/settings'
 import { useAppearance, useSettings } from '../../ui/hooks'
-import { IconButton } from '../../ui-kit/components'
+import { IconButton } from '../../ui/kit/components'
 import { keepBook, listBooks, removeBook, type Book } from '../../library/book-store'
 import { ACCEPT, readerFor, refusal } from '../../formats/registry'
 

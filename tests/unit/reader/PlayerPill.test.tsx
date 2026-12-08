@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PlayerPill } from '../../../src/reader/PlayerPill'
+import { PlayerPill } from '../../../src/reader/player/PlayerPill'
 import type { PlaybackState } from '../../../src/shared/types'
 
 let root: HTMLElement
