@@ -161,52 +161,8 @@ describe('SidePanel', () => {
     )
   })
 
-  it.each([
-    ['playing', st('playing', 1)],
-    ['paused', st('paused', 1)],
-  ])('%s: the pill close button sends cmd/stop and the pill stays', async (_name, state) => {
-    h.snapshot = { state, items, sourceTabId: 9 }
-    await mount()
-    act(() => button('Close player').click())
-    expect(commands()).toEqual([{ type: 'cmd/stop' }])
-    expect(root().querySelector('.rd-pill')).not.toBeNull()
-  })
-
-  it('idle: nothing to stop or dismiss, so the pill close button is disabled', async () => {
-    await mount()
-    expect(button('Close player').disabled).toBe(true)
-    act(() => button('Close player').click())
-    expect(commands()).toEqual([])
-  })
-
   const failed: PlaybackState = { ...st('error', 0, 0), error: { kind: 'unreachable', message: 'Ollama is not running.' } }
   const card = () => root().querySelector('.panel-error')
-
-  it('close dismisses an error with nothing loaded, even when no document answers with a new state', async () => {
-    await mount()
-    await deliver({ type: 'evt/state', state: failed, sourceTabId: 5 })
-    expect(card()).not.toBeNull()
-    expect(button('Close player').disabled).toBe(false)
-    act(() => button('Close player').click())
-    await settle()
-    expect(card()).toBeNull()
-    expect(status()).toBe('idle')
-    expect(panel().getAttribute('data-error-kind')).toBeNull()
-    expect(button('Close player').disabled).toBe(true)
-    expect(commands()).toEqual([{ type: 'cmd/stop' }]) // resets a document that is in that error
-  })
-
-  it('close on a failed read shows the read loaded underneath and does not stop it', async () => {
-    await mount()
-    await deliver({ type: 'evt/state', state: failed, sourceTabId: 5 })
-    h.snapshot = { state: st('playing', 1), items, sourceTabId: 9 }
-    act(() => button('Close player').click())
-    await settle()
-    expect(card()).toBeNull()
-    expect(status()).toBe('playing')
-    expect(current()).toEqual(['Two.'])
-    expect(commands()).toEqual([])
-  })
 
   const switchTo = async (id: number) => {
     h.tab = { id }
@@ -222,7 +178,6 @@ describe('SidePanel', () => {
     expect(status()).toBe('idle')
     expect(panel().getAttribute('data-error-kind')).toBeNull()
     expect(main().getAttribute('aria-label')).toBe('Play')
-    expect(button('Close player').disabled).toBe(true)
     expect(root().querySelector('[aria-live]')!.textContent).not.toContain('Ollama')
     await switchTo(5)
     expect(card()).not.toBeNull()
@@ -245,7 +200,6 @@ describe('SidePanel', () => {
     await mount()
     expect(card()).toBeNull()
     expect(main().getAttribute('aria-label')).toBe('Retry')
-    expect(button('Close player').disabled).toBe(false)
   })
 
   it('offers no "Speed up automatically" (only the PDF viewer does it)', async () => {

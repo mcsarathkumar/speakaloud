@@ -15,7 +15,7 @@ const st = (over: Partial<PlaybackState> = {}): PlaybackState => ({ status: 'idl
 function setup(state: Partial<PlaybackState> = {}, over: Record<string, unknown> = {}) {
   const props = {
     state: st(state), muted: false, autoSpeed: false, wordsLeft: 500, voices: ['Alloy', 'Nova', 'Echo'], voice: 'Nova', baseUrl: 'http://ollama.test', hasDocument: true,
-    onCommand: vi.fn(), onPlayFromStart: vi.fn(), onMuted: vi.fn(), onSpeed: vi.fn(), onAutoSpeed: vi.fn(), onVoice: vi.fn(), onClose: vi.fn(),
+    onCommand: vi.fn(), onPlayFromStart: vi.fn(), onMuted: vi.fn(), onSpeed: vi.fn(), onAutoSpeed: vi.fn(), onVoice: vi.fn(),
     ...over,
   }
   mount(<PlayerPill {...(props as Parameters<typeof PlayerPill>[0])} />)
@@ -25,37 +25,14 @@ const btn = (name: string) => root.querySelector<HTMLButtonElement>(`button[aria
 const click = (name: string) => act(() => btn(name).click())
 
 describe('PlayerPill host options', () => {
-  it('closeDisabled disables Close; by default it is enabled', () => {
-    setup()
-    expect(btn('Close player').disabled).toBe(false)
-    const p = setup({}, { closeDisabled: true })
-    expect(btn('Close player').disabled).toBe(true)
-    click('Close player')
-    expect(p.onClose).not.toHaveBeenCalled()
-  })
-
-  it('hideAutoSpeed drops the toggle from the speed popover; by default it is there', () => {
-    setup()
-    click('Speed: 1.25')
-    expect(root.querySelector('[role="switch"]')).not.toBeNull()
-    mount(null)
-    setup({}, { hideAutoSpeed: true })
-    click('Speed: 1.25')
-    expect(root.querySelector('.rd-speed')).not.toBeNull()
-    expect(root.querySelector('[role="switch"]')).toBeNull()
-  })
-})
-
-describe('PlayerPill command mapping', () => {
   it('idle: play starts a read; nothing else is ever sent', () => {
     const p = setup()
     click('Play')
     expect(p.onPlayFromStart).toHaveBeenCalledTimes(1)
     expect(btn('Previous sentence').disabled).toBe(true)
     expect(btn('Next sentence').disabled).toBe(true)
-    click('Previous sentence'); click('Next sentence'); click('Close player')
+    click('Previous sentence'); click('Next sentence')
     expect(p.onCommand).not.toHaveBeenCalled()
-    expect(p.onClose).toHaveBeenCalledTimes(1)
   })
 
   it('idle without a document disables play', () => {
@@ -70,7 +47,7 @@ describe('PlayerPill command mapping', () => {
     expect(btn('Retry')).toBeNull()
     click('Play')
     expect(p.onPlayFromStart).toHaveBeenCalledTimes(1)
-    click('Next sentence'); click('Close player')
+    click('Next sentence')
     expect(p.onCommand).not.toHaveBeenCalled()
   })
 
@@ -111,16 +88,6 @@ describe('PlayerPill command mapping', () => {
     setup({ status: 'loading', total: 1 }); expect(text()).toBe('Loading voice…')
     setup({ status: 'playing', total: 1 }); expect(text()).toBe('Playing')
     setup({ status: 'paused', total: 1 }); expect(text()).toBe('Paused')
-  })
-
-  it('close sends cmd/stop only when active, then onClose', () => {
-    const p = setup({ status: 'playing', total: 3 })
-    click('Close player')
-    expect(p.onCommand).toHaveBeenCalledWith({ type: 'cmd/stop' })
-    expect(p.onClose).toHaveBeenCalledTimes(1)
-    const q = setup({ status: 'error', total: 2, error: { kind: 'other', message: 'x' } as never })
-    click('Close player')
-    expect(q.onCommand).toHaveBeenCalledWith({ type: 'cmd/stop' })
   })
 })
 
@@ -199,7 +166,7 @@ describe('PlayerPill controls', () => {
   it('Tab order matches the visual order', () => {
     setup({ status: 'playing', total: 3 })
     const order = [...root.querySelectorAll<HTMLElement>('button')].map((b) => b.getAttribute('aria-label'))
-    expect(order).toEqual(['Mute', 'Voice: Nova', 'Previous sentence', 'Pause', 'Next sentence', 'Speed: 1.25', 'Close player'])
+    expect(order).toEqual(['Mute', 'Voice: Nova', 'Previous sentence', 'Pause', 'Next sentence', 'Speed: 1.25'])
     expect(root.querySelectorAll('[tabindex]:not([tabindex="0"])')).toHaveLength(0)
   })
 

@@ -235,7 +235,7 @@ test.describe('side panel', () => {
     await page.bringToFront()
     await command('toggle-play')
     await expect(panel.locator('button[data-index]')).toHaveCount(ARTICLE.length, { timeout: 5000 })
-    await panel.getByRole('button', { name: 'Close player' }).click()
+    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'cmd/stop' }))
     await expect(panel.locator('.panel')).toHaveAttribute('data-status', 'idle')
     const calls = h.mock.calls.length
     await panel.locator('button[data-index]').nth(3).click()

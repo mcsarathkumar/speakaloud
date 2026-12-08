@@ -92,13 +92,6 @@ test.describe('reading a PDF in the viewer', () => {
     expect(seen).toContain(1)
     expect(seen.at(-1)).toBe(3)
 
-    // Close stops the read and collapses the pill into a "Listen" button that brings it back.
-    await page.getByRole('button', { name: 'Close player' }).click()
-    await expect.poll(() => status(page)).toBe('idle')
-    await expect(reading(page)).toHaveCount(0)
-    await expect(page.locator('.rd-pill')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Listen (show player)' }).click()
-    await expect(mainButton(page)).toHaveAttribute('aria-label', 'Play')
     expect(errors).toEqual([])
   })
 
@@ -389,7 +382,7 @@ test.describe('reader shell: themes, hover and click-to-jump', () => {
       const pill = (await page.locator('.rd-pill').boundingBox())!
       expect(pill.x).toBeGreaterThanOrEqual(0)
       expect(pill.x + pill.width).toBeLessThanOrEqual(width)
-      for (const name of ['Mute', 'Previous sentence', 'Play', 'Next sentence', 'Close player']) {
+      for (const name of ['Mute', 'Previous sentence', 'Play', 'Next sentence']) {
         await expect(page.locator('.rd-pill').getByRole('button', { name, exact: true })).toBeVisible()
       }
       if (width >= 1000) expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)

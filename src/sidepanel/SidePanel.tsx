@@ -44,7 +44,7 @@ function withoutError(state: PlaybackState): PlaybackState {
 
 export function SidePanel() {
   const playback = usePlayback()
-  const { items, current, sourceTabId, showLoadedRead, dismiss } = playback
+  const { items, current, sourceTabId, showLoadedRead } = playback
   const tab = useTargetTab()
   const foreign =
     playback.state.status === 'error' && sourceTabId !== null && tab.id !== null && sourceTabId !== tab.id
@@ -68,12 +68,6 @@ export function SidePanel() {
   }
   const wordsLeft = useMemo(() => wordsRemaining(items, current ?? 0), [items, current])
   const error = state.status === 'error' ? state.error : undefined
-  // The pill stays, so closing means: stop the read (the pill sends cmd/stop itself), or dismiss an error.
-  const onClose = () => {
-    if (state.status !== 'error' || state.total > 0) return
-    // With no read underneath, cmd/stop also resets a document left in that error (and the toolbar badge).
-    void dismiss().then((r) => { if (r === 'none') send({ type: 'cmd/stop' }) })
-  }
   const position = state.total > 0 && state.status !== 'idle' ? `${state.index + 1} / ${state.total}` : undefined
 
   return (
@@ -117,8 +111,6 @@ export function SidePanel() {
           onSpeed={(speed) => update({ speed })}
           onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
           onVoice={(voice) => update({ voice })}
-          closeDisabled={!loaded && state.status !== 'error'}
-          onClose={onClose}
         />
       </footer>
     </main>

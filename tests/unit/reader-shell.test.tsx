@@ -221,29 +221,11 @@ describe('ReaderShell: header, theme and pill', () => {
     expect(onSentence).toHaveBeenCalledWith(1, expect.objectContaining({ highlight: true }), true) // true: follow (the user has not scrolled away)
   })
 
-  it('Close stops reading and collapses into a "Listen (show player)" button that restores the pill', async () => {
+  it('has no close button: the player stays', async () => {
     await mount()
     deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
-    act(() => button('Close player')!.click())
-    expect(cmds()).toEqual([{ type: 'cmd/stop' }])
-    expect(root.querySelector('.rd-pill')).toBeNull()
-    const show = button('Listen (show player)')!
-    expect(show.tagName).toBe('BUTTON')
-    // WCAG 2.5.3 (label in name): the accessible name contains the visible label.
-    expect(show.getAttribute('aria-label')!.toLowerCase()).toContain(show.textContent!.trim().toLowerCase())
-    expect(show.textContent!.trim()).toBe('Listen')
-    act(() => show.click())
+    expect(button('Close player')).toBeFalsy()
     expect(root.querySelector('.rd-pill')).toBeTruthy()
-  })
-
-  it('moves focus to "Listen (show player)" on Close and back to the main button on restore', async () => {
-    await mount()
-    act(() => button('Close player')!.click())
-    await settle()
-    expect(document.activeElement).toBe(button('Listen (show player)'))
-    act(() => button('Listen (show player)')!.click())
-    await settle()
-    expect(document.activeElement).toBe(button('Play'))
   })
 
   it('a new read resets the words left to its start, before the first evt/sentence', async () => {
@@ -269,17 +251,6 @@ describe('ReaderShell: header, theme and pill', () => {
     expect(root.querySelector('.rd-speed__sub')?.textContent).toBe('About 1s left') // 3 words: 1.2 s
   })
 
-  it('reopens the collapsed pill when a read starts (Alt+A, the context menu)', async () => {
-    await mount()
-    act(() => button('Close player')!.click())
-    expect(root.querySelector('.rd-pill')).toBeNull()
-    await settle()
-    expect(document.activeElement).toBe(button('Listen (show player)'))
-    deliver({ type: 'evt/state', state: playing(), sourceTabId: 12 })
-    expect(root.querySelector('.rd-pill')).toBeTruthy()
-    await settle()
-    expect(document.activeElement).toBe(button('Pause')) // focus was on "Listen (show player)": it follows to the pill
-  })
 })
 
 describe('ReaderShell: notices and errors', () => {

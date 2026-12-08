@@ -14,7 +14,6 @@ import type { PlaybackState, SentenceItem } from '../shared/types'
 import { HealthBanner } from '../ui/HealthBanner'
 import { useAppearance, useHealth, useSettings } from '../ui/hooks'
 import { currentPlatform } from '../ui/platform'
-import { Icon } from '../ui-kit/icons'
 import { createAutoSpeed } from './auto-speed'
 import { countWords, firstWord, stepSpeed, wordLabel, wordsRemaining } from './math'
 import { PlayerPill } from './PlayerPill'
@@ -77,10 +76,6 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const [health, retry] = useHealth(settings?.baseUrl, settings?.model)
   const settingsRef = useRef<Settings>(s)
   settingsRef.current = s
-  const [closed, setClosed] = useState(false)
-  const hostRef = useRef<HTMLDivElement>(null)
-  /** Where focus goes after the pill collapses or comes back (only after a user action or while focus was there). */
-  const moveFocus = useRef(false)
   const ownFollow = useMemo(() => new FollowScroll(), [])
   const follow = p.follow ?? ownFollow
   const auto = useRef(createAutoSpeed())
@@ -168,23 +163,6 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
 
   useAppearance(s)
 
-  const active = state.status === 'loading' || state.status === 'playing'
-  useEffect(() => {
-    if (!active) return // a read started (Play elsewhere, Alt+A): show the player again
-    if (closed && hostRef.current?.contains(document.activeElement)) moveFocus.current = true // "Listen (show player)" had focus
-    setClosed(false)
-  }, [active])
-  const collapse = (v: boolean): void => {
-    moveFocus.current = true
-    setClosed(v)
-  }
-  useEffect(() => {
-    if (!moveFocus.current) return
-    moveFocus.current = false
-    const sel = closed ? '.rd-listen' : '.rd-pill__main button'
-    hostRef.current?.querySelector<HTMLElement>(sel)?.focus()
-  }, [closed])
-
   const clickRef = useRef<(i: number) => void>(() => {})
   clickRef.current = (i: number) => {
     follow.resume()
@@ -243,37 +221,29 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
         )}
         {showError && <PlaybackErrorCard error={error} />}
       </div>
-      <div class="rd-pill-host" ref={hostRef}>
-        <ScrollToListening visible={listening.visible && !closed} direction={listening.direction} onClick={listening.scrollToListening}
+      <div class="rd-pill-host">
+        <ScrollToListening visible={listening.visible} direction={listening.direction} onClick={listening.scrollToListening}
           word={listeningWord} />
-        {closed ? (
-          <button type="button" class="rd-listen" aria-label="Listen (show player)" onClick={() => collapse(false)}>
-            <Icon name="play" size={18} />
-            <span aria-hidden="true">Listen</span>
-          </button>
-        ) : (
-          <PlayerPill
-            state={{ ...state, speed: s.speed }}
-            muted={s.muted}
-            autoSpeed={s.autoSpeed}
-            wordsLeft={wordsLeft}
-            voices={voices}
-            voice={s.voice}
-            baseUrl={s.baseUrl}
-            model={s.model}
-            hasDocument={!!p.items && p.items.length > 0}
-            onCommand={(c) => {
-              if (RESUMES_FOLLOWING.has(c.type)) follow.resume()
-              send(c)
-            }}
-            onPlayFromStart={() => void startHere()}
-            onMuted={(muted) => update({ muted })}
-            onSpeed={(speed) => update({ speed })}
-            onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
-            onVoice={(voice) => update({ voice })}
-            onClose={() => collapse(true)}
-          />
-        )}
+        <PlayerPill
+          state={{ ...state, speed: s.speed }}
+          muted={s.muted}
+          autoSpeed={s.autoSpeed}
+          wordsLeft={wordsLeft}
+          voices={voices}
+          voice={s.voice}
+          baseUrl={s.baseUrl}
+          model={s.model}
+          hasDocument={!!p.items && p.items.length > 0}
+          onCommand={(c) => {
+            if (RESUMES_FOLLOWING.has(c.type)) follow.resume()
+            send(c)
+          }}
+          onPlayFromStart={() => void startHere()}
+          onMuted={(muted) => update({ muted })}
+          onSpeed={(speed) => update({ speed })}
+          onAutoSpeed={(autoSpeed) => update({ autoSpeed })}
+          onVoice={(voice) => update({ voice })}
+        />
       </div>
     </div>
   )

@@ -95,7 +95,7 @@ test.describe('reading a page end to end', () => {
     for (let i = 1; i < seen.length; i++) expect(seen[i]).toBeGreaterThan(seen[i - 1]!)
 
     // Stop clears the highlight.
-    await panel.getByRole('button', { name: 'Close player' }).click()
+    await panel.evaluate(() => chrome.runtime.sendMessage({ type: 'cmd/stop' }))
     await expect.poll(() => status(panel)).toBe('idle')
     await expect.poll(() => highlightSize(page)).toBe(0)
     await expect(mainButton(panel)).toHaveAttribute('aria-label', 'Play')

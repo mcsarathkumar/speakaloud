@@ -152,11 +152,6 @@ html { overflow-y: scroll; }
 .rd-scroll-to[data-direction='up'] svg { transform: rotate(180deg); } /* the sentence is above: the arrow points up */
 /* The main button is accent on accent-ish surroundings: a wider ring keeps keyboard focus obvious in both themes. */
 .rd-pill__main .os-iconbtn:focus-visible { outline-width: 3px; outline-offset: 2px; }
-.rd-listen {
-  display: inline-flex; align-items: center; gap: var(--os-space-2); min-height: 44px; padding: 0 var(--os-space-4);
-  font: 600 14px var(--os-font); color: var(--os-accent-contrast); background: var(--os-accent);
-  border: 0; border-radius: 999px; box-shadow: var(--os-shadow-2); cursor: pointer;
-}
 @media (max-width: 440px) { /* the compact pill itself: src/reader/reader.css */
   .rd-header { padding: 0 var(--os-space-2); gap: var(--os-space-2); }
   .rd-header__tools { gap: var(--os-space-2); }

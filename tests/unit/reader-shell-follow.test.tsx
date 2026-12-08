@@ -266,7 +266,7 @@ describe('Scroll to listening', () => {
     })
   }
 
-  for (const [name, cmd] of [['Pause', 'cmd/pause'], ['Close player', 'cmd/stop']] as const) {
+  for (const [name, cmd] of [['Pause', 'cmd/pause']] as const) {
     it(`the pill's ${name} does not resume following (${cmd})`, async () => {
       const { targets, follow, onSentence } = await mount()
       const page1 = renderPage(targets, 1)

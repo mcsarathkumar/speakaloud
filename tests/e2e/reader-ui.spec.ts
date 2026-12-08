@@ -100,9 +100,9 @@ test.describe('reader UI', () => {
     h = await launchWithExtension()
     const { page, problems } = await openViewer('text.pdf')
     const names = await page.locator('.rd-pill button').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim()))
-    expect(names.length).toBeGreaterThanOrEqual(7)
+    expect(names.length).toBeGreaterThanOrEqual(6)
     for (const n of names) expect(n).not.toBe('')
-    for (const name of ['Mute', 'Previous sentence', 'Play', 'Next sentence', 'Close player']) {
+    for (const name of ['Mute', 'Previous sentence', 'Play', 'Next sentence']) {
       await expect(page.locator('.rd-pill').getByRole('button', { name, exact: true })).toBeVisible()
     }
     await expect(speedChip(page)).toHaveAccessibleName('Speed: 1')
@@ -315,7 +315,7 @@ test.describe('reader UI', () => {
         const r = e.getBoundingClientRect()
         return { name: e.getAttribute('aria-label'), w: r.width, h: r.height, clipped: e.scrollWidth > e.clientWidth + 1 }
       }))
-      expect(buttons.length).toBeGreaterThanOrEqual(5)
+      expect(buttons.length).toBeGreaterThanOrEqual(4)
       for (const b of buttons) {
         expect(Math.abs(b.w - b.h), `${width}px: ${b.name} is a circle (${b.w}x${b.h})`).toBeLessThanOrEqual(0.05)
         expect([32, 40, 44, 48], `${width}px: ${b.name} at its designed size (${b.w})`).toContain(Math.round(b.w * 10) / 10)
@@ -585,7 +585,6 @@ test.describe('reader UI', () => {
     expect(h.mock.calls.length).toBeGreaterThan(0)
     await page.keyboard.press('Escape')
 
-    await page.locator('.rd-pill').getByRole('button', { name: 'Close player' }).click() // stop, then reload
     await page.reload()
     await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeEnabled({ timeout: 10_000 })
     await expect(html).toHaveAttribute('data-cursor', 'green')

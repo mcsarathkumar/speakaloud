@@ -23,8 +23,6 @@ export interface Playback {
    * underneath. 'stale' when a newer evt/state arrived meanwhile, which then stands.
    */
   showLoadedRead(): Promise<'loaded' | 'none' | 'stale'>
-  /** Clears an error here (nothing else may ever say so), then showLoadedRead. */
-  dismiss(): Promise<'loaded' | 'none' | 'stale'>
 }
 
 function getSnapshot(): Promise<Snapshot | undefined> {
@@ -85,11 +83,5 @@ export function usePlayback(): Playback {
     return 'loaded'
   }, [])
 
-  const dismiss = useCallback(() => {
-    setRead({ state: INITIAL, sourceTabId: null })
-    setCurrent(null)
-    return showLoadedRead()
-  }, [showLoadedRead])
-
-  return { state, items, current, sourceTabId, showLoadedRead, dismiss }
+  return { state, items, current, sourceTabId, showLoadedRead }
 }
