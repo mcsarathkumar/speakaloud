@@ -173,7 +173,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
   const { pages, targets, clickDelayMs } = p
   const clickToListen = settings?.clickToListen // undefined until loaded: nothing is attached yet
   useEffect(() => {
-    pages?.classList.toggle('rd-no-click', clickToListen === false) // viewer.css: no pointer cursor over the text
+    pages?.classList.toggle('rd-no-click', clickToListen === false) // pages/pdf/text-layer.css: no pointer cursor over the text
     if (!pages || !targets || !clickToListen) return
     return attachSentencePointer(pages, targets, { onSentenceClick: (i) => clickRef.current(i), clickDelayMs })
   }, [pages, targets, clickDelayMs, clickToListen])

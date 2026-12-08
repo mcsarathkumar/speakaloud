@@ -1,9 +1,9 @@
-// The player pill's proportions (reader.css): 40px controls, a 48px main button, a plain speed value.
+// The player pill's proportions (player.css): 40px controls, a 48px main button, a plain speed value.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const css = readFileSync(path.resolve(import.meta.dirname, '../../../src/reader/reader.css'), 'utf8')
+const css = readFileSync(path.resolve(import.meta.dirname, '../../../../src/reader/player/player.css'), 'utf8')
 /** The declarations of the first rule whose selector list is exactly `selector` (outside media queries first). */
 const rule = (selector: string): string => {
   const at = css.indexOf(`${selector} {`)
@@ -11,7 +11,7 @@ const rule = (selector: string): string => {
   return css.slice(at, css.indexOf('}', at))
 }
 
-describe('reader.css pill', () => {
+describe('player.css pill', () => {
   it('sizes the controls 40px and the main button 48px, spaced 10px', () => {
     expect(rule('.rd-pill .os-iconbtn')).toMatch(/width:\s*40px/)
     expect(rule('.rd-pill .os-iconbtn')).toMatch(/height:\s*40px/)
@@ -34,7 +34,7 @@ describe('reader.css pill', () => {
   })
 })
 
-describe('reader.css speed popover', () => {
+describe('player.css speed popover', () => {
   it('draws the speed slider as a wide bar filled up to the value', () => {
     const r = rule('.rd-speed .os-range--vertical')
     expect(r).toMatch(/appearance:\s*none/)

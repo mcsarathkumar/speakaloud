@@ -305,7 +305,7 @@ test.describe('reader UI', () => {
   test('the pill keeps round controls and fits the window at every width (320-480 px), popovers inside', async () => {
     h = await launchWithExtension()
     const { page, problems } = await openViewer('text.pdf')
-    // Around the compact breakpoint (viewer.css, 440 px) and the full pill's own width (~386 px + 16 px margins).
+    // Around the compact breakpoint (header.css and player.css, 440 px) and the full pill's own width (~386 px + 16 px margins).
     for (const width of [320, 340, 380, 401, 405, 420, 440, 441, 480]) {
       await page.setViewportSize({ width, height: 700 })
       const pill = (await page.locator('.rd-pill').boundingBox())!

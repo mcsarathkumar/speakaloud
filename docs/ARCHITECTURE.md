@@ -32,6 +32,16 @@ Nothing imports `pages/`. `npm run lint` enforces this table, no import cycles, 
 
 Tests in `tests/unit/` follow the same folders; test helpers and generated fixtures are in `tests/support/`.
 
+## Styles
+
+Plain CSS, no preprocessor: colours and themes are CSS variables that change while a page is open.
+
+- `src/ui/kit/tokens.css` and `themes.css`: colours, spacing, radii, fonts. Use these rather than new values.
+- `src/ui/kit/components.css`: shared pieces, such as `.os-btn`, `.os-field` and `.os-card`. Use them before writing a
+  new button or field.
+- Everything else sits beside what it styles. `src/reader/screen.css` only imports the reader pages' parts.
+- `src/content/overlay.css` is separate on purpose: it styles our controls inside other people's web pages.
+
 ## How a reader page works
 
 A viewer opens its file and returns a `ReaderView` (`src/reader/source.ts`): the sentences, where each is, how to mark

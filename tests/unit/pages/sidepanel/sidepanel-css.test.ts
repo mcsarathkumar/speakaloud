@@ -19,8 +19,8 @@ describe('sidepanel.css', () => {
       .map(([, sel]) => sel!.trim())
     expect(offending).toEqual([])
   })
-  it('keeps the compact pill for narrow windows in reader.css, shared by the viewer and the panel', () => {
-    const reader = read('src/reader/reader.css')
+  it('keeps the compact pill for narrow windows in player.css, shared by the viewer and the panel', () => {
+    const reader = read('src/reader/player/player.css')
     expect(reader).toMatch(/@media \(max-width: 440px\)[\s\S]*\.rd-pill \.os-iconbtn \{ width: 32px/)
   })
 })

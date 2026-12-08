@@ -1,4 +1,4 @@
-/* The book viewer: sections as sheets in our own typography. On top of viewer.css (header, pill, panel, bands). */
+/* The book viewer: sections as sheets in our own typography. On top of reader/screen.css (header, pill, panel, bands). */
 .os-book #pages { --zoom: 1; align-items: stretch; }
 .os-book .os-chapter {
   box-sizing: border-box; width: min(44em, 100%); margin: 0 auto; padding: 2.5em clamp(16px, 5%, 3em);

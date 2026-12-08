@@ -132,7 +132,7 @@ export class PdfPages {
     return this.tracker.subscribe(cb)
   }
 
-  /** Puts page `num`'s top under the header (viewer.css: scroll-margin-top). The user's own scroll, not following. */
+  /** Puts page `num`'s top under the header (reader/shell.css: scroll-margin-top). The user's own scroll, not following. */
   goToPage(num: number): void {
     const page = Math.min(Math.max(1, num), this.pageCount)
     const view = this.views[page]

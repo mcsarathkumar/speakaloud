@@ -53,7 +53,7 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
   /** Opened from the keyboard (a click without a pointer): focus goes to the current thumbnail. */
   const [thumbsByKey, setThumbsByKey] = useState(false)
   const thumbsButton = useRef<HTMLDivElement>(null)
-  // The pages make room for the panel (viewer.css), so "Fit" follows.
+  // The pages make room for the panel (thumbnails.css), so "Fit" follows.
   useLayoutEffect(() => {
     document.body.classList.toggle('rd-thumbs-open', room)
     return () => document.body.classList.remove('rd-thumbs-open')

@@ -33,7 +33,7 @@
 
 /* .os-popover is position: fixed with top/left in viewport coordinates and is rendered inline (no portal): no ancestor
    may have transform, filter, will-change, contain, perspective or backdrop-filter, or it becomes the popover's
-   containing block and the popover lands off-screen (see .rd-pill-host in src/pdf/viewer.css). */
+   containing block and the popover lands off-screen (see .rd-pill-host in src/reader/shell.css). */
 .os-popover { position: fixed; z-index: 2147483000; min-width: 220px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; background: var(--os-overlay); color: var(--os-text); border: 1px solid var(--os-border); border-radius: var(--os-radius-lg); box-shadow: var(--os-shadow-2); padding: var(--os-space-4); font-family: var(--os-font); }
 .os-popover:focus { outline: none; }
 

@@ -1,4 +1,4 @@
-/* Reader UI styles. Tokens only (see src/ui/kit/tokens.css); no hard-coded colours or URLs. */
+/* The player: pill, speed and voice menus. Tokens only (see src/ui/kit/tokens.css); no hard-coded colours or URLs. */
 .rd-speed { display: flex; flex-direction: column; gap: var(--os-space-3); min-width: 260px; }
 .rd-speed__head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--os-space-2); }
 .rd-speed__title { font-size: 18px; font-weight: 600; color: var(--os-text); }
@@ -63,11 +63,3 @@
 .rd-voices__name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rd-voices__check { color: var(--os-accent); font-weight: 700; }
 .rd-voices__empty { color: var(--os-text-muted); padding: var(--os-space-3); text-align: center; }
-
-/* Shortcuts dialog */
-.rd-shortcuts { margin: 0; display: flex; flex-direction: column; }
-.rd-shortcuts__row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--os-space-4); padding: var(--os-space-2) 0; border-bottom: 1px solid var(--os-border); }
-.rd-shortcuts__row:last-child { border-bottom: 0; }
-.rd-shortcuts__label { margin: 0; }
-.rd-shortcuts__keys { margin: 0; color: var(--os-text-muted); font-variant-numeric: tabular-nums; text-align: right; }
-.rd-shortcuts__note { margin: 0; }

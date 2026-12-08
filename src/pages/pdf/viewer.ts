@@ -5,8 +5,9 @@
 // PDF.js and its worker are bundled with the extension: no remote code.
 import '../../ui/kit/tokens.css'
 import '../../ui/kit/components.css'
-import '../../reader/reader.css'
-import '../../reader/viewer.css'
+import '../../reader/player/player.css'
+import '../../reader/screen.css'
+import './text-layer.css'
 import { getDocument, GlobalWorkerOptions, PasswordResponses, type PDFDocumentProxy } from 'pdfjs-dist'
 // oxlint-disable-next-line import/default -- Vite's ?url import is the file's address
 import workerSrc from 'pdfjs-dist/build/pdf.worker.min.mjs?url'

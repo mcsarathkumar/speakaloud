@@ -1,0 +1,11 @@
+/* The reader pages (PDF and books). Only imports: each part sits beside what it styles. The player's own styles are
+   player/player.css, which the side panel uses too. */
+@import './shell.css';
+@import './header/header.css';
+@import './header/settings-menu.css';
+@import './cards.css';
+@import './header/search.css';
+@import './header/thumbnails.css';
+@import './header/shortcuts.css';
+@import '../highlight/bands.css';
+@import '../highlight/scroll-to.css';

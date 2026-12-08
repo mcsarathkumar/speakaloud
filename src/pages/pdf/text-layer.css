@@ -1,0 +1,15 @@
+/* Text layer: transparent text positioned over the canvas (variables are set by PDF.js on each span). */
+.textLayer {
+  position: absolute; inset: 0; overflow: clip; line-height: 1; text-align: initial;
+  -webkit-text-size-adjust: none; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0;
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+}
+.textLayer span, .textLayer br { position: absolute; color: transparent; white-space: pre; cursor: pointer; transform-origin: 0 0; }
+.textLayer span {
+  font-size: calc(var(--text-scale-factor) * var(--font-height, 0px));
+  transform: rotate(var(--rotate, 0deg)) scaleX(var(--scale-x, 1)) scale(var(--min-font-size-inv));
+}
+.rd-no-click .textLayer span, .rd-no-click .textLayer br { cursor: text; } /* Click to Listen off */
+.textLayer ::selection { background: rgba(0, 90, 255, 0.3); }

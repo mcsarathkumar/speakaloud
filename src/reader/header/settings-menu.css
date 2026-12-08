@@ -1,0 +1,25 @@
+/* Settings menu (SettingsMenu.tsx), inside a .os-popover. The popover's own max-width and max-height leave its padding
+   out, so the menu's limits take it off: it fits a 320px (or a short) window and scrolls inside. The 2px padding keeps
+   focus rings from being clipped by that scrolling. */
+.rd-menu {
+  box-sizing: border-box; width: min(276px, calc(100vw - 50px)); max-height: calc(100vh - 50px); overflow-y: auto;
+  display: flex; flex-direction: column; padding: 2px;
+}
+.rd-menu > * { flex: none; }
+.rd-menu__theme, .rd-menu__cursor { display: flex; flex-direction: column; gap: var(--os-space-1); padding-bottom: var(--os-space-2); }
+.rd-menu__theme > span, .rd-menu__cursor > span { padding: 0 var(--os-space-1); }
+/* Cursor colour chips: white "Aa" on each colour; the chosen one has a ring (the focus ring sits outside it). */
+.rd-menu .os-segmented { display: flex; }
+.rd-menu .os-segmented__opt { flex: 1; justify-content: center; padding: var(--os-space-1); }
+.rd-menu__sep { width: 100%; margin: var(--os-space-1) 0; border: 0; border-top: 1px solid var(--os-border); }
+.rd-menu .os-toggle { padding: var(--os-space-2) var(--os-space-1); }
+.rd-menu__item {
+  box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; gap: var(--os-space-3);
+  width: 100%; min-height: 36px; padding: var(--os-space-2) var(--os-space-1); font: inherit; text-align: left;
+  text-decoration: none; color: var(--os-text); background: transparent; border: 0; border-radius: var(--os-radius-sm); cursor: pointer;
+}
+.rd-menu__item:hover { background: var(--os-hover); }
+.rd-menu__item svg { flex: none; color: var(--os-text-muted); margin-right: 11px; } /* centred under the switches */
+.rd-menu__text { display: flex; flex-direction: column; }
+.rd-menu__desc { color: var(--os-text-muted); font-size: 0.85em; }
+.rd-menu .os-toggle:focus-visible, .rd-menu__item:focus-visible { outline: 2px solid var(--os-focus); outline-offset: -2px; }

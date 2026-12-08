@@ -3,8 +3,8 @@
 // (sentences.ts). Everything around them (header, player, resume, errors) is the shared reader (Reader.tsx).
 import '../../ui/kit/tokens.css'
 import '../../ui/kit/components.css'
-import '../../reader/reader.css'
-import '../../reader/viewer.css'
+import '../../reader/player/player.css'
+import '../../reader/screen.css'
 import './book.css'
 import { FORMATS, formatOf, type Format } from '../../formats/registry'
 import type { BookDocument } from '../../formats/types'

@@ -1,5 +1,5 @@
 // Sentence bands: the hover tint and the reading band drawn as ONE padded box per text line, in a layer per page
-// between the canvas and the text layer (viewer.css blends it with the canvas, so the printed text stays crisp).
+// between the canvas and the text layer (bands.css blends it with the canvas, so the printed text stays crisp).
 // A band covers exactly the sentence's characters: each part of a text-layer span is measured with a DOM Range over
 // the span's text node (text-offsets.ts gives the offsets), so a band starts at the sentence's first word and ends
 // after its last character, mid-line, even when two sentences share a line. The text-layer spans keep their os-hover /
