@@ -6,6 +6,7 @@ import type { SentenceItem } from '../shared/types'
 import { OllamaClient } from '../ollama/client'
 import { PlaybackController, type Player, type Synth } from './controller'
 import { AudioEngine } from './engine'
+import { connectMediaKeys } from './media-keys'
 
 const engine = new AudioEngine()
 let baseUrl = DEFAULT_SETTINGS.baseUrl
@@ -45,9 +46,13 @@ const controller = new PlaybackController({
   player,
   voice: DEFAULT_SETTINGS.voice,
   speed: DEFAULT_SETTINGS.speed,
-  onState: (state) => emit({ type: 'evt/state', state, sourceTabId }),
+  onState: (state) => {
+    showOnMediaKeys(state.status)
+    emit({ type: 'evt/state', state, sourceTabId })
+  },
   onSentence: (index) => emit({ type: 'evt/sentence', index, sourceTabId }),
 })
+const showOnMediaKeys = connectMediaKeys(controller, navigator.mediaSession)
 engine.onTiming = (t) => emit({ type: 'evt/timing', index: audioIndex, ...t, sourceTabId })
 
 function load(next: SentenceItem[], tab: number | null): void {
