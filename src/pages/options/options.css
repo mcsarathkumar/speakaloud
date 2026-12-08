@@ -8,8 +8,11 @@ body { margin: 0; font: 14px/1.5 var(--os-font); color: var(--os-text); backgrou
 .base-url input { flex: 1; min-width: 200px; }
 .row .os-swatches { justify-content: flex-start; }
 .field-error { color: var(--os-danger); margin: var(--os-space-1) 0; }
-.base-url-note { color: var(--os-text-muted); margin: var(--os-space-1) 0; }
+.base-url-note, .say-note { color: var(--os-text-muted); margin: var(--os-space-1) 0; }
 .check { display: block; margin: var(--os-space-1) 0; }
 .health-banner { border: 1px solid var(--os-danger); border-radius: var(--os-radius-md); padding: var(--os-space-2) var(--os-space-3); margin: var(--os-space-2) 0; }
 .health-fix { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--os-surface-raised); padding: var(--os-space-2); font-size: 13px; }
 .speed-slider output { min-width: 3em; }
+.say-list { list-style: none; margin: var(--os-space-2) 0; padding: 0; }
+.say-list li { display: grid; grid-template-columns: 1fr auto 1fr auto; gap: var(--os-space-3); align-items: center; padding: var(--os-space-1) 0; overflow-wrap: anywhere; }
+.say-list__as { color: var(--os-text-muted); }

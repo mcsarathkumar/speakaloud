@@ -128,6 +128,7 @@ Use your own files. Open each from the reader's home page.
 | 83 | **Page numbers and headers:** open a few real PDFs (a report, a book, a paper) and read across page breaks. Then turn **Skip page numbers and headers** off in the Settings menu. | On: page numbers and running headers are not read, and no sentence of the text is missing. Off: the file opens again and they are read. |
 | 84 | **Paragraphs:** during a read, use the player's double arrows in the side panel and in a PDF, and `Alt+Shift+E` / `Alt+Shift+W` in the PDF. | Reading jumps a paragraph each time, the page follows, and the sentence number matches. |
 | 85 | **Media keys:** start a read, switch to another app, and use the keyboard's play/pause, next and previous keys, then headphone buttons. Include a text of very short sentences. | The keys pause, resume and move by sentence. |
+| 86 | **Pronunciation:** during a read, add a word that is coming up on the settings page with another way to say it. Remove it again. | The new way is heard within a sentence or two (at once for sentences not yet made); the page still shows the original word; removed, it is said as before. |
 
 ## What to report
 

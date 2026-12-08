@@ -12,6 +12,7 @@ import { ColorSwatches, Segmented } from '../../ui/kit/components'
 import '../../ui/kit/tokens.css'
 import '../../ui/kit/components.css'
 import './options.css'
+import { Pronunciations } from './Pronunciations'
 
 const THEMES: { value: ThemeSetting; label: string }[] = [
   { value: 'system', label: 'System' },
@@ -213,6 +214,8 @@ function Options() {
           Skip citations, references and infoboxes
         </label>
       </section>
+
+      <Pronunciations />
 
       <section aria-labelledby="keys-h">
         <h2 id="keys-h">Keyboard shortcuts</h2>

@@ -272,6 +272,10 @@ reloaded. Turning it on again needs the access: Chrome asks if you removed it.
 Light or dark, colour theme, Ollama address, model, voice (with **Test voice**), speed, sentence highlight, scroll-follow and skipping of citations,
 references and infoboxes.
 
+**Pronunciation** changes how words are spoken ("SQL" as "sequel"): whole words or phrases, in any case, up to 100 of
+up to 40 characters each. Only the text sent to be spoken changes, never what is shown or highlighted. The list is kept
+with the settings (`chrome.storage.sync`). A change applies from the next sentence made.
+
 **Model** lists every installed `phonon` model (`phonon`, `phonon:<tag>`); the voices shown are the chosen model's. A
 voice the new model does not have gives way to its default. If the saved model is removed from Ollama, `phonon:latest`
 (or the first installed one) is used.

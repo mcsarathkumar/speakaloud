@@ -1,6 +1,7 @@
 // The offscreen audio document's lifecycle: creating it, restoring a stored read into a new one, and keeping it
 // configured.
 import { type PlaybackCommand } from '../shared/messages'
+import { loadPronunciations, onPronunciationsChanged } from '../shared/pronunciations'
 import { loadSettings, onSettingsChanged, type Settings } from '../shared/settings'
 import { readSnapshot } from './stored-read'
 
@@ -24,9 +25,10 @@ export async function hasOffscreen(): Promise<boolean> {
 
 type ConfigureCommand = Extract<PlaybackCommand, { type: 'cmd/configure' }>
 
-/** The settings the offscreen document uses, as its cmd/configure. */
-function configureCommand(s: Settings): ConfigureCommand {
-  return { type: 'cmd/configure', baseUrl: s.baseUrl, model: s.model, voice: s.voice, speed: s.speed, muted: s.muted }
+/** The settings and pronunciations the offscreen document uses, as its cmd/configure. */
+async function configureCommand(s: Settings): Promise<ConfigureCommand> {
+  const pronunciations = await loadPronunciations()
+  return { type: 'cmd/configure', baseUrl: s.baseUrl, model: s.model, voice: s.voice, speed: s.speed, muted: s.muted, pronunciations }
 }
 
 /**
@@ -38,14 +40,13 @@ function configureCommand(s: Settings): ConfigureCommand {
  */
 let lastConfigure: string | null = null
 
-function sendConfigure(s: Settings): Promise<void> {
-  const cmd = configureCommand(s)
+function sendConfigure(cmd: ConfigureCommand): Promise<void> {
   lastConfigure = JSON.stringify(cmd)
   return send(cmd)
 }
 
 async function configure(): Promise<void> {
-  await sendConfigure(await loadSettings())
+  await sendConfigure(await configureCommand(await loadSettings()))
 }
 
 let creating: Promise<boolean> | null = null
@@ -98,12 +99,15 @@ export function fromOffscreen(sender: chrome.runtime.MessageSender | undefined):
   return url !== '' && url === chrome.runtime.getURL(OFFSCREEN_PATH)
 }
 
-/** Sends the document the settings it uses whenever they change. */
+/** theme, autoSpeed, highlight and the like are not the document's: re-sending an unchanged configure would only make
+ * its controller re-emit its state. A new document is always configured on creation (ensureOffscreen). */
+async function sendIfChanged(s: Settings): Promise<void> {
+  const cmd = await configureCommand(s)
+  if (JSON.stringify(cmd) !== lastConfigure) await sendConfigure(cmd)
+}
+
+/** Sends the document what it uses whenever that changes. */
 export function watchSettings(): void {
-  onSettingsChanged((s) => {
-    // theme, autoSpeed, highlight and followScroll are not the document's: re-sending an unchanged configure would only
-    // make its controller re-emit its state. A new document is always configured on creation (ensureOffscreen).
-    if (JSON.stringify(configureCommand(s)) === lastConfigure) return
-    void sendConfigure(s)
-  })
+  onSettingsChanged((s) => void sendIfChanged(s).catch(() => {}))
+  onPronunciationsChanged(() => void loadSettings().then(sendIfChanged).catch(() => {}))
 }

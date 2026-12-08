@@ -1,6 +1,7 @@
 // Offscreen audio document. Uses chrome.runtime ONLY (offscreen documents get no other chrome.* API):
 // settings arrive via 'cmd/configure', a recreated document is rehydrated via 'cmd/restore'.
 import { OFFSCREEN_PORT, type PlaybackCommand, type PlaybackEvent, type Snapshot } from '../shared/messages'
+import { pronounce, type Pronunciation } from '../shared/pronunciations'
 import { DEFAULT_SETTINGS } from '../shared/settings'
 import type { SentenceItem } from '../shared/types'
 import { OllamaClient } from '../ollama/client'
@@ -15,8 +16,10 @@ let client = new OllamaClient(baseUrl)
 let items: SentenceItem[] = []
 let sourceTabId: number | null = null
 
+let pronunciations: Pronunciation[] = []
+
 // The controller keeps this adapter; swapping `client` retargets every later request.
-const synth: Synth = { synthesize: (text, voice, signal) => client.synthesize(text, voice, signal) }
+const synth: Synth = { synthesize: (text, voice, signal) => client.synthesize(pronounce(text, pronunciations), voice, signal) }
 
 /** Broadcast that never throws or rejects (nobody may be listening). */
 function emit(evt: PlaybackEvent): void {
@@ -72,6 +75,10 @@ function handle(cmd: PlaybackCommand, reply: (r: Snapshot) => void): void {
       if (cmd.baseUrl !== baseUrl || cmd.model !== model) {
         ;({ baseUrl, model } = cmd)
         client = new OllamaClient(baseUrl, undefined, model)
+        controller.resynthesize()
+      }
+      if (cmd.pronunciations && JSON.stringify(cmd.pronunciations) !== JSON.stringify(pronunciations)) {
+        pronunciations = cmd.pronunciations
         controller.resynthesize()
       }
       controller.setVoice(cmd.voice)
