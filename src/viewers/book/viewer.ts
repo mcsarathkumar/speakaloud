@@ -6,7 +6,7 @@ import '../../ui-kit/components.css'
 import '../../reader/reader.css'
 import '../../reader/viewer.css'
 import './book.css'
-import { formatOf, type Format } from '../../formats/registry'
+import { FORMATS, formatOf, type Format } from '../../formats/registry'
 import type { BookDocument } from '../../formats/types'
 import { openBook } from '../../library/book-store'
 import { bootReader, type OpenContext, type ReaderView } from '../../reader/boot'
@@ -66,7 +66,7 @@ async function open({ follow, setTitle }: OpenContext): Promise<{ view: ReaderVi
       noText: 'This file has no text to read (it may be scanned pictures).',
       controls: {
         pageCount: pages.pageCount,
-        unit: format === 'epub' ? 'Chapter' : 'Section',
+        unit: FORMATS[format].unit ?? 'Section',
         fit: { text: 'Reset', label: 'Reset text size' },
         goToPage: (n) => pages.goToPage(n),
         setZoom: (z) => pages.setZoom(z),

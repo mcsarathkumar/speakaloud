@@ -8,4 +8,5 @@ export const LOADERS: Record<BookFormat, () => Promise<LoadBook>> = {
   markdown: async () => (await import('../../formats/markdown')).load,
   docx: async () => (await import('../../formats/docx')).load,
   odt: async () => (await import('../../formats/odt')).load,
+  pptx: async () => (await import('../../formats/pptx')).load,
 }

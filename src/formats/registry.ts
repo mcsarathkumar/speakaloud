@@ -7,16 +7,18 @@ export const PDF_VIEWER = 'src/viewers/pdf/viewer.html'
 export const BOOK_VIEWER = 'src/viewers/book/viewer.html'
 export const READER_PAGES = [PDF_VIEWER, BOOK_VIEWER]
 
-export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx' | 'odt'
+export type BookFormat = 'epub' | 'txt' | 'markdown' | 'docx' | 'odt' | 'pptx'
 export type Format = 'pdf' | BookFormat
 
-export const FORMATS: Record<Format, { extensions: string[]; page: string }> = {
+/** `unit`: what the reader calls a part of such a file (default: "Section"; a PDF has its pages). */
+export const FORMATS: Record<Format, { extensions: string[]; page: string; unit?: string }> = {
   pdf: { extensions: ['.pdf'], page: PDF_VIEWER },
-  epub: { extensions: ['.epub'], page: BOOK_VIEWER },
+  epub: { extensions: ['.epub'], page: BOOK_VIEWER, unit: 'Chapter' },
   txt: { extensions: ['.txt'], page: BOOK_VIEWER },
   markdown: { extensions: ['.md', '.markdown'], page: BOOK_VIEWER },
   docx: { extensions: ['.docx', '.docm', '.dotx'], page: BOOK_VIEWER },
   odt: { extensions: ['.odt', '.ott'], page: BOOK_VIEWER },
+  pptx: { extensions: ['.pptx', '.pptm', '.ppsx'], page: BOOK_VIEWER, unit: 'Slide' },
 }
 
 /** What the file picker offers. */
@@ -34,8 +36,11 @@ export function formatOf(name: string): Format | null {
 }
 
 /** What to say about a file the reader does not open, when there is something more useful than the list. */
-export const refusal = (name: string): string | null =>
-  /\.(doc|dot)$/i.test(name) ? 'Old .doc files cannot be read: open it in Word (or Pages) and save it as .docx.' : null
+export function refusal(name: string): string | null {
+  if (/\.(doc|dot)$/i.test(name)) return 'Old .doc files cannot be read: open it in Word (or Pages) and save it as .docx.'
+  if (/\.(ppt|pps|pot)$/i.test(name)) return 'Old .ppt files cannot be read: open it in PowerPoint (or Keynote) and save it as .pptx.'
+  return null
+}
 
 /** The reader page of a file, or null when the reader does not open it. */
 export function readerFor(name: string): string | null {
