@@ -29,13 +29,14 @@ panel, the service worker and the reader follow from them.
 
 1. `src/formats/<name>/index.ts` exporting `load: LoadBook` (`src/formats/types.ts`): bytes in, a `BookDocument` out
    (title, sections that render into an element, contents).
-2. A row in `src/formats/registry.ts`: its extensions, and the book viewer.
+2. A row in `src/formats/registry.ts`: its extensions, the book viewer, and what a part of the file is called.
 3. A line in `src/viewers/book/loaders.ts`.
 
 Add a unit test with a file generated in code (see `tests/epub-fixture.ts`) and a browser test in `tests/e2e/`.
 
-Formats made of one long run of blocks (Markdown, Word) get their sections and contents from
-`src/formats/sections.ts`.
+Formats made of one long run of blocks (Markdown, Word, OpenDocument, Rich Text) get their sections and contents from
+`src/formats/sections.ts`. Formats that are zips share `zip.ts`, `xml.ts`, `pictures.ts` and (Office Open XML)
+`relationships.ts`.
 
 **A file is untrusted.** A reader page is an extension page: never assign HTML strings. Build elements, or render HTML
 through `src/formats/safe-html.ts`, which keeps an allow-list of elements and attributes. Load nothing from the network.

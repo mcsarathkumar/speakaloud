@@ -7,7 +7,8 @@ No accounts, no telemetry. The extension talks only to the Ollama (or proxy) add
 
 - Reads the current web page (the main article text) or just your selection.
 - Reads PDFs in its own viewer (PDF.js, bundled), from the web or from disk.
-- Reads EPUB books, Word, Markdown and plain text files from your computer in the same kind of reader.
+- Reads EPUB books and Word, OpenDocument, Rich Text, PowerPoint, Markdown and plain text files from your computer in
+  the same kind of reader.
 - A side panel player: play/pause, next/previous sentence, voice, speed, mute, and a clickable list of sentences.
 - Controls on the web page itself: a control rail, a **Listen** bar under the title, play from a paragraph, click a
   sentence to jump there, and a reader view.
@@ -127,8 +128,8 @@ Nothing is read until you press Play (in the panel, the rail or the **Listen** b
 ### The reader's home page
 
 **Open reader**, at the top of the side panel or in the toolbar icon's right-click menu, opens the extension's own
-page. **Open file** (or drop a file on the page) reads a PDF, an EPUB book or a Word, Markdown or text file from your computer; no "Allow access to file URLs" is
-needed this way. The last 10 files you opened are listed under **Recent**, with a button to remove each. The **Home**
+page. **Open file** (or drop a file on the page) reads a PDF, an EPUB book, a document or a presentation from your
+computer; no "Allow access to file URLs" is needed this way. The last 10 files you opened are listed under **Recent**, with a button to remove each. The **Home**
 button in a reader's header comes back here. The left pane (thumbnails or contents) is open when there is something to
 show and the window is wide enough.
 
@@ -146,19 +147,24 @@ A book that is a folder on disk (as Apple Books keeps them) opens with **Open fi
 Copy-protected (DRM) books cannot be read. A book is
 treated as untrusted: none of its scripts, styles, frames or web addresses are used, only its text and pictures.
 
-### Word, Markdown and text files
+### Documents and presentations
 
 Open them from the reader's home page. They are shown and read like a book, in the reader's own typography, with a
-**section** field instead of a chapter field. A Word or Markdown file is divided at its headings, which also make the
-**contents**; without headings there is no contents pane.
+**section** field (a **slide** field for a presentation) instead of a chapter field. A document is divided at its
+headings, which also make the **contents**; without headings there is no contents pane.
 
 | File | Shown and read | Left out |
 |---|---|---|
-| Word (`.docx`, `.docm`, `.dotx`) | headings, paragraphs, bold and italic, lists, tables, pictures | Word's layout, headers, footers, footnotes, comments, text boxes, deleted tracked changes, the printed table of contents, macros |
+| Word (`.docx`, `.docm`, `.dotx`) | headings, paragraphs, bold and italic, lists, tables, pictures, text boxes | layout, headers, footers, footnotes, comments, deleted tracked changes, the printed table of contents, macros |
+| Old Word (`.doc`, `.dot`) | the text: paragraphs and table rows | headings and contents, bold and italic, pictures, headers, footnotes. Tracked deletions are not told apart, so they are read |
+| OpenDocument (`.odt`, `.ott`) | headings, paragraphs, bold and italic, lists, tables, pictures, text boxes | layout, headers, footers, footnotes, comments, deleted tracked changes, the printed table of contents |
+| Rich Text (`.rtf`) | headings, paragraphs, bold and italic, tables, list markers, any alphabet | pictures, headers, footers, footnotes, embedded objects, hidden text |
+| PowerPoint (`.pptx`, `.pptm`, `.ppsx`) | a section per slide: title, text, tables, pictures, then the speaker notes | layout, charts, SmartArt, animations, hidden slides, slide numbers and footers |
 | Markdown (`.md`, `.markdown`) | what the Markdown describes | code blocks are shown but not read; front matter; pictures kept beside the file (their description is shown) |
 | Text (`.txt`) | paragraphs at blank lines; a short line keeps its line break | |
 
-Old `.doc` files cannot be read: save them as `.docx`. Like a book, these files are treated as untrusted.
+Old `.ppt` files cannot be read: save them as `.pptx`. A file with a password cannot be read. Like a book, these files
+are treated as untrusted.
 
 ### Side panel
 
