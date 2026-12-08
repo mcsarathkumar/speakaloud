@@ -128,6 +128,7 @@ function Options() {
         <form class="base-url" onSubmit={saveUrl} noValidate>
           <label for="base-url">Ollama address</label>
           <input
+            class="os-field"
             id="base-url"
             type="url"
             value={draft}
@@ -139,7 +140,7 @@ function Options() {
               setUrlError(null)
             }}
           />
-          <button type="submit">Save address</button>
+          <button type="submit" class="os-btn os-btn--primary">Save address</button>
         </form>
         {urlError && <p id="base-url-error" class="field-error" role="alert">{urlError}</p>}
         {draftCheck.ok && !isLocalBaseUrl(draftCheck.url) && (
@@ -153,7 +154,7 @@ function Options() {
             {health === null ? 'Checking…' : health.ok ? `Connected, ${health.voices.length} voices` : 'Not connected'}
           </p>
           {health && <HealthBanner health={health} platform={PLATFORM} onRetry={recheck} />}
-          {health?.ok && <button type="button" onClick={recheck}>Check again</button>}
+          {health?.ok && <button type="button" class="os-btn os-btn--primary" onClick={recheck}>Check again</button>}
         </div>
       </section>
 
@@ -175,11 +176,11 @@ function Options() {
             value={settings.voice}
             onChange={(voice) => update({ voice })}
           />
-          <button type="button" onClick={recheck}>Refresh voices</button>
+          <button type="button" class="os-btn os-btn--primary" onClick={recheck}>Refresh voices</button>
         </div>
         <SpeedSlider value={settings.speed} onChange={(speed) => update({ speed })} />
         <div class="row">
-          <button type="button" onClick={() => void testVoice()}>Test voice</button>
+          <button type="button" class="os-btn os-btn--primary" onClick={() => void testVoice()}>Test voice</button>
           {testStatus && <span class="test-voice-status" role="status">{testStatus}</span>}
         </div>
         <audio ref={audioRef} />
@@ -216,7 +217,7 @@ function Options() {
       <section aria-labelledby="keys-h">
         <h2 id="keys-h">Keyboard shortcuts</h2>
         <p>Play / pause is Alt+A by default.</p>
-        <button type="button" onClick={openShortcuts}>Keyboard shortcuts</button>
+        <button type="button" class="os-btn os-btn--primary" onClick={openShortcuts}>Keyboard shortcuts</button>
         {shortcutsFailed && <p role="status">Open {SHORTCUTS_URL} in a new tab to change them.</p>}
       </section>
     </main>

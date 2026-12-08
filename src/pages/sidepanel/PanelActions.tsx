@@ -33,11 +33,11 @@ export function PanelActions({ tab, send }: PanelActionsProps): JSX.Element {
     <div class="panel-actions">
       <div class="panel-actions__row">
         {/* Always there, whatever the tab: the way to the reader's own page. */}
-        <button type="button" class="panel-btn" onClick={() => void openReader()}>
+        <button type="button" class="os-btn" onClick={() => void openReader()}>
           Open reader
         </button>
         {pdf === 'read-pdf' && (
-          <button type="button" class="panel-btn panel-btn--accent" data-pdf-action="read-pdf" onClick={openPdf}>
+          <button type="button" class="os-btn os-btn--primary" data-pdf-action="read-pdf" onClick={openPdf}>
             Read this PDF
           </button>
         )}
@@ -45,7 +45,7 @@ export function PanelActions({ tab, send }: PanelActionsProps): JSX.Element {
         {pdf !== 'viewer' && (
           <button
             type="button"
-            class="panel-btn"
+            class="os-btn"
             disabled={id === null}
             onClick={() => id !== null && send({ type: 'tab/read', tabId: id, mode: 'selection' })}
           >

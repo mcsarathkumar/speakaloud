@@ -66,10 +66,7 @@ html { overflow-y: scroll; }
 /* Cards on the canvas: loading, load problems, the Ollama setup check, playback errors. */
 .rd-cards { display: flex; flex-direction: column; align-items: center; gap: var(--os-space-3); padding: var(--os-space-4) var(--os-space-4) 0; }
 .rd-cards:empty { display: none; }
-.rd-card {
-  box-sizing: border-box; width: min(560px, 100%); padding: var(--os-space-4); color: var(--os-text);
-  background: var(--os-surface); border: 1px solid var(--os-border); border-radius: var(--os-radius-lg); box-shadow: var(--os-shadow-1);
-}
+.rd-card { width: min(560px, 100%); }
 .rd-card p { margin: 0 0 var(--os-space-2); }
 .rd-card p:last-child { margin-bottom: 0; }
 .rd-card__message { font-weight: 600; }
@@ -88,13 +85,6 @@ html { overflow-y: scroll; }
   margin: var(--os-space-2) 0; padding: var(--os-space-2) var(--os-space-3); overflow-x: auto; white-space: pre-wrap;
   font-size: 12px; color: var(--os-text); background: var(--os-surface-raised); border-radius: var(--os-radius-sm);
 }
-.rd-btn, .health-actions button {
-  font: inherit; min-height: 32px; padding: var(--os-space-1) var(--os-space-4); cursor: pointer; color: var(--os-text);
-  background: var(--os-surface-raised); border: 1px solid var(--os-text-muted); border-radius: 999px;
-}
-.rd-btn:hover, .health-actions button:hover { background: var(--os-hover); }
-.rd-btn--accent, .rd-btn--accent:hover { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
-.health-actions { display: flex; flex-wrap: wrap; gap: var(--os-space-2); align-items: center; }
 
 /* Pages: white and centred on the canvas, with room at the bottom so the pill never covers the last lines. */
 /* No overflow clipping here: a page wider than the window overflows to the right (`safe center`) and the window's

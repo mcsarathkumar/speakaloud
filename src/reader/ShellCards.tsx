@@ -17,7 +17,7 @@ function PasswordForm({ submit }: { submit(value: string): void }): JSX.Element 
       submit(value)
     }}>
       <input ref={field} type="password" aria-label="Password" autocomplete="off" />
-      <button type="submit" class="rd-btn rd-btn--accent">Open</button>
+      <button type="submit" class="os-btn os-btn--primary">Open</button>
     </form>
   )
 }
@@ -30,12 +30,12 @@ export function NoticeCard({ notice }: { notice: Notice }): JSX.Element {
     if (done) void done.then((n) => n && setNote(n))
   }
   return (
-    <section class="rd-card pdf-notice" data-notice-kind={notice.kind} aria-label="Document status">
+    <section class="os-card rd-card pdf-notice" data-notice-kind={notice.kind} aria-label="Document status">
       <p class="rd-card__message" role={notice.kind === 'loading' ? 'status' : 'alert'}>{notice.message}</p>
       {notice.detail && <p class="pdf-notice-detail">{notice.detail}</p>}
       {notice.password && <PasswordForm submit={notice.password.submit} />}
       {notice.action && (
-        <button type="button" class="rd-btn rd-btn--accent" onClick={run}>
+        <button type="button" class="os-btn os-btn--primary" onClick={run}>
           {notice.action.label}
         </button>
       )}
@@ -51,7 +51,7 @@ export function NoticeCard({ notice }: { notice: Notice }): JSX.Element {
 
 export function PlaybackErrorCard({ error }: { error: ErrorInfo }): JSX.Element {
   return (
-    <section class="rd-card rd-error" data-error-kind={error.kind} aria-label="Reading problem">
+    <section class="os-card rd-card rd-error" data-error-kind={error.kind} aria-label="Reading problem">
       <p class="rd-card__message" role="alert">{error.message}</p>
       {error.fix && <pre class="rd-fix">{error.fix}</pre>}
     </section>

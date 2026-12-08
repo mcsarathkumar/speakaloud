@@ -57,7 +57,7 @@ export function Library(): JSX.Element {
     >
       <h1>Reader</h1>
       <div class="lib-open">
-        <button type="button" class="lib-btn" onClick={() => picker.current?.click()}>Open file</button>
+        <button type="button" class="os-btn os-btn--primary os-btn--lg" onClick={() => picker.current?.click()}>Open file</button>
         <p>or drop one anywhere on this page ({ACCEPT.replaceAll(',', ', ')})</p>
         <input
           ref={picker}

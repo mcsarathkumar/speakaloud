@@ -42,8 +42,8 @@ export function HealthBanner({ health, platform, onRetry }: HealthBannerProps) {
       <p role="alert">{error.message}</p>
       <pre class="health-fix">{fix}</pre>
       <div class="health-actions">
-        <button type="button" onClick={() => void copy()}>Copy</button>
-        <button type="button" onClick={onRetry}>Retry</button>
+        <button type="button" class="os-btn" onClick={() => void copy()}>Copy</button>
+        <button type="button" class="os-btn" onClick={onRetry}>Retry</button>
         {copied !== 'idle' && (
           <span role="status">{copied === 'copied' ? 'Copied' : 'Copy failed: select the text instead'}</span>
         )}

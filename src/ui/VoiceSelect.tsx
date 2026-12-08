@@ -16,7 +16,7 @@ export function VoiceSelect({ voices, value, onChange }: VoiceSelectProps) {
   return (
     <div class="voice-select">
       <label for={id}>Voice</label>
-      <select id={id} value={value} onChange={(e) => onChange((e.currentTarget as HTMLSelectElement).value)}>
+      <select class="os-field" id={id} value={value} onChange={(e) => onChange((e.currentTarget as HTMLSelectElement).value)}>
         {missing && <option value={value}>{`${value} (not available)`}</option>}
         {voices.map((v) => (
           <option key={v} value={v}>{v}</option>

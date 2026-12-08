@@ -215,7 +215,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       <div class="rd-cards">
         {p.notice && <NoticeCard notice={p.notice} />}
         {health && !health.ok && (
-          <div class="rd-card rd-card--health">
+          <div class="os-card rd-card rd-card--health">
             <HealthBanner health={health} platform={PLATFORM} onRetry={retry} />
           </div>
         )}

@@ -4,14 +4,6 @@ body { margin: 0; font: 14px/1.5 var(--os-font); color: var(--os-text); backgrou
 .options h1 { font-size: 20px; }
 .options h2 { font-size: 16px; margin: 20px 0 var(--os-space-2); }
 .options section { border-top: 1px solid var(--os-border); padding-bottom: var(--os-space-2); }
-.options :is(input[type="url"], select) {
-  font: inherit; color: var(--os-text); background: var(--os-surface); border: 1px solid var(--os-border);
-  border-radius: var(--os-radius-sm); padding: var(--os-space-1) var(--os-space-2);
-}
-.options :is(.base-url, .row, .health-actions) > button, .options section > button, .options .health-panel > button {
-  font: inherit; font-weight: 600; color: var(--os-accent-contrast); background: var(--os-accent); border: 0;
-  border-radius: 999px; padding: var(--os-space-1) var(--os-space-4); cursor: pointer;
-}
 .base-url, .row, .voice-select, .speed-slider { display: flex; flex-wrap: wrap; gap: var(--os-space-2); align-items: center; margin: 6px 0; }
 .base-url input { flex: 1; min-width: 200px; }
 .row .os-swatches { justify-content: flex-start; }
@@ -20,5 +12,4 @@ body { margin: 0; font: 14px/1.5 var(--os-font); color: var(--os-text); backgrou
 .check { display: block; margin: var(--os-space-1) 0; }
 .health-banner { border: 1px solid var(--os-danger); border-radius: var(--os-radius-md); padding: var(--os-space-2) var(--os-space-3); margin: var(--os-space-2) 0; }
 .health-fix { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--os-surface-raised); padding: var(--os-space-2); font-size: 13px; }
-.health-actions { display: flex; gap: 6px; align-items: center; }
 .speed-slider output { min-width: 3em; }

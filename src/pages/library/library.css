@@ -7,7 +7,6 @@ body { margin: 0; font: 14px/1.45 var(--os-font); color: var(--os-text); backgro
 .lib h2 { margin-top: calc(2 * var(--os-space-4)); font-size: 15px; }
 .lib-open { display: flex; flex-wrap: wrap; align-items: center; gap: var(--os-space-3); }
 .lib-open p { margin: 0; color: var(--os-text-muted); }
-.lib-btn { font: inherit; font-weight: 600; min-height: 40px; padding: 0 calc(2 * var(--os-space-4)); cursor: pointer; color: var(--os-accent-contrast); background: var(--os-accent); border: 0; border-radius: 999px; }
 .lib-problem { color: var(--os-danger); }
 .lib-empty { color: var(--os-text-muted); }
 .lib-list { margin: 0; padding: 0; list-style: none; }

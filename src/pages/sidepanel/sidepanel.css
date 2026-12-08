@@ -8,10 +8,6 @@ body { margin: 0; font: 13px/1.4 var(--os-font); color: var(--os-text); backgrou
 .panel-top { flex: 0 1 auto; max-height: 55%; overflow-y: auto; padding: var(--os-space-3); background: var(--os-surface); border-bottom: 1px solid var(--os-border); }
 .panel-actions__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--os-space-2); }
 .panel-actions__settings { margin-left: auto; }
-.panel-btn, .health-actions button { font: inherit; min-height: 32px; padding: var(--os-space-1) var(--os-space-4); cursor: pointer; color: var(--os-text); background: var(--os-surface-raised); border: 1px solid var(--os-text-muted); border-radius: 999px; }
-.panel-btn:hover:not(:disabled), .health-actions button:hover { background: var(--os-hover); }
-.panel-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.panel-btn--accent, .panel-btn--accent:hover:not(:disabled) { background: var(--os-accent); border-color: var(--os-accent); color: var(--os-accent-contrast); }
 .panel-link { font: inherit; margin-top: var(--os-space-2); padding: 0; color: var(--os-accent); text-decoration: underline; background: none; border: 0; cursor: pointer; }
 .panel-note { margin: var(--os-space-2) 0 0; color: var(--os-text-muted); }
 .panel-site { margin-top: var(--os-space-2); }
@@ -22,7 +18,6 @@ body { margin: 0; font: 13px/1.4 var(--os-font); color: var(--os-text); backgrou
 .health-banner { margin-bottom: var(--os-space-3); }
 .panel-error { margin-top: var(--os-space-2); }
 .health-banner p, .panel-error p { margin: var(--os-space-1) 0; }
-.health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--os-space-2); }
 .health-fix, .panel-fix { margin: var(--os-space-2) 0; padding: var(--os-space-2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--os-surface-raised); border-radius: var(--os-radius-sm); }
 
 /* The reading itself: scrolls on its own so the controls stay in view. */

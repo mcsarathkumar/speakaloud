@@ -66,3 +66,25 @@
   display: flex; align-items: center; justify-content: center; width: 36px; height: 28px; font: 600 14px var(--os-font);
   color: var(--os-on-swatch); background: var(--theme-accent); border-radius: var(--os-radius-sm);
 }
+
+/* Buttons, fields and cards: the same on every extension page. */
+.os-btn {
+  font: inherit; min-height: 32px; padding: var(--os-space-1) var(--os-space-4); cursor: pointer; color: var(--os-text);
+  background: var(--os-surface-raised); border: 1px solid var(--os-text-muted); border-radius: 999px;
+}
+.os-btn:hover:not(:disabled) { background: var(--os-hover); }
+.os-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.os-btn--primary, .os-btn--primary:hover:not(:disabled) {
+  font-weight: 600; color: var(--os-accent-contrast); background: var(--os-accent); border-color: var(--os-accent);
+}
+.os-btn--lg { min-height: 40px; padding-inline: calc(2 * var(--os-space-4)); }
+.os-field {
+  font: inherit; min-height: 32px; box-sizing: border-box; padding: var(--os-space-1) var(--os-space-2); color: var(--os-text);
+  background: var(--os-surface); border: 1px solid var(--os-border); border-radius: var(--os-radius-sm);
+}
+.os-btn:focus-visible, .os-field:focus-visible { outline: 2px solid var(--os-focus); outline-offset: 2px; }
+.os-card {
+  box-sizing: border-box; padding: var(--os-space-4); color: var(--os-text); background: var(--os-surface);
+  border: 1px solid var(--os-border); border-radius: var(--os-radius-lg); box-shadow: var(--os-shadow-1);
+}
+.health-actions { display: flex; flex-wrap: wrap; gap: var(--os-space-2); align-items: center; }
