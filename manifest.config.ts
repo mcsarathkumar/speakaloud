@@ -5,6 +5,8 @@ export default defineManifest({
   manifest_version: 3,
   name: 'SpeakAloud',
   version: pkg.version, // raised by the release workflow only
+  // The Web Store item's public key: an unpacked build then has the store's ID, gepgcpcdjffacolihgbfphlpklelnpcf.
+  key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwx3vYghtAN8SbyC8qqNLZlltIjxDstr0v6hPp+EQSD3FYyifvS3TPuUawWFk03Ew5p/ce+ZybUat2Ix9pdVGTFu1PAuZsE3Fe5BD8ijSfGDL0Mwlzq3z3bMgXSOd80oni9wmqGqFmDt/vYBMGelCuB4A6zRi/W4eN2ahVf7R91mzptLXmSR2llGpDzP2BTPq+kpEwXdGOA4/kB3KDdEj1Opwwq8E1i8jAAhta2XRqBbptnzh9mXjsSRT5ubdPe/7Lwg2+rgJK5l7kXHWV9suhoblUOfxy9WeVuIRgcWWuhXnHM58/aR/sb40MqBY2GKZppl8xRNGiXHpQNQaqQ7xgQIDAQAB',
   description: 'Read webpages and PDFs aloud with your local Ollama phonon TTS model.',
   minimum_chrome_version: '116',
   icons: {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { describe, expect, test } from 'vitest'
 import manifest from '../../manifest.config'
 import pkg from '../../package.json' with { type: 'json' }
@@ -16,6 +17,11 @@ describe('manifest', () => {
   test("takes its version from package.json, as Chrome accepts it", () => {
     expect(m.version).toBe(pkg.version)
     expect(m.version).toMatch(/^\d+\.\d+\.\d+$/)
+  })
+  test("has the Web Store item's ID in every build", () => {
+    const digest = createHash('sha256').update(Buffer.from(m.key, 'base64')).digest('hex').slice(0, 32)
+    const id = [...digest].map((c) => 'abcdefghijklmnop'[parseInt(c, 16)]).join('')
+    expect(id).toBe('gepgcpcdjffacolihgbfphlpklelnpcf')
   })
   test('permissions match the spec exactly', () => {
     expect([...m.permissions].sort()).toEqual(['activeTab', 'contextMenus', 'offscreen', 'scripting', 'sidePanel', 'storage'])

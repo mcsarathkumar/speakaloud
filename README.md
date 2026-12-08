@@ -46,7 +46,7 @@ Then in Chrome open `chrome://extensions`, turn on **Developer mode**, click **L
 
 **Packaged zip:** `npm run package` builds the extension and writes `release/speakaloud-<version>.zip`. It
 contains the contents of `dist/`, with `manifest.json` at the root. Unzip it anywhere and load that folder with
-**Load unpacked**.
+**Load unpacked**. (The `-store.zip` beside it is for uploading to the Chrome Web Store.)
 
 ## Let the extension reach Ollama (`OLLAMA_ORIGINS`)
 
@@ -54,7 +54,8 @@ Ollama answers a Chrome extension with HTTP 403 until `OLLAMA_ORIGINS` allows it
 setting: the address Ollama listens on. Leave it alone.)
 
 **1. Find the extension's ID.** Open `chrome://extensions`, turn on **Developer mode**, and copy the 32-letter ID on the
-SpeakAloud card. When Ollama refuses the extension, the extension shows the command below with your ID already
+SpeakAloud card. It is `gepgcpcdjffacolihgbfphlpklelnpcf` for every build of this repository (the manifest carries the
+Chrome Web Store item's public key). When Ollama refuses the extension, the extension shows the command below with your ID already
 filled in, ready to copy.
 
 **2. Allow it and restart Ollama.** Replace `<id>` with your ID.
@@ -600,7 +601,8 @@ tests, raises the version, tags it and publishes a GitHub release with the packa
 - The workflow commits the new version to `main`: **run `git pull` before your next push.**
 - If a run fails before publishing, nothing is released; push a fix. If it tagged a version but failed to publish it,
   use **Re-run job**.
-- The Chrome Web Store upload is done by hand, with the release's zip.
+- The Chrome Web Store upload is done by hand, with the release's `-store.zip` (the same files without the manifest
+  `key`).
 
 ## Contributing
 

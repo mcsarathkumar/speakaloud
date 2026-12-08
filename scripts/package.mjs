@@ -107,6 +107,20 @@ function zip(files) {
   return Buffer.concat([...locals, centralBuf, end])
 }
 
+/** `files` with the manifest's "key" removed, or null when it has none. */
+function withoutKey(files) {
+  const manifest = JSON.parse(files.find((f) => f.name === 'manifest.json').data.toString('utf8'))
+  if (manifest.key === undefined) return null
+  delete manifest.key
+  const data = Buffer.from(JSON.stringify(manifest, null, 2))
+  return files.map((f) => (f.name === 'manifest.json' ? { name: f.name, data } : f))
+}
+
+function write(zipPath, archive, count) {
+  writeFileSync(zipPath, archive)
+  console.log(`${zipPath} (${count} files, ${(archive.length / 1024).toFixed(1)} KiB)`)
+}
+
 function main() {
   if (!existsSync(path.join(distDir, 'manifest.json'))) {
     console.error(`package: no manifest.json in ${distDir}; run \`npm run build\` first (or use \`npm run package\`).`)
@@ -116,9 +130,10 @@ function main() {
   const files = listFiles(distDir).map((name) => ({ name, data: readFileSync(path.join(distDir, ...name.split('/'))) }))
   const archive = zip(files)
   mkdirSync(outDir, { recursive: true })
-  const zipPath = path.join(outDir, `speakaloud-${version}.zip`)
-  writeFileSync(zipPath, archive)
-  console.log(`${zipPath} (${files.length} files, ${(archive.length / 1024).toFixed(1)} KiB)`)
+  write(path.join(outDir, `speakaloud-${version}.zip`), archive, files.length)
+  // The Web Store holds the key itself and may refuse a package that carries one.
+  const storeFiles = withoutKey(files)
+  if (storeFiles) write(path.join(outDir, `speakaloud-${version}-store.zip`), zip(storeFiles), storeFiles.length)
 }
 
 main()

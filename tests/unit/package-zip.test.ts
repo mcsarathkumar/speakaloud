@@ -84,6 +84,15 @@ describe('scripts/package.mjs', () => {
     expect(entries.get('src/popup/index.html')!.toString()).toContain('popup popup')
   })
 
+  it('writes a second zip for the Web Store, without the manifest key', () => {
+    const { dist, out } = fixtureDist()
+    writeFileSync(path.join(dist, 'manifest.json'), '{"manifest_version":3,"key":"abc"}')
+    expect(runPackage(['--dist', dist, '--out-dir', out]).status).toBe(0)
+    const manifestIn = (name: string) => JSON.parse(readZip(readFileSync(path.join(out, name))).get('manifest.json')!.toString()) as object
+    expect(manifestIn(`speakaloud-${VERSION}.zip`)).toEqual({ manifest_version: 3, key: 'abc' })
+    expect(manifestIn(`speakaloud-${VERSION}-store.zip`)).toEqual({ manifest_version: 3 })
+  })
+
   it('is deterministic: two runs write identical bytes', () => {
     const { dist, out } = fixtureDist()
     expect(runPackage(['--dist', dist, '--out-dir', out]).status).toBe(0)
