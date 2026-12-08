@@ -2,19 +2,35 @@
 
 ## Layers
 
-| Folder | What it holds | May use |
-|---|---|---|
-| `src/shared/` | settings, messages, types | nothing above it |
-| `src/ui-kit/`, `src/ui/` | design tokens and small components | shared |
-| `src/text/`, `src/ollama/` | sentence extraction; the speech client | shared |
-| `src/reader/` | the reader every document uses: shell, header, player, highlight, search, scrolling, resume, start-up | the above, never a format |
-| `src/formats/` | reading files: the registry and one folder per format | reader (types and pieces), text, shared |
-| `src/viewers/` | the two reader pages: `pdf` (rendered pages) and `book` (flowing text) | everything above |
-| `src/library/` | the reader's home page, recent files, ways into the readers | formats/registry |
-| `src/background/`, `src/offscreen/`, `src/content/`, `src/sidepanel/`, `src/options/` | the extension's other parts | |
+**Entry points** are what Chrome runs. Everything else is code they share.
 
-`npm run lint` enforces the rules for `shared`, `reader` and `formats`, no import cycles, no `any`, and a file length
-limit. `npm run check` runs everything CI runs.
+| Folder | What it holds | Must not import |
+|---|---|---|
+| `src/background/` | the service worker | reader, pages |
+| `src/offscreen/` | the audio document | reader, pages |
+| `src/content/` | the script on web pages: `controls/`, `reading/`, `reader-view/` | reader, pages |
+| `src/pages/` | one folder per screen: `library`, `sidepanel`, `options`, `pdf`, `book` | |
+| `src/reader/` | what the `pdf` and `book` screens share: shell, start-up, search, resume, `header/`, `player/` | formats, pages, content |
+| `src/library/` | recent files and the ways into the reader (no screen) | reader, pages |
+| `src/highlight/` | marking and following the sentence being read | reader, formats, library, pages, content |
+| `src/formats/` | reading files: the registry, `common/` and one folder per format | reader, highlight, library, ui, pages, content, background, offscreen |
+| `src/text/`, `src/ollama/` | sentence extraction; the speech client | reader, formats, library, pages, content |
+| `src/ui/` | widgets that know about settings and Ollama | reader, formats, pages, content |
+| `src/ui/kit/` | plain components, icons, colours | reader, formats, library, pages, content, ollama |
+| `src/shared/` | settings, messages, types, small pure helpers | anything outside it |
+
+Nothing imports `pages/`. `npm run lint` enforces this table, no import cycles, no `any`, and a file length limit.
+`npm run check` runs everything CI runs.
+
+## Where a new file goes
+
+1. Used by one screen: that screen's folder in `pages/`.
+2. Used by both the PDF and book readers: `reader/`.
+3. Used by web pages and the readers: `highlight/`.
+4. Reads a file and draws no screen: `formats/`.
+5. No DOM and no Chrome APIs, used widely: `shared/`.
+
+Tests in `tests/unit/` follow the same folders; test helpers and generated fixtures are in `tests/support/`.
 
 ## How a reader page works
 
@@ -35,7 +51,7 @@ panel, the service worker and the reader follow from them.
 Add a unit test with a file generated in code (see `tests/support/epub-fixture.ts`) and a browser test in `tests/e2e/`.
 
 Formats made of one long run of blocks (Markdown, Word, OpenDocument, Rich Text) get their sections and contents from
-`src/formats/common/sections.ts`. Formats that are zips share `zip.ts`, `xml.ts`, `pictures.ts` and (Office Open XML)
+`src/formats/common/sections.ts`. Formats that are zips share, in `src/formats/common/`, `zip.ts`, `xml.ts`, `pictures.ts` and (Office Open XML)
 `relationships.ts`.
 
 **A file is untrusted.** A reader page is an extension page: never assign HTML strings. Build elements, or render HTML

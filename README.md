@@ -553,15 +553,16 @@ manifest.config.ts    extension manifest (CRXJS)
 vite.config.ts        build, content-script bundle, third-party notices
 src/background/       service worker: offscreen lifecycle, playback, tabs, menus, shortcuts
 src/offscreen/        audio document: playback controller and <audio> engine
-src/content/          content script: extraction and the on-page controls
+src/content/          content script: the controls, marking and reader view on web pages
+src/pages/            the screens: library, side panel, options, pdf and book readers
+src/reader/           what the pdf and book readers share: header, player, search, resume
+src/highlight/        marking and following the sentence being read (web pages and readers)
+src/formats/          the list of file types, and one folder per format that reads it
+src/library/          recent files and the ways into the reader
 src/text/             article extraction and sentence segmentation
 src/ollama/           Ollama client and per-OS fix messages
-src/reader/           the reader every document uses: header, player, highlight, search, resume
-src/formats/          the list of file types, and one folder per format
-src/viewers/          the two reader pages: pdf (rendered pages) and book (flowing text)
-src/library/          the reader's home page and recent files
-src/sidepanel/ src/options/ extension pages
-src/shared/ src/ui/ src/ui-kit/  settings and messages; shared UI
+src/ui/               shared UI widgets; ui/kit has the plain components, icons and colours
+src/shared/           settings, messages, types and small pure helpers
 proxy/                optional localhost proxy (standalone Node)
 scripts/              packaging, notices, icon and PDF fixture generators
 tests/                unit, e2e, live, fixtures and test support

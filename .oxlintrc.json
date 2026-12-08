@@ -10,18 +10,13 @@
     "unicorn/no-useless-spread": "off"
   },
   "overrides": [
-    {
-      "files": ["src/shared/**"],
-      "rules": { "no-restricted-imports": ["error", { "patterns": [{ "group": ["**/ui-kit/**", "**/ui/**", "**/reader/**", "**/formats/**", "**/viewers/**", "**/library/**", "**/background/**", "**/sidepanel/**", "**/content/**", "**/text/**", "**/ollama/**", "**/offscreen/**", "**/options/**"], "message": "shared/ imports nothing above it." }] }] }
-    },
-    {
-      "files": ["src/reader/**"],
-      "rules": { "no-restricted-imports": ["error", { "patterns": [{ "group": ["**/formats/**", "**/viewers/**"], "message": "The shared reader knows no file format: see docs/ARCHITECTURE.md." }] }] }
-    },
-    {
-      "files": ["src/formats/**"],
-      "rules": { "no-restricted-imports": ["error", { "patterns": [{ "group": ["**/viewers/**", "**/background/**", "**/sidepanel/**", "**/content/**"], "message": "A format only reads files." }] }] }
-    },
+    {"files": ["src/shared/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["**/background/**", "**/offscreen/**", "**/content/**", "**/pages/**", "**/reader/**", "**/library/**", "**/highlight/**", "**/formats/**", "**/text/**", "**/ollama/**", "**/ui/**"], "message": "shared/ imports nothing outside it. See docs/ARCHITECTURE.md."}]}]}},
+    {"files": ["src/background/**", "src/offscreen/**", "src/content/**", "src/library/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["**/reader/**", "**/pages/**"], "message": "Only the screens use reader/ and pages/. See docs/ARCHITECTURE.md."}]}]}},
+    {"files": ["src/reader/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["**/formats/**", "**/pages/**", "**/content/**"], "message": "The shared reader knows no file format and no screen. See docs/ARCHITECTURE.md."}]}]}},
+    {"files": ["src/highlight/**", "src/text/**", "src/ollama/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["**/reader/**", "**/formats/**", "**/library/**", "**/pages/**", "**/content/**"], "message": "Shared code does not depend on its users. See docs/ARCHITECTURE.md."}]}]}},
+    {"files": ["src/formats/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["**/reader/**", "**/highlight/**", "**/library/**", "**/ui/**", "**/pages/**", "**/content/**", "**/background/**", "**/offscreen/**"], "message": "A format only reads files. See docs/ARCHITECTURE.md."}]}]}},
+    {"files": ["src/ui/*"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["**/reader/**", "**/formats/**", "**/pages/**", "**/content/**"], "message": "Shared code does not depend on its users. See docs/ARCHITECTURE.md."}]}]}},
+    {"files": ["src/ui/kit/**"], "rules": {"no-restricted-imports": ["error", {"patterns": [{"group": ["**/reader/**", "**/formats/**", "**/library/**", "**/pages/**", "**/content/**", "**/ollama/**"], "message": "The kit is plain components. See docs/ARCHITECTURE.md."}]}]}},
     { "files": ["tests/**", "proxy/*.test.mjs"], "rules": { "max-lines": "off" } }
   ],
   "ignorePatterns": ["dist", "node_modules", "docs", "test-results"]
