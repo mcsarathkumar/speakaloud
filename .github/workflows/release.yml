@@ -1,0 +1,90 @@
+# Every push to main is checked; when its commits call for a release (scripts/next-version.ts), it is browser tested,
+# versioned, tagged and published. The version is raised here only. The release commit is pushed with this workflow's
+# own token, which starts no further run ([skip ci] says the same, should the token ever be replaced).
+name: release
+on:
+  push:
+    branches: [main]
+concurrency:
+  group: release
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PUBLISH: ${{ github.ref == 'refs/heads/main' }}
+    steps:
+      # The tip of the branch, not the pushed commit: an earlier run may have added its release commit since.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      # A run that tagged a version and then failed to publish it is finished here (so "Re-run job" completes it).
+      - name: Publish a tagged version that has no download
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(git tag --list 'v*' --sort=-v:refname | head -n 1)
+          if [ -z "$tag" ] || gh release view "$tag" > /dev/null 2>&1; then exit 0; fi
+          git checkout --quiet "$tag"
+          npm ci
+          npm run package
+          node scripts/next-version.ts notes "$tag" > "$RUNNER_TEMP/notes.md"
+          gh release create "$tag" release/*.zip --title "$tag" --notes-file "$RUNNER_TEMP/notes.md"
+          rm -rf release
+          git checkout --quiet "$GITHUB_REF_NAME"
+
+      - run: npm ci
+
+      - name: Decide the version
+        id: version
+        run: |
+          plan=$(node scripts/next-version.ts plan)
+          echo "$plan" | tee -a "$GITHUB_OUTPUT"
+          bump=$(echo "$plan" | sed -n 's/^bump=//p')
+          if [ "$bump" != none ]; then npm version "$bump" --no-git-tag-version; fi
+          echo "tag=v$(node -p "require('./package.json').version")" | tee -a "$GITHUB_OUTPUT"
+          node scripts/next-version.ts notes > "$RUNNER_TEMP/notes.md"
+
+      - run: npm run check
+
+      - name: Browser tests
+        if: steps.version.outputs.release == 'true'
+        run: |
+          npx playwright install --with-deps chromium
+          export OPENSPEECH_CHROME=$(node -e "console.log(require('@playwright/test').chromium.executablePath())")
+          npm run e2e -- --retries=1
+
+      - name: Package
+        if: steps.version.outputs.release == 'true'
+        run: npm run package
+
+      - name: Commit the version, tag it and push both
+        if: env.PUBLISH == 'true' && steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add package.json package-lock.json
+          git diff --cached --quiet || git commit -m "chore(release): $TAG [skip ci]"
+          git tag "$TAG"
+          git push --atomic "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:$GITHUB_REF_NAME" "$TAG"
+
+      - name: Publish the release
+        if: env.PUBLISH == 'true' && steps.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: gh release create "$TAG" release/*.zip --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"

@@ -1,9 +1,10 @@
 import { defineManifest } from '@crxjs/vite-plugin'
+import pkg from './package.json' with { type: 'json' }
 
 export default defineManifest({
   manifest_version: 3,
   name: 'openspeech_phonon',
-  version: '0.1.0',
+  version: pkg.version, // raised by the release workflow only
   description: 'Read webpages and PDFs aloud with your local Ollama phonon TTS model.',
   minimum_chrome_version: '116',
   icons: {

@@ -20,7 +20,7 @@
 | `src/shared/` | settings, messages, types, small pure helpers | anything outside it |
 
 Nothing imports `pages/`. `npm run lint` enforces this table, no import cycles, no `any`, and a file length limit.
-`npm run check` runs everything CI runs.
+`npm run check` runs the same checks as the release workflow; it also runs the browser tests before releasing.
 
 ## Where a new file goes
 

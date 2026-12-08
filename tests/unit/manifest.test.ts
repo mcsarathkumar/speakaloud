@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import manifest from '../../manifest.config'
+import pkg from '../../package.json' with { type: 'json' }
 
 // defineManifest may wrap a function; resolve to a plain object for inspection.
 const resolve = manifest as unknown as ((env: { mode: string; command: string }) => unknown) | object
@@ -8,6 +9,10 @@ const m = (typeof resolve === 'function' ? resolve({ mode: 'test', command: 'bui
 }
 
 describe('manifest', () => {
+  test("takes its version from package.json, as Chrome accepts it", () => {
+    expect(m.version).toBe(pkg.version)
+    expect(m.version).toMatch(/^\d+\.\d+\.\d+$/)
+  })
   test('permissions match the spec exactly', () => {
     expect([...m.permissions].sort()).toEqual(['activeTab', 'contextMenus', 'offscreen', 'scripting', 'sidePanel', 'storage'])
     expect(m.host_permissions).toEqual(['<all_urls>'])

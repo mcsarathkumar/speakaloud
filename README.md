@@ -532,7 +532,7 @@ Limits of the PDF reader:
 | `npm test` | Unit tests (Vitest, jsdom) |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | `oxlint`: the layer rules, no import cycles, no `any`, file length |
-| `npm run check` | Typecheck, lint, unit tests, proxy tests and build: what CI runs |
+| `npm run check` | Typecheck, lint, unit tests, proxy tests and build: what every push to `main` must pass |
 | `npm run e2e` | Build, then Playwright end-to-end tests with the extension loaded, against a mock Ollama |
 | `npm run e2e:live` | Build, then the live Playwright tests against your real Ollama (`OLLAMA_URL` overrides the address) |
 | `npm run test:proxy` | Proxy tests (`node --test`) |
@@ -582,6 +582,25 @@ tests/                unit, e2e, live, fixtures and test support
 ```
 
 The layers, and how to add a file type, are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Releasing
+
+Every push to `main` is checked by `.github/workflows/release.yml`, the only workflow: pull requests and other branches
+are not checked on GitHub. When the commits since the last release call for one, the workflow also runs the browser
+tests, raises the version, tags it and publishes a GitHub release with the packaged zip. The commit prefixes decide:
+
+| Commits contain | The version raises |
+|---|---|
+| `type!:` or `BREAKING CHANGE:` | major (minor while the version is `0.x`) |
+| `feat:` | minor |
+| `fix:` or `perf:` | patch |
+| only other prefixes (`docs:`, `chore:`, `refactor:` …) | nothing is released |
+
+- The version lives in `package.json` only, and only the workflow changes it.
+- The workflow commits the new version to `main`: **run `git pull` before your next push.**
+- If a run fails before publishing, nothing is released; push a fix. If it tagged a version but failed to publish it,
+  use **Re-run job**.
+- The Chrome Web Store upload is done by hand, with the release's zip.
 
 ## Contributing
 
