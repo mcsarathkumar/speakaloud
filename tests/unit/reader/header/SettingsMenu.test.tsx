@@ -68,6 +68,16 @@ describe('SettingsMenu', () => {
     }
   })
 
+  it('offers to skip page numbers and headers only for a file that has them (a PDF)', () => {
+    mount()
+    expect(control('Skip page numbers')).toBeUndefined()
+    const p = mount({ skipsPageNumbers: true })
+    const sw = control('Skip page numbers')
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+    act(() => sw.click())
+    expect(p.update).toHaveBeenCalledExactlyOnceWith({ skipPageNumbers: false })
+  })
+
   it('the theme radios update theme', () => {
     const p = mount()
     expect(radio('System').getAttribute('aria-checked')).toBe('true')

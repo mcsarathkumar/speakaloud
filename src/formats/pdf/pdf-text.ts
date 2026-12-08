@@ -48,7 +48,10 @@ export interface PdfTextItem { str: string; transform: number[]; width: number; 
 /** Where one text-layer item's text sits in its paragraph's text (`end` exclusive); `raw` is the item's own `str`. */
 export interface PdfItemRange { itemIndex: number; start: number; end: number; raw?: string }
 /** itemIndexes index into that page's items. `ranges` (same items, reading order) maps the text back to them. */
-export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[]; marker?: ListMarker }
+/** Where a paragraph stands on its page: the lowest and highest of its lines' baselines (from the page's bottom) and its
+ * text size, in the page's own units. */
+export interface PdfPlace { low: number; high: number; size: number }
+export interface PdfParagraph { page: number; text: string; itemIndexes: number[]; ranges?: PdfItemRange[]; marker?: ListMarker; place?: PdfPlace }
 
 
 const ROW_TOLERANCE = 0.5 // of the smaller height
@@ -210,7 +213,9 @@ function assemble(page: number, paraLines: Line[], marker: ListMarker | null): P
       ranges.push({ itemIndex: p.index, start, end: text.length, raw: p.raw })
     })
   }
-  const para: PdfParagraph = { page, text, itemIndexes: ranges.map((r) => r.itemIndex), ranges }
+  const ys = paraLines.map((l) => l.y)
+  const place = { low: Math.min(...ys), high: Math.max(...ys), size: Math.max(...paraLines.map((l) => l.h)) }
+  const para: PdfParagraph = { page, text, itemIndexes: ranges.map((r) => r.itemIndex), ranges, place }
   if (marker) para.marker = marker
   return para
 }

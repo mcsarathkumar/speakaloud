@@ -381,6 +381,10 @@ The **Settings** button in the header opens a menu. Every choice is saved in you
 - **Highlight Sentence:** the reading band and the current-word box. Off: neither is drawn, and the viewer no longer
   scrolls to follow the reading. This is the same setting as **Highlight the sentence being read** on the options
   page.
+- **Skip page numbers and headers** (PDFs only, on by default): leaves out a bare page number, and a line repeated at
+  the same height on three or more pages, when it stands in the top or bottom 8% of the page. A repeated line set larger
+  than the text (a heading) is read. Search still finds everything. Changing it opens the file again, and the saved
+  place can then be a sentence or two off.
 - **Auto-Play Audio:** start reading when a PDF opens (off by default). It is decided once per opened document. It
   never replaces a read in another tab: when another tab has a read that is loading, playing or paused, the PDF opens
   without starting, and you press Play when you want it.
@@ -490,7 +494,8 @@ Limits of the PDF reader:
 - The side panel checks Ollama when it opens and when you press the warning's **Retry**, not continuously, and it does
   not mark a saved voice that is no longer available (the options page does).
 - No OCR (scanned PDFs, images), no voice typing, no Google Docs mode.
-- The PDF viewer reads all the text on a page, including running headers, page numbers, footnotes and web addresses.
+- The PDF viewer reads footnotes, tables and web addresses along with the text. Page numbers and running headers are
+  left out only where the rule under Settings menu recognises them.
 - PDF reading order is heuristic. Multi-column layouts, tables, drop caps and footnotes can come out in an odd order.
   PDFs that need CJK CMaps are not guaranteed to work. Sentences are not merged across page breaks.
 - Ollama's speech endpoint supports only speed 1, so speed is applied in the browser (`playbackRate` with pitch

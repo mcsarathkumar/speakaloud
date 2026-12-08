@@ -28,6 +28,8 @@ export interface Settings {
   cursorColor: CursorColor
   /** Web page reading leaves out citations, references, infoboxes and the like (extraction only, likewise). */
   skipClutter: boolean
+  /** The PDF viewer leaves page numbers and running headers out of the reading (viewer only, likewise). */
+  skipPageNumbers: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -44,6 +46,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clickToListen: true,
   cursorColor: 'blue',
   skipClutter: true,
+  skipPageNumbers: true,
 }
 
 const THEMES: readonly ThemeSetting[] = ['system', 'light', 'dark']
@@ -76,6 +79,7 @@ export function sanitise(raw: unknown): Settings {
     clickToListen: typeof r.clickToListen === 'boolean' ? r.clickToListen : d.clickToListen,
     cursorColor: CURSOR_COLORS.includes(r.cursorColor as CursorColor) ? (r.cursorColor as CursorColor) : d.cursorColor,
     skipClutter: typeof r.skipClutter === 'boolean' ? r.skipClutter : d.skipClutter,
+    skipPageNumbers: typeof r.skipPageNumbers === 'boolean' ? r.skipPageNumbers : d.skipPageNumbers,
   }
 }
 

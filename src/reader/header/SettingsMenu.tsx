@@ -24,6 +24,8 @@ export interface SettingsMenuProps {
   settings: Settings
   update(patch: Partial<Settings>): void
   onOpenShortcuts(): void
+  /** The open file has page numbers and running headers that can be left out (a PDF). */
+  skipsPageNumbers?: boolean
 }
 
 function ItemText(p: { label: string; description?: string; icon: IconName }): JSX.Element {
@@ -66,6 +68,9 @@ export function SettingsMenu(p: SettingsMenuProps): JSX.Element | null {
         <hr class="rd-menu__sep" />
         <Toggle label="Auto-Play Audio" description="Start reading when the file opens" checked={s.autoPlay} onChange={(autoPlay) => p.update({ autoPlay })} />
         <Toggle label="Click to Listen" description="Click a sentence to start there" checked={s.clickToListen} onChange={(clickToListen) => p.update({ clickToListen })} />
+        {p.skipsPageNumbers && (
+          <Toggle label="Skip page numbers and headers" description="Opens the file again" checked={s.skipPageNumbers} onChange={(skipPageNumbers) => p.update({ skipPageNumbers })} />
+        )}
         <hr class="rd-menu__sep" />
         <button type="button" class="rd-menu__item" aria-haspopup="dialog" onClick={() => openDialog(p.onOpenShortcuts)}>
           <ItemText label="Keyboard Shortcuts" icon="keyboard" />

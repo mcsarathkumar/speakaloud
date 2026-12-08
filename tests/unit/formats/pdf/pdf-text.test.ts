@@ -95,6 +95,7 @@ describe('groupIntoParagraphs', () => {
         text: 'Only real text.',
         itemIndexes: [1],
         ranges: [{ itemIndex: 1, start: 0, end: 15, raw: 'Only real text.' }],
+        place: expect.any(Object),
       },
     ])
   })

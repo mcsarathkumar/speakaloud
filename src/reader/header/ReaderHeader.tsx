@@ -23,7 +23,7 @@ export function ShortcutsHost(p: { open: boolean; onClose(): void }): JSX.Elemen
 }
 
 /** What the header drives: the page and zoom controls, the search in the file and the side panel (thumbnails of a PDF, a book's contents). */
-export type ViewerNav = PageNav & { search?: SearchNav; thumbs?: ThumbSource; contents?: ContentsSource }
+export type ViewerNav = PageNav & { search?: SearchNav; thumbs?: ThumbSource; contents?: ContentsSource; skipsPageNumbers?: boolean }
 
 export interface ReaderHeaderProps {
   /** The file name. */
@@ -124,6 +124,7 @@ export function ReaderHeader(p: ReaderHeaderProps): JSX.Element {
         settings={p.settings}
         update={p.update}
         onOpenShortcuts={() => setShortcutsOpen(true)}
+        skipsPageNumbers={p.view?.skipsPageNumbers}
       />
       <ShortcutsHost open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
     </>

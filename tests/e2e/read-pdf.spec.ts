@@ -58,6 +58,26 @@ const hasOffscreen = () =>
     (await chrome.runtime.getContexts({ contextTypes: ['OFFSCREEN_DOCUMENT' as chrome.runtime.ContextType] })).length > 0)
 
 test.describe('reading a PDF in the viewer', () => {
+  test('leaves out running headers and page numbers until the switch is turned off', async () => {
+    h = await launchWithExtension({ audioMs: 2500 })
+    const { page, errors } = await openViewer(h.pageUrl('list.pdf'))
+    await expect(mainButton(page)).toBeEnabled()
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls[0]?.input).toBe('Consider the following agreement between two parties:')
+
+    await page.getByRole('button', { name: 'Settings' }).click()
+    const sw = page.getByRole('switch', { name: /Skip page numbers/ })
+    await expect(sw).toHaveAttribute('aria-checked', 'true')
+    const reloaded = page.waitForEvent('load')
+    await sw.click()
+    await reloaded
+    await expect(mainButton(page)).toBeEnabled()
+    h.mock.calls.length = 0
+    await mainButton(page).click()
+    await expect.poll(() => h.mock.calls.some((c) => c.input.includes('Chapter 3 Options and Futures'))).toBe(true)
+    expect(errors).toEqual([])
+  })
+
   test('reads text.pdf, highlights the text-layer spans and follows the sentence', async () => {
     h = await launchWithExtension({ audioMs: 2500 })
     const { page, tabId, errors } = await openViewer(h.pageUrl('text.pdf'))

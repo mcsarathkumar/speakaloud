@@ -107,7 +107,7 @@ describe('theme, mute and auto-speed settings', () => {
   it('an old stored object without the new keys loads with their defaults', async () => {
     const old = { baseUrl: 'http://localhost:9999', voice: 'alba', speed: 2, highlight: false, followScroll: false }
     await chrome.storage.sync.set({ settings: old })
-    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, autoPlay: false, clickToListen: true, cursorColor: 'blue', skipClutter: true, model: 'phonon' })
+    expect(await loadSettings()).toEqual({ ...old, theme: 'system', muted: false, autoSpeed: false, autoPlay: false, clickToListen: true, cursorColor: 'blue', skipClutter: true, skipPageNumbers: true, model: 'phonon' })
   })
 
   it('drops the removed Auto-Skip setting from an older stored object', async () => {

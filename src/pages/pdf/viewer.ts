@@ -15,6 +15,8 @@ import { describeLoadError, NO_TEXT_MESSAGE, parseSrc, pdfTitleFrom } from './er
 import { chromeNoticeDeps, loadError, loadErrorNoticeOrFallback, readFileUrl } from './file-access'
 import { groupIntoParagraphs, type PdfParagraph, type PdfTextItem } from '../../formats/pdf/pdf-text'
 import { buildPdfItems, paragraphRange } from '../../formats/pdf/pdf-items'
+import { withoutPageFurniture } from '../../formats/pdf/page-furniture'
+import { loadSettings, onSettingsChanged } from '../../shared/settings'
 import { PdfPages } from './pages'
 import type { Notice } from '../../reader/notice'
 import { openBook } from '../../library/book-store'
@@ -47,6 +49,13 @@ async function followBrowserZoom(tabId: number, pages: PdfPages): Promise<void> 
     if (e.tabId === tabId) pages.setBrowserZoom(e.newZoomFactor)
   })
   pages.setBrowserZoom(await chrome.tabs.getZoom(tabId).catch(() => 1))
+}
+
+/** What is read is worked out once, on opening: a changed choice opens the file again, in the tab being looked at. */
+function reopenOnChange(skipPageNumbers: boolean): void {
+  onSettingsChanged((s) => {
+    if (s.skipPageNumbers !== skipPageNumbers && document.visibilityState === 'visible') location.reload()
+  })
 }
 
 const pagesEl = document.getElementById('pages')!
@@ -87,6 +96,8 @@ async function open({ tabId, follow, setTitle, askPassword }: OpenContext): Prom
   const paragraphs: PdfParagraph[] = []
   /** Each page's height over its width, for the thumbnails' room before they are drawn. */
   const ratios: number[] = []
+  /** Each page's box in its own units, [left, bottom, right, top]: where its margins are. */
+  const boxes: number[][] = []
   const count = Math.min(doc.numPages, MAX_PAGES)
   try {
     for (let n = 1; n <= count; n++) {
@@ -95,6 +106,7 @@ async function open({ tabId, follow, setTitle, askPassword }: OpenContext): Prom
       pages.add(page, text)
       const box = page.getViewport({ scale: 1 })
       ratios[n] = box.height / box.width
+      boxes[n] = page.view
       // Marked content is excluded (the default), so item i is text-layer span i.
       paragraphs.push(...groupIntoParagraphs(n, text.items as PdfTextItem[]))
     }
@@ -102,7 +114,10 @@ async function open({ tabId, follow, setTitle, askPassword }: OpenContext): Prom
     return { problem: { kind: 'other', message: src ? describeLoadError(err, src, chrome.runtime.id).message : 'This PDF could not be read.' } }
   }
 
-  const { items, spans } = buildPdfItems(paragraphs)
+  const { skipPageNumbers } = await loadSettings()
+  reopenOnChange(skipPageNumbers)
+  // Search goes through all the text; only the reading leaves furniture out.
+  const { items, spans } = buildPdfItems(skipPageNumbers ? withoutPageFurniture(paragraphs, (n) => boxes[n]!) : paragraphs)
   targets.setSpans(spans)
   /** The page of the sentence being read (search starts from it); null when nothing is. */
   let readingPage: number | null = null
@@ -120,6 +135,7 @@ async function open({ tabId, follow, setTitle, askPassword }: OpenContext): Prom
       noText: NO_TEXT_MESSAGE,
       notice: more ? { kind: 'partial', message: more } : undefined,
       controls: {
+        skipsPageNumbers: true,
         pageCount: pages.pageCount,
         goToPage: (n) => pages.goToPage(n),
         setZoom: (z) => pages.setZoom(z),
