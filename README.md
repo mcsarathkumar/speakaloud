@@ -47,21 +47,37 @@ Then in Chrome open `chrome://extensions`, turn on **Developer mode**, click **L
 contains the contents of `dist/`, with `manifest.json` at the root. Unzip it anywhere and load that folder with
 **Load unpacked**.
 
-## Let Chrome extensions reach Ollama (`OLLAMA_ORIGINS`)
+## Let the extension reach Ollama (`OLLAMA_ORIGINS`)
 
-Ollama rejects requests from `chrome-extension://` origins with HTTP 403 unless `OLLAMA_ORIGINS` allows them. The
-extension detects this and shows the fix for your OS. These are the same instructions:
+Ollama answers a Chrome extension with HTTP 403 until `OLLAMA_ORIGINS` allows it. (`OLLAMA_HOST` is a different
+setting: the address Ollama listens on. Leave it alone.)
 
-**macOS (Ollama app)**
+**1. Find the extension's ID.** Open `chrome://extensions`, turn on **Developer mode**, and copy the 32-letter ID on the
+openspeech_phonon card. When Ollama refuses the extension, the extension shows the command below with your ID already
+filled in, ready to copy.
 
+**2. Allow it and restart Ollama.** Replace `<id>` with your ID.
+
+| System | What to do |
+|---|---|
+| macOS (Ollama app) | `launchctl setenv OLLAMA_ORIGINS "chrome-extension://<id>"`, then quit Ollama from its menu bar icon and open it again |
+| Linux (systemd) | `sudo systemctl edit ollama`, add `Environment="OLLAMA_ORIGINS=chrome-extension://<id>"` under `[Service]`, then `sudo systemctl restart ollama` |
+| Windows | `setx OLLAMA_ORIGINS "chrome-extension://<id>"`, then quit Ollama from its tray icon and start it again |
+| `ollama serve` in a terminal | `OLLAMA_ORIGINS="chrome-extension://<id>" ollama serve` |
+
+**3. Check it.** This prints `200` when the extension is allowed and `403` when it is not:
+
+```sh
+curl -s -o /dev/null -w "%{http_code}\n" -H "Origin: chrome-extension://<id>" http://localhost:11434/api/tags
 ```
-Run: launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"
-Then quit and reopen the Ollama app.
-```
 
-Check it with `launchctl getenv OLLAMA_ORIGINS`. `launchctl setenv` lasts only until you log out or reboot. To make
-it permanent, create a LaunchAgent that runs the same command at login, for example
-`~/Library/LaunchAgents/local.ollama-origins.plist`:
+**Other things already allowed?** The setting is one list, separated by commas, and setting it replaces it. Keep what is
+there: `launchctl setenv OLLAMA_ORIGINS "https://example.com,chrome-extension://<id>"` (`launchctl getenv
+OLLAMA_ORIGINS` shows the current value).
+
+**macOS: keep it after a reboot.** `launchctl setenv` lasts until you log out. To set it at every login, save this as
+`~/Library/LaunchAgents/local.ollama-origins.plist` (with your ID), run
+`launchctl load ~/Library/LaunchAgents/local.ollama-origins.plist` once, and restart Ollama:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -72,36 +88,15 @@ it permanent, create a LaunchAgent that runs the same command at login, for exam
   <key>ProgramArguments</key>
   <array>
     <string>/bin/launchctl</string><string>setenv</string>
-    <string>OLLAMA_ORIGINS</string><string>chrome-extension://*</string>
+    <string>OLLAMA_ORIGINS</string><string>chrome-extension://&lt;id&gt;</string>
   </array>
   <key>RunAtLoad</key><true/>
 </dict>
 </plist>
 ```
 
-Load it once with `launchctl load ~/Library/LaunchAgents/local.ollama-origins.plist`, then restart Ollama.
-
-**Linux (systemd service)**
-
-```
-Run: sudo systemctl edit ollama
-Add under [Service]: Environment="OLLAMA_ORIGINS=chrome-extension://*"
-Then run: sudo systemctl restart ollama
-```
-
-**Windows**
-
-```
-Run: setx OLLAMA_ORIGINS "chrome-extension://*"
-Then quit and restart Ollama.
-```
-
-**Caveat and a safer variant:** `chrome-extension://*` lets *every* installed extension call your Ollama. Once you
-know this extension's ID (`chrome://extensions`, Developer mode, the 32-letter ID on its card), you can scope the
-setting to it alone, e.g. `launchctl setenv OLLAMA_ORIGINS "chrome-extension://<your-extension-id>"`, and restart
-Ollama. The same scoped value works in the Linux and Windows commands above: put
-`chrome-extension://<your-extension-id>` where they have `chrome-extension://*`. An unpacked extension's ID depends on
-the folder it was loaded from, so it changes if you load it from another path.
+**The ID changed?** An unpacked extension's ID depends on the folder it was loaded from, so loading it from another path
+needs the new ID here. `chrome-extension://*` avoids that, but lets **every** installed extension use your Ollama.
 
 ## Optional: the local proxy (no `OLLAMA_ORIGINS` needed)
 
@@ -500,7 +495,7 @@ Limits of the PDF reader:
   paused read is restored automatically. Muted playback counts as silence: about 30 s after you mute mid-read, the read
   pauses at the sentence it was on (every player shows it paused). On resume, the paused sentence is synthesized again
   and plays from its beginning.
-- The default `chrome-extension://*` value of `OLLAMA_ORIGINS` admits all extensions (see the safer variant above).
+- Setting `OLLAMA_ORIGINS` to `chrome-extension://*` admits all extensions; name this one's ID instead (see above).
 - In incognito windows the extension works only if you allow it there (**Allow in Incognito** on its details page in
   `chrome://extensions`).
 - Access you grant to a site (or to local files) for reading its PDFs stays until you remove it (the extension's

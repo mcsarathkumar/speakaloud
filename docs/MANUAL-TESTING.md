@@ -58,6 +58,7 @@ signed off by a person until someone runs it and reports the results.
 | 39 | Settings menu: switch **Click to Listen** off. Hover and click sentences, double-click a word. Switch it back on. | Off: no grey hover tint, a click does not jump, and the pointer is not a hand over the text; selecting text still works. On: hover and click-to-jump come back. |
 | 40 | Settings menu: click **Help and feedback**. | A new tab opens on the project's GitHub issues page. Nothing else is requested by the viewer (no other page loads). |
 | 41 | Start reading a long PDF, click **Mute** in the pill and leave it muted for at least **45 s**. Then unmute and press **Play**. | About 30 s after muting the read pauses by itself: the pill shows Play (not Pause), the band stays on the sentence being read, and the side panel (if open) shows it paused too. After unmuting, Play resumes from the start of that sentence with sound (see the note below). |
+| 79 | With two phonon models installed (for a second name: `ollama cp phonon phonon:test`, removed afterwards with `ollama rm phonon:test`), open the settings page, pick the other **Model**, then **Test voice** and read a page. | The voice list is reloaded for that model, a voice it lacks changes to its default, and both the test and the reading play. |
 
 Note on step 41: Chrome closes the extension's audio document after about 30 seconds without audible sound, and muted
 playback counts as silence (checked in a headed Chrome for Testing: closed ~30 s after muting, kept open past 50 s
@@ -129,4 +130,3 @@ the sentence where it went wrong). Include your OS, Chrome version (`chrome://ve
 (`ollama --version`), the extension version (`chrome://extensions`), and for audio problems the voice and speed.
 Errors from the extension's own pages are on the extension's card in `chrome://extensions` (**Errors**), and the
 service worker console opens from **Inspect views**. Do not paste the text of private pages you read into public issues.
-| 79 | With two phonon models installed (for a second name: `ollama cp phonon phonon:test`, removed afterwards with `ollama rm phonon:test`), open the settings page, pick the other **Model**, then **Test voice** and read a page. | The voice list is reloaded for that model, a voice it lacks changes to its default, and both the test and the reading play. |

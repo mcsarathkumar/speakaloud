@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { OllamaClient, SynthError, fixStreamingWav } from '../../src/ollama/client'
 import { fixFor } from '../../src/ollama/fixes'
 import { makeWav, startMockOllama } from '../support/mock-ollama'
@@ -124,6 +124,18 @@ describe('OllamaClient against the mock', () => {
 })
 
 describe('fixFor', () => {
+  it('origin-blocked names this extension alone, ready to paste', () => {
+    for (const platform of ['mac', 'linux', 'windows'] as const) {
+      const fix = fixFor('origin-blocked', platform, 'abcdefghijklmnop')
+      expect(fix).toContain('chrome-extension://abcdefghijklmnop')
+      expect(fix).not.toContain('chrome-extension://*')
+    }
+  })
+  it('takes the ID from the running extension', () => {
+    vi.stubGlobal('chrome', { runtime: { id: 'runningid' } })
+    expect(fixFor('origin-blocked', 'mac')).toContain('launchctl setenv OLLAMA_ORIGINS "chrome-extension://runningid"')
+    vi.unstubAllGlobals()
+  })
   it('origin-blocked per platform', () => {
     expect(fixFor('origin-blocked', 'mac')).toContain('launchctl setenv OLLAMA_ORIGINS "chrome-extension://*"')
     expect(fixFor('origin-blocked', 'linux')).toContain('systemctl edit ollama')
