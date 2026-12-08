@@ -83,11 +83,17 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
       >
         <Avatar name={p.voice || '?'} size={32} />
       </button>
+      <span class="rd-pill__para">
+        <IconButton icon="chevrons-left" label="Previous paragraph" disabled={!active} onClick={() => p.onCommand({ type: 'cmd/prev-paragraph' })} />
+      </span>
       <IconButton icon="skip-back" label="Previous sentence" disabled={!active} onClick={() => p.onCommand({ type: 'cmd/prev' })} />
       <span class="rd-pill__main" aria-busy={status === 'loading'} data-busy={status === 'loading' ? 'true' : undefined}>
         <IconButton icon={mainBtn.icon} label={mainBtn.label} size="lg" variant="accent" disabled={mainBtn.off} onClick={mainBtn.run} />
       </span>
       <IconButton icon="skip-forward" label="Next sentence" disabled={!active} onClick={() => p.onCommand({ type: 'cmd/next' })} />
+      <span class="rd-pill__para">
+        <IconButton icon="chevrons-right" label="Next paragraph" disabled={!active} onClick={() => p.onCommand({ type: 'cmd/next-paragraph' })} />
+      </span>
       <button
         type="button"
         class="rd-pill__speed"
@@ -100,6 +106,7 @@ export function PlayerPill(p: PlayerPillProps): JSX.Element {
       >
         {speedText}
       </button>
+      {at > 0 ? <span class="rd-pill__count" aria-hidden="true">{at}/{total}</span> : null}
       <span class="rd-sr-only" role="status" aria-live="polite">{announce}</span>
       <VoiceMenu open={menu === 'voice'} onClose={() => setMenu(null)} anchor={voiceBtn} avoid={pill} voices={p.voices} voice={p.voice} onVoice={p.onVoice}
         baseUrl={p.baseUrl} model={p.model} reading={status === 'playing' || status === 'loading'} onPause={() => p.onCommand({ type: 'cmd/pause' })} />

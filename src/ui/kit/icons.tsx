@@ -1,13 +1,13 @@
 import type { JSX } from 'preact'
 import {
-  ArrowDownToLine, BookOpen, ChevronDown, ChevronRight, ChevronUp, CircleQuestionMark, Ellipsis, Eye, EyeOff, Gauge, Heart, House,
+  ArrowDownToLine, BookOpen, ChevronDown, ChevronRight, ChevronsLeft, ChevronsRight, ChevronUp, CircleQuestionMark, Ellipsis, Eye, EyeOff, Gauge, Heart, House,
   Keyboard, List, Lock,
   Minus, Monitor, Moon, PanelLeft, Pause, Play, Plus, RotateCcw, Search, Settings, SkipBack, SkipForward, Square, Sun,
   UserRound, Volume2, VolumeX, X,
 } from 'lucide-preact'
 
 export type IconName = 'play' | 'pause' | 'skip-back' | 'skip-forward' | 'rotate-ccw' | 'volume-2' | 'volume-x' | 'x'
-  | 'search' | 'chevron-up' | 'chevron-down' | 'chevron-right' | 'plus' | 'minus' | 'settings' | 'arrow-down-to-line'
+  | 'search' | 'chevron-up' | 'chevron-down' | 'chevron-right' | 'chevrons-left' | 'chevrons-right' | 'plus' | 'minus' | 'settings' | 'arrow-down-to-line'
   | 'heart' | 'user-round' | 'square' | 'list' | 'moon' | 'sun' | 'monitor' | 'gauge'
   | 'ellipsis' | 'keyboard' | 'circle-help' | 'book-open' | 'panel-left' | 'home'
   | 'lock' | 'eye' | 'eye-off'
@@ -15,7 +15,7 @@ export type IconName = 'play' | 'pause' | 'skip-back' | 'skip-forward' | 'rotate
 const ICONS = {
   play: Play, pause: Pause, 'skip-back': SkipBack, 'skip-forward': SkipForward, 'rotate-ccw': RotateCcw,
   'volume-2': Volume2, 'volume-x': VolumeX, x: X, search: Search, 'chevron-up': ChevronUp, 'chevron-down': ChevronDown,
-  'chevron-right': ChevronRight, plus: Plus, minus: Minus, settings: Settings, 'arrow-down-to-line': ArrowDownToLine,
+  'chevron-right': ChevronRight, 'chevrons-left': ChevronsLeft, 'chevrons-right': ChevronsRight, plus: Plus, minus: Minus, settings: Settings, 'arrow-down-to-line': ArrowDownToLine,
   heart: Heart, 'user-round': UserRound, square: Square, list: List, moon: Moon, sun: Sun, monitor: Monitor, gauge: Gauge,
   ellipsis: Ellipsis, keyboard: Keyboard, 'circle-help': CircleQuestionMark,
   'book-open': BookOpen, 'panel-left': PanelLeft, home: House,

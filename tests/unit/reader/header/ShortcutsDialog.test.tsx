@@ -17,7 +17,7 @@ describe('ShortcutsDialog', () => {
     mount({ open: false })
     expect(root.querySelector('[role="dialog"]')).toBeNull()
   })
-  it('is titled and lists the five rows in order', () => {
+  it('is titled and lists the seven rows in order', () => {
     mount()
     const d = root.querySelector('[role="dialog"]')!
     expect(d.getAttribute('aria-modal')).toBe('true')
@@ -28,6 +28,8 @@ describe('ShortcutsDialog', () => {
       ['Faster by 0.05×', 'Alt+D'],
       ['Previous sentence', 'Alt+W'],
       ['Next sentence', 'Alt+E'],
+      ['Previous paragraph', 'Alt+Shift+W'],
+      ['Next paragraph', 'Alt+Shift+E'],
     ])
   })
   it('shows Alt as ⌥ on a Mac', () => {

@@ -311,7 +311,7 @@ test.describe('reader UI', () => {
       const pill = (await page.locator('.rd-pill').boundingBox())!
       expect(pill.x, `${width}px: pill left`).toBeGreaterThanOrEqual(0)
       expect(pill.x + pill.width, `${width}px: pill right`).toBeLessThanOrEqual(width)
-      const buttons = await page.locator('.rd-pill .os-iconbtn').evaluateAll((els) => els.map((e) => {
+      const buttons = await page.locator('.rd-pill .os-iconbtn:visible').evaluateAll((els) => els.map((e) => {
         const r = e.getBoundingClientRect()
         return { name: e.getAttribute('aria-label'), w: r.width, h: r.height, clipped: e.scrollWidth > e.clientWidth + 1 }
       }))
@@ -421,7 +421,7 @@ test.describe('reader UI', () => {
       await expect(dialog).toBeVisible()
       await expect(dialog).toHaveAttribute('aria-modal', 'true')
       const rows = await dialog.locator('.rd-shortcuts__row').evaluateAll((els) => els.map((e) => e.textContent))
-      expect(rows).toHaveLength(5)
+      expect(rows).toHaveLength(7)
       expect(rows[0]).toMatch(/^Play or pauseSpace or (⌥A|Alt\+A)$/)
       expect(rows[1]).toMatch(/^Slower by 0\.05×(⌥S|Alt\+S)$/)
       await expect(dialog).toContainText('chrome://extensions/shortcuts')
@@ -544,7 +544,7 @@ test.describe('reader UI', () => {
       await menuItem(page, 'Keyboard Shortcuts').focus()
       await page.keyboard.press('Enter')
       const keys = page.getByRole('dialog', { name: 'Keyboard shortcuts' })
-      await expect(keys.locator('.rd-shortcuts__row')).toHaveCount(5)
+      await expect(keys.locator('.rd-shortcuts__row')).toHaveCount(7)
       await expect(menu(page)).toHaveCount(0)
       for (const width of [320, 1280]) {
         await page.setViewportSize({ width, height: 760 })

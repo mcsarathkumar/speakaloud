@@ -9,8 +9,8 @@ export interface ShortcutsDialogProps {
   mac: boolean
 }
 
-/** Alt shows as the option key on a Mac. */
-const show = (combo: string, mac: boolean): string => (mac ? combo.replace(/\bAlt\+/g, '⌥') : combo)
+/** Alt and Shift show as their symbols on a Mac. */
+const show = (combo: string, mac: boolean): string => (mac ? combo.replace(/\bAlt\+/g, '⌥').replace(/\bShift\+/g, '⇧') : combo)
 
 export function ShortcutsDialog(p: ShortcutsDialogProps): JSX.Element | null {
   const toggle = p.togglePlayShortcut.trim() ? show(p.togglePlayShortcut.trim(), p.mac) : 'not set'
@@ -20,6 +20,8 @@ export function ShortcutsDialog(p: ShortcutsDialogProps): JSX.Element | null {
     ['Faster by 0.05×', show('Alt+D', p.mac)],
     ['Previous sentence', show('Alt+W', p.mac)],
     ['Next sentence', show('Alt+E', p.mac)],
+    ['Previous paragraph', show('Alt+Shift+W', p.mac)],
+    ['Next paragraph', show('Alt+Shift+E', p.mac)],
   ]
   return (
     <Dialog

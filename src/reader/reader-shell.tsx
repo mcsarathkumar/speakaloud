@@ -157,7 +157,7 @@ export function ReaderShell(p: ReaderShellProps): JSX.Element {
       update({ speed: speedRef.current }) // saved settings only: the worker pushes it to the audio
     } else if (isLoaded(st)) {
       follow.resume()
-      send({ type: a === 'next' ? 'cmd/next' : 'cmd/prev' })
+      send({ type: `cmd/${a}` })
     }
     return true
   })

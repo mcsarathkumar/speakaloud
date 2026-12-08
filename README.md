@@ -168,7 +168,9 @@ save a copy without one. Like a book, these files are treated as untrusted.
 
 ### Side panel
 
-- At the bottom, the player: mute, voice, previous sentence, play/pause, next sentence and speed. A thin line along its top shows how far the read is.
+- At the bottom, the player: mute, voice, previous paragraph and sentence, play/pause, next sentence and paragraph, and
+  speed. The sentence number is shown above it, and a thin line along its top shows how far the read is. A very narrow
+  panel leaves out the paragraph buttons.
 - Above it, the list of sentences. Click one to jump there (while a read is loaded).
 - **Read selection** reads the text you selected. Play reads the whole page.
 - The gear opens the options page.
@@ -279,8 +281,10 @@ voice the new model does not have gives way to its default. If the saved model i
 The PDF viewer is a themed reader. What is listed here is what exists.
 
 - **Header:** the file title and a **Settings** button (three dots) that opens the settings menu (below).
-- **Floating player:** a pill at the bottom of the window with, left to right: mute, voice, previous sentence,
-  play/pause (it becomes **Retry** after an error), next sentence and the speed (a plain number such as `1.2`). While a read is loaded, a thin accent line along the
+- **Floating player:** a pill at the bottom of the window with, left to right: mute, voice, previous paragraph and
+  sentence, play/pause (it becomes **Retry** after an error), next sentence and paragraph, the speed (a plain number
+  such as `1.2`) and, in a wide window, the sentence number (`12/140`). Some narrow widths leave out the paragraph
+  buttons. While a read is loaded, a thin accent line along the
   pill's top edge shows the reading progress (sentence n of total). Below 440 px of window width the pill switches to smaller controls.
 - **Voice:** opens a list of your Ollama voices with a search box, filter chips, favourites, recents and a preview
   (see "Choosing a voice" below).
@@ -403,6 +407,7 @@ and focus goes back to the Settings button.
 | `Alt+A` | Play or pause (the extension command; change it at `chrome://extensions/shortcuts`) |
 | `Alt+S` / `Alt+D` | Slower / faster by 0.05× (hold to keep stepping) |
 | `Alt+W` / `Alt+E` | Previous / next sentence |
+| `Alt+Shift+W` / `Alt+Shift+E` | Previous / next paragraph |
 
 On macOS, Alt is the Option key (⌥). Space and the Alt keys are left alone while you type in a field (such as the
 voice search), while a button, slider, switch or menu has focus (Space then presses that control), and while a dialog
@@ -477,8 +482,7 @@ Limits of the PDF reader:
 - Local web pages (`file://`) have no per-site switches and all-sites mode does not cover them.
 - Per-site switches are limited by Chrome sync's storage quota (roughly 500 sites); beyond it a change is not saved,
   with no message.
-- Web page reads do not speed up automatically (the PDF viewer does), and there are no previous/next paragraph buttons
-  or sentence counter.
+- Web page reads do not speed up automatically (the PDF viewer does).
 - Next, Previous or a jump made from the side panel or a keyboard shortcut does not resume page scrolling that you
   paused by scrolling away.
 - Highlight bands are drawn over the page, so they can show over a sticky header or clipped content, and a page that

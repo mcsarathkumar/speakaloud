@@ -23,6 +23,9 @@
 .rd-pill__voice, .rd-pill__speed { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 0 var(--os-space-1); font: inherit; color: var(--os-text); background: transparent; border: 1px solid transparent; border-radius: 999px; cursor: pointer; }
 .rd-pill__voice:hover, .rd-pill__speed:hover { background: var(--os-hover); }
 .rd-pill__speed { font-size: 15px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.rd-pill__para { display: inline-flex; }
+/* Which sentence of how many (the progress line says it to screen readers). */
+.rd-pill__count { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--os-text-muted); white-space: nowrap; }
 /* Reading progress: a thin accent line along the pill's top edge. */
 .rd-pill__progress { position: absolute; top: -1px; left: 24px; right: 24px; height: 2px; border-radius: 2px; overflow: hidden; pointer-events: none; }
 .rd-pill__progress-fill { height: 100%; background: var(--os-accent); border-radius: 2px; }
@@ -43,6 +46,10 @@
   .rd-pill__voice { padding: 0; }
   .rd-pill__speed { padding: 0 var(--os-space-2); }
 }
+
+/* What does not fit is left out: the count first, then the paragraph buttons (kept by the compact pill, down to 340px). */
+@media (max-width: 600px) { .rd-pill__count { display: none; } }
+@media (min-width: 441px) and (max-width: 520px), (max-width: 340px) { .rd-pill__para { display: none; } }
 
 /* Voice menu */
 .rd-voices { display: flex; flex-direction: column; gap: var(--os-space-2); width: 344px; max-width: calc(100vw - 56px); }

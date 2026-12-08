@@ -24,6 +24,22 @@ function setup(state: Partial<PlaybackState> = {}, over: Record<string, unknown>
 const btn = (name: string) => root.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!
 const click = (name: string) => act(() => btn(name).click())
 
+describe('PlayerPill paragraphs and position', () => {
+  it('moves by paragraph and says which sentence of how many', () => {
+    const p = setup({ status: 'playing', index: 11, total: 140 })
+    click('Previous paragraph'); click('Next paragraph')
+    expect(p.onCommand.mock.calls.map((c) => c[0])).toEqual([{ type: 'cmd/prev-paragraph' }, { type: 'cmd/next-paragraph' }])
+    expect(root.querySelector('.rd-pill__count')!.textContent).toBe('12/140')
+  })
+
+  it('has nothing to move or count while idle', () => {
+    setup()
+    expect(btn('Previous paragraph').disabled).toBe(true)
+    expect(btn('Next paragraph').disabled).toBe(true)
+    expect(root.querySelector('.rd-pill__count')).toBeNull()
+  })
+})
+
 describe('PlayerPill host options', () => {
   it('idle: play starts a read; nothing else is ever sent', () => {
     const p = setup()
@@ -166,7 +182,7 @@ describe('PlayerPill controls', () => {
   it('Tab order matches the visual order', () => {
     setup({ status: 'playing', total: 3 })
     const order = [...root.querySelectorAll<HTMLElement>('button')].map((b) => b.getAttribute('aria-label'))
-    expect(order).toEqual(['Mute', 'Voice: Nova', 'Previous sentence', 'Pause', 'Next sentence', 'Speed: 1.25'])
+    expect(order).toEqual(['Mute', 'Voice: Nova', 'Previous paragraph', 'Previous sentence', 'Pause', 'Next sentence', 'Next paragraph', 'Speed: 1.25'])
     expect(root.querySelectorAll('[tabindex]:not([tabindex="0"])')).toHaveLength(0)
   })
 

@@ -94,6 +94,7 @@ export function SidePanel() {
         <p class="reader-empty">Nothing is being read.</p>
       )}
       <footer class="panel-dock">
+        {position && <p class="panel-count" aria-hidden="true">Sentence {state.index + 1} of {state.total}</p>}
         <PlayerPill
           state={{ ...state, speed: s.speed }}
           muted={s.muted}

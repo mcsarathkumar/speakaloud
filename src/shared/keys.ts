@@ -1,11 +1,11 @@
 // The reader's in-page shortcuts as pure rules. Space toggles play and pause; Alt+S / Alt+D change the speed and
-// Alt+W / Alt+E move between sentences. Letters are matched by `code` (on macOS Alt+S types "ß", so `key` is useless).
+// Alt+W / Alt+E move between sentences, with Shift between paragraphs. Letters are matched by `code` (on macOS Alt+S types "ß", so `key` is useless).
 // Alt+A is NOT handled here: the manifest command `toggle-play` already owns it (it works in every tab and reaches this
 // page as viewer/read), so handling it in the page too would toggle twice.
 // A key typed in a control that owns it (a field, a button, a slider, a menu, a dialog) or while a modal is open is
 // never claimed: Space must type a space in the voice search and press the focused button.
 
-export type ReaderKeyAction = 'toggle' | 'slower' | 'faster' | 'prev' | 'next'
+export type ReaderKeyAction = 'toggle' | 'slower' | 'faster' | 'prev' | 'next' | 'prev-paragraph' | 'next-paragraph'
 
 export interface KeyLike {
   key: string
@@ -31,6 +31,7 @@ export function isKeyOwner(target: EventTarget | null): boolean {
 }
 
 const ALT_ACTIONS: Record<string, ReaderKeyAction> = { KeyS: 'slower', KeyD: 'faster', KeyW: 'prev', KeyE: 'next' }
+const ALT_SHIFT_ACTIONS: Record<string, ReaderKeyAction> = { KeyW: 'prev-paragraph', KeyE: 'next-paragraph' }
 
 /** The action a key press is for, or null when it belongs to the page, a control, or another handler. */
 export function readerKeyAction(e: KeyLike): ReaderKeyAction | null {
@@ -38,11 +39,11 @@ export function readerKeyAction(e: KeyLike): ReaderKeyAction | null {
   if (e.code === 'Space' || e.key === ' ') {
     return !e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat ? 'toggle' : null
   }
-  if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return null
-  const action = ALT_ACTIONS[e.code]
+  if (!e.altKey || e.ctrlKey || e.metaKey) return null
+  const action = (e.shiftKey ? ALT_SHIFT_ACTIONS : ALT_ACTIONS)[e.code]
   if (!action) return null
-  // Holding Alt+S / Alt+D keeps stepping the speed; sentence moves need one press each.
-  return e.repeat && (action === 'prev' || action === 'next') ? null : action
+  // Holding Alt+S / Alt+D keeps stepping the speed; the moves need one press each.
+  return e.repeat && action !== 'slower' && action !== 'faster' ? null : action
 }
 
 export function claimsKey(e: KeyLike): boolean {
