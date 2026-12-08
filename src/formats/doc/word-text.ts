@@ -1,5 +1,6 @@
 // The text of a Word 97-2003 document. The text sits in the WordDocument stream in pieces, in no particular order; the
 // "piece table" in the table stream says which piece comes where, and whether it takes one byte a character or two.
+import { HAS_PASSWORD } from '../common/password'
 
 export class UnreadableDoc extends Error {}
 
@@ -12,7 +13,7 @@ export function wordText(document: Uint8Array, tableStream: (name: string) => Ui
   const fib = new DataView(document.buffer, document.byteOffset, document.byteLength)
   if (fib.getUint16(0, true) !== WORD || fib.getUint16(2, true) < OLDEST) throw new UnreadableDoc('too old')
   const flags = fib.getUint16(0x0a, true)
-  if (flags & 0x0100) throw new UnreadableDoc('This document has a password: save it without one.')
+  if (flags & 0x0100) throw new UnreadableDoc(HAS_PASSWORD)
   const table = tableStream(flags & 0x0200 ? '1Table' : '0Table')
   if (!table) throw new UnreadableDoc('no table')
 

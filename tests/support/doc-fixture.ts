@@ -12,6 +12,8 @@ export interface DocOptions {
   body?: number
   encrypted?: boolean
   version?: number
+  /** What the two streams are called. */
+  names?: [string, string]
 }
 
 const PIECES = [
@@ -94,8 +96,8 @@ export function doc(options: DocOptions = {}): Buffer {
   const fat = sector([0xfffffffd, END, END, END, 5, 6, 7, 8, 9, 10, 11, END])
   const directory = Buffer.concat([
     entry('Root Entry', 5, 3, SECTOR, -1, 1),
-    entry('WordDocument', 2, 4, document.length, 2),
-    entry('1Table', 2, 0, table.length),
+    entry(options.names?.[0] ?? 'WordDocument', 2, 4, document.length, 2),
+    entry(options.names?.[1] ?? '1Table', 2, 0, table.length),
     Buffer.alloc(128),
   ])
   const minis = Math.ceil(table.length / 64)
@@ -104,3 +106,6 @@ export function doc(options: DocOptions = {}): Buffer {
   table.copy(miniStream)
   return Buffer.concat([header, fat, directory, miniFat, miniStream, document])
 }
+
+/** What Office makes of a .docx or .pptx with a password: the encrypted zip, wrapped in a compound file. */
+export const lockedOffice = (): Buffer => doc({ names: ['EncryptionInfo', 'EncryptedPackage'] })

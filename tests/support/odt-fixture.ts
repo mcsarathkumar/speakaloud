@@ -38,3 +38,13 @@ export function odt(body = ODT_BODY): Buffer {
     'Pictures/dot.png': PNG,
   })
 }
+
+/** An .odt saved with a password: its list of files says so, and content.xml is scrambled. */
+export function lockedOdt(): Buffer {
+  return zip({
+    mimetype: 'application/vnd.oasis.opendocument.text',
+    'META-INF/manifest.xml': '<?xml version="1.0"?><manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0">' +
+      '<manifest:file-entry manifest:full-path="content.xml"><manifest:encryption-data/></manifest:file-entry></manifest:manifest>',
+    'content.xml': 'q8#x!',
+  })
+}

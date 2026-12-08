@@ -1,5 +1,6 @@
 // PowerPoint (.pptx, .pptm, .ppsx): a zip of XML. A section per slide, in the order shown, with its speaker notes; not
 // the layout, charts, diagrams or animations. Hidden slides and macros are never looked at.
+import { HAS_PASSWORD, isEncryptedOffice } from '../common/password'
 import { pictures } from '../common/pictures'
 import { relationships } from '../common/relationships'
 import type { BookSection, LoadBook, TocEntry } from '../types'
@@ -7,7 +8,7 @@ import { all, attr, parse } from '../common/xml'
 import { openZip, type Zip } from '../common/zip'
 import { notes, slide, titleOf } from './slide'
 
-const NOT_PPTX = 'This is not a modern PowerPoint file. If it is an old .ppt or has a password, save it as .pptx without one.'
+const NOT_PPTX = 'This is not a modern PowerPoint file. If it is an old .ppt, save it as .pptx.'
 const PRESENTATION = 'ppt/presentation.xml'
 
 function open(bytes: Uint8Array): Zip {
@@ -17,7 +18,7 @@ function open(bytes: Uint8Array): Zip {
   } catch {
     /* not a zip at all */
   }
-  throw new Error(NOT_PPTX)
+  throw new Error(isEncryptedOffice(bytes) ? HAS_PASSWORD : NOT_PPTX)
 }
 
 export const load: LoadBook = async (bytes) => {

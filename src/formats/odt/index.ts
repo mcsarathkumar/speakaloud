@@ -1,5 +1,6 @@
 // OpenDocument text (.odt, .ott: LibreOffice, Google Docs and others export it): a zip of XML. The text with its
 // headings, lists, tables and pictures, not the page layout. Headers and footers live in another file.
+import { HAS_PASSWORD } from '../common/password'
 import { resolvePath } from '../common/paths'
 import { pictures } from '../common/pictures'
 import { sectionsByHeadings } from '../common/sections'
@@ -9,8 +10,19 @@ import { openZip, type Zip } from '../common/zip'
 import { blocks } from './body'
 import { readStyles } from './styles'
 
-const NOT_ODT = 'This is not an OpenDocument text file (or it has a password).'
+const NOT_ODT = 'This is not an OpenDocument text file.'
 const CONTENT = 'content.xml'
+const MANIFEST = 'META-INF/manifest.xml'
+
+/** The zip's list of files says which of them are encrypted. */
+async function isLocked(bytes: Uint8Array): Promise<boolean> {
+  try {
+    const zip = openZip(bytes)
+    return zip.has(MANIFEST) && all(parse(await zip.text(MANIFEST)), 'encryption-data').length > 0
+  } catch {
+    return false // not a zip, or damaged: not something to blame on a password
+  }
+}
 
 async function content(bytes: Uint8Array): Promise<{ zip: Zip; xml: Document; text: Element }> {
   try {
@@ -25,6 +37,7 @@ async function content(bytes: Uint8Array): Promise<{ zip: Zip; xml: Document; te
 }
 
 export const load: LoadBook = async (bytes) => {
+  if (await isLocked(bytes)) throw new Error(HAS_PASSWORD)
   const { zip, xml, text } = await content(bytes)
   const image = pictures((path) => zip.read(path))
   const root = document.createElement('div')

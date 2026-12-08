@@ -1,5 +1,6 @@
 // Word (.docx, .docm, .dotx): a zip of XML. The text with its headings, lists, tables and pictures, not Word's layout.
 // Macros are never looked at.
+import { HAS_PASSWORD, isEncryptedOffice } from '../common/password'
 import { pictures } from '../common/pictures'
 import { relationships } from '../common/relationships'
 import { sectionsByHeadings } from '../common/sections'
@@ -9,7 +10,7 @@ import { blocks } from './body'
 import { readNumbering, readStyles } from './styles'
 import { all, parse } from '../common/xml'
 
-const NOT_WORD = 'This is not a modern Word file. If it is an old .doc or has a password, save it as .docx without one.'
+const NOT_WORD = 'This is not a modern Word file. If it is an old .doc, save it as .docx.'
 const DOCUMENT = 'word/document.xml'
 
 const part = async (zip: Zip, name: string): Promise<Document | null> => (zip.has(name) ? parse(await zip.text(name)) : null)
@@ -21,7 +22,7 @@ function open(bytes: Uint8Array): Zip {
   } catch {
     /* not a zip at all */
   }
-  throw new Error(NOT_WORD)
+  throw new Error(isEncryptedOffice(bytes) ? HAS_PASSWORD : NOT_WORD)
 }
 
 export const load: LoadBook = async (bytes) => {
