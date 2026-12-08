@@ -3,7 +3,7 @@ import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWordHighlight } from '../../src/reader/use-word-highlight'
-import type { Timing } from '../../src/reader/word-timing'
+import type { Timing } from '../../src/highlight/word-timing'
 import type { PlaybackStatus } from '../../src/shared/types'
 
 const TEXT = 'One two three four.'

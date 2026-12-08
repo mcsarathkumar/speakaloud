@@ -2,7 +2,7 @@
 // the page groups them (reader-sections.ts). One span per sentence; page text only ever becomes text nodes. Props-driven: reader-control.ts
 // opens, follows and closes it.
 import { Component, type JSX } from 'preact'
-import { ScrollToListening } from '../../reader/ScrollToListening'
+import { ScrollToListening } from '../../highlight/ScrollToListening'
 import type { ReaderDoc } from '../../text/extract'
 import { Icon } from '../../ui-kit/icons'
 import { byUser } from './by-user'

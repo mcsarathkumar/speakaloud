@@ -4,7 +4,7 @@
 // redrawn only when the word changes (and once for each new timing); it never scrolls the page. `onWord` is told the
 // same word, also while the box is switched off ("Scroll to listening" shows it).
 import { useEffect, useMemo } from 'preact/hooks'
-import { spokenWords, wordIndexAt, type Timing } from './word-timing'
+import { spokenWords, wordIndexAt, type Timing } from '../highlight/word-timing'
 import type { PlaybackStatus } from '../shared/types'
 
 export interface WordHighlightOptions {

@@ -1,6 +1,6 @@
 // Sentence bands: the hover tint and the reading band as one padded box per text line, drawn under the text layer.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { BAND_PAD_X, BAND_PAD_Y, lineBoxes, partRects, setBand, type BandPart, type Box } from '../../src/reader/sentence-bands'
+import { BAND_PAD_X, BAND_PAD_Y, lineBoxes, partRects, setBand, type BandPart, type Box } from '../../src/highlight/sentence-bands'
 
 const box = (left: number, top: number, right: number, bottom: number): Box => ({ left, top, right, bottom })
 

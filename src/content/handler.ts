@@ -1,7 +1,7 @@
 // Content-script message handling, free of chrome.* so it can be unit tested with jsdom.
 // Page text leaves the page only as the reply to 'content/extract' (to the extension's own worker).
 import { isProbablyReaderable } from '@mozilla/readability'
-import { wordsRemaining } from '../reader/math'
+import { wordsRemaining } from '../shared/reading-math'
 import type { ContentResult, ExtractMode, PlaybackEvent } from '../shared/messages'
 import { extractPage, extractSelection, type ExtractOptions, type ReaderDoc } from '../text/extract'
 import type { Overlay } from './overlay/host'

@@ -1,7 +1,7 @@
 // Reverse map from text-layer items to sentences, the plain-click test and the "play from here" start index.
 import { describe, expect, it } from 'vitest'
 import { buildSentenceIndex, sentenceAt } from '../../src/formats/pdf/sentence-map'
-import { firstSentenceOnPage, isPlainClick } from '../../src/reader/sentence-rules'
+import { firstSentenceOnPage, isPlainClick } from '../../src/highlight/sentence-rules'
 
 describe('buildSentenceIndex / sentenceAt', () => {
   const spans = [

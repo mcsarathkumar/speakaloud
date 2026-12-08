@@ -1,5 +1,5 @@
 // Keeping the sentence being read on screen, with FollowScroll deciding when the user has taken over.
-import type { FollowScroll } from '../../reader/follow-scroll'
+import type { FollowScroll } from '../../highlight/follow-scroll'
 import { liveRanges, rectsOf } from './bands'
 
 export function createSentenceFollow(win: Window, follow: FollowScroll, ranges: () => Range[]) {

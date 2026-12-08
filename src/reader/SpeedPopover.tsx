@@ -3,7 +3,7 @@ import { Chip, IconButton, Popover, Toggle, VerticalSlider } from '../ui-kit/com
 import {
   AUTO_SPEED_WORDS, SPEED_MAX, SPEED_MIN, SPEED_PRESETS, SPEED_STEP,
   estimateSeconds, formatDuration, speedLabel, stepSpeed,
-} from './math'
+} from '../shared/reading-math'
 
 export interface SpeedPopoverProps {
   open: boolean

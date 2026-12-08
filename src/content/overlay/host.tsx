@@ -3,9 +3,9 @@
 // <html>, and the listening bar under the title. It knows its tab's read from the events the worker relays; it changes no setting and
 // no element of the page.
 import { render } from 'preact'
-import { FollowScroll } from '../../reader/follow-scroll'
-import { firstWord, wordLabel } from '../../reader/math'
-import { ScrollToListening } from '../../reader/ScrollToListening'
+import { FollowScroll } from '../../highlight/follow-scroll'
+import { firstWord, wordLabel } from '../../shared/reading-math'
+import { ScrollToListening } from '../../highlight/ScrollToListening'
 import type { PageRequest, PlaybackCommand, PlaybackEvent } from '../../shared/messages'
 import { DEFAULT_SETTINGS, type Settings } from '../../shared/settings'
 import type { ReaderDoc } from '../../text/extract'

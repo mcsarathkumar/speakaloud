@@ -1,7 +1,7 @@
 // The reader view: a full-viewport article inside our shadow root, wired to the same read as the page's own layer.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOverlay, type Overlay } from '../../../src/content/overlay/host'
-import { CLICK_DELAY_MS } from '../../../src/reader/sentence-pointer'
+import { CLICK_DELAY_MS } from '../../../src/highlight/sentence-pointer'
 import type { PlaybackStatus } from '../../../src/shared/types'
 import { saveSettings } from '../../../src/shared/settings'
 import { extractPage, type ReaderDoc } from '../../../src/text/extract'

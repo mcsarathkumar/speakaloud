@@ -1,7 +1,7 @@
 // Follow-scroll pause: a user scroll that leaves the reading out of view pauses following; programmatic scrolls
 // (ours) never count as the user's; resume() follows again.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FollowScroll, PROGRAMMATIC_MS, RESUMES_FOLLOWING } from '../../src/reader/follow-scroll'
+import { FollowScroll, PROGRAMMATIC_MS, RESUMES_FOLLOWING } from '../../src/highlight/follow-scroll'
 
 let now: number
 let f: FollowScroll

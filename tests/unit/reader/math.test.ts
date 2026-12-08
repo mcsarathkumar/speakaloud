@@ -17,7 +17,7 @@ import {
   speedLabel,
   stepSpeed,
   wordsRemaining,
-} from '../../../src/reader/math'
+} from '../../../src/shared/reading-math'
 
 describe('constants', () => {
   it('match the spec', () => {

@@ -1,9 +1,9 @@
 // Opening and closing the reader view, following the reading inside it, and keeping the page behind still while it is
 // open: only by listeners on the window, removed on close, so nothing of the page is changed. Focus moves into the view
 // and back, and the page's handlers are not given the keys typed meanwhile.
-import { FollowScroll } from '../../reader/follow-scroll'
-import { isPlainClick } from '../../reader/sentence-rules'
-import { CLICK_DELAY_MS } from '../../reader/sentence-pointer'
+import { FollowScroll } from '../../highlight/follow-scroll'
+import { isPlainClick } from '../../highlight/sentence-rules'
+import { CLICK_DELAY_MS } from '../../highlight/sentence-pointer'
 import type { ReaderDoc } from '../../text/extract'
 import { isTrusted } from './is-trusted'
 

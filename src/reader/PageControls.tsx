@@ -1,5 +1,5 @@
 // The header's page field ("3 / 20": shows the page in view, Enter jumps, Escape restores) and the zoom
-// (ZoomControl.tsx). The field is a native control, so the reader's keys leave it alone (reader-keys.ts).
+// (ZoomControl.tsx). The field is a native control, so the reader's keys leave it alone (shared/keys.ts).
 import type { JSX } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { ZoomControl } from './ZoomControl'

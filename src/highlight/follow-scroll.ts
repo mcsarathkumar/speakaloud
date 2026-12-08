@@ -9,7 +9,7 @@
 //   - Paused, the shell shows "Scroll to listening". That button, a click-to-jump, Play, Resume, Previous/Next
 //     (RESUMES_FOLLOWING), or the user scrolling back to the reading (it comes into view) resumes following.
 
-import { claimsKey, isKeyOwner } from './reader-keys'
+import { claimsKey, isKeyOwner } from '../shared/keys'
 
 /** Playback commands from the reader's own controls that also resume following (the user moved the reading). */
 export const RESUMES_FOLLOWING: ReadonlySet<string> = new Set(['cmd/resume', 'cmd/prev', 'cmd/next', 'cmd/prev-paragraph', 'cmd/next-paragraph'])

@@ -1,6 +1,6 @@
 // The estimated current word: spoken words weighted by length and pauses, mapped onto the audio clock.
 import { describe, expect, it } from 'vitest'
-import { audioTime, spokenWords, wordIndexAt, type Timing } from '../../../src/reader/word-timing'
+import { audioTime, spokenWords, wordIndexAt, type Timing } from '../../../src/highlight/word-timing'
 
 const timing = (t: Partial<Timing> = {}): Timing => ({ index: 0, duration: 2, position: 0, rate: 1, at: 0, playing: true, ...t })
 /** A paused timing at `position` (no clock running). */

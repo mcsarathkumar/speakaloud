@@ -2,8 +2,8 @@
 // document is next opened, and where Play goes back to. Only listening moves it, never scrolling.
 import { headerBottom } from './page-scroll'
 import { loadPosition, positionOf, savePosition, sentenceFor } from './last-position'
-import { firstSentenceOnPage } from './sentence-rules'
-import type { FollowScroll } from './follow-scroll'
+import { firstSentenceOnPage } from '../highlight/sentence-rules'
+import type { FollowScroll } from '../highlight/follow-scroll'
 
 export interface PlaceDeps {
   spans(): readonly { page: number }[]

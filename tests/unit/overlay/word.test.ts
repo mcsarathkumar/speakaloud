@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createWordClock, subRanges, type WordClockInput } from '../../../src/content/overlay/word'
+import { createWordClock, subRanges, type WordClockInput } from '../../../src/highlight/dom-words'
 import { extractPage, type ReaderDoc } from '../../../src/text/extract'
 
 function read(body: string): ReaderDoc {

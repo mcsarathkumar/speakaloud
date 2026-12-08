@@ -1,5 +1,5 @@
 // What the layer knows about its tab's read, built from the events the worker relays.
-import type { Timing } from '../../reader/word-timing'
+import type { Timing } from '../../highlight/word-timing'
 import type { PlaybackEvent } from '../../shared/messages'
 import type { PlaybackStatus } from '../../shared/types'
 import type { ReaderDoc } from '../../text/extract'

@@ -1,7 +1,7 @@
 // "Listen · N min" under the page's title: in the page's flow, so it covers nothing, inside its own shadow host
 // (<openspeech-listen>, never read: extraction skips openspeech-* elements).
 import { render } from 'preact'
-import { estimateSeconds, wordsRemaining } from '../../reader/math'
+import { estimateSeconds, wordsRemaining } from '../../shared/reading-math'
 import type { PlaybackStatus } from '../../shared/types'
 import type { ReaderDoc } from '../../text/extract'
 import { Icon } from '../../ui-kit/icons'

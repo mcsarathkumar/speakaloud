@@ -1,6 +1,6 @@
 // Where the PDF viewer is scrolled, in pages: which page is in view (for the header's page field), and keeping a place
 // in a page where it is while the pages change size (zoom).
-import type { FollowScroll } from './follow-scroll'
+import type { FollowScroll } from '../highlight/follow-scroll'
 
 /** The fixed header's bottom edge (its height before it is rendered). */
 export function headerBottom(): number {

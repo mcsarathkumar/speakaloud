@@ -6,8 +6,8 @@
 // While the viewer follows on its own, a sentence briefly out of view (its page still rendering, a smooth scroll on
 // its way) does not flash the button.
 import { useEffect, useState } from 'preact/hooks'
-import type { FollowScroll } from './follow-scroll'
-import type { ReadingTargets } from './sentence-pointer'
+import type { FollowScroll } from '../highlight/follow-scroll'
+import type { ReadingTargets } from '../highlight/sentence-pointer'
 
 /** The fixed header's height: a sentence under it is not in view. */
 const HEADER_PX = 48

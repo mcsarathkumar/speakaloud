@@ -1,7 +1,7 @@
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { ScrollToListening } from '../../../src/reader/ScrollToListening'
+import { ScrollToListening } from '../../../src/highlight/ScrollToListening'
 
 let root: HTMLElement
 beforeEach(() => {

@@ -4,7 +4,7 @@
 import type { JSX } from 'preact'
 import { useEffect, useMemo, useState } from 'preact/hooks'
 import { UNREADABLE } from '../../shared/errors'
-import { wordsRemaining } from '../../reader/math'
+import { wordsRemaining } from '../../shared/reading-math'
 import { PlayerPill } from '../../reader/PlayerPill'
 import type { PlaybackCommand, TabRequest } from '../../shared/messages'
 import { DEFAULT_SETTINGS } from '../../shared/settings'

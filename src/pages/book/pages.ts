@@ -1,7 +1,7 @@
 // The book viewer's sections: the reading highlight, go to chapter, and the text size.
-import type { FollowScroll } from '../../reader/follow-scroll'
+import type { FollowScroll } from '../../highlight/follow-scroll'
 import { headerBottom, PageTracker, resizeInPlace } from '../../reader/page-scroll'
-import { setBand, type BandPart } from '../../reader/sentence-bands'
+import { setBand, type BandPart } from '../../highlight/sentence-bands'
 import type { Zoom } from '../../reader/zoom'
 import type { Settings } from '../../shared/settings'
 import type { BookSentences } from './sentences'

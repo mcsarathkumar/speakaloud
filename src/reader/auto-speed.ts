@@ -6,7 +6,7 @@
 // (Previous, click-to-jump backwards) and reading forward again never counts a sentence twice, so the total only
 // grows by new words and a boundary can never fire twice; sentences jumped over are not counted until they are
 // heard; after a jump forward then back, the sentences heard for the first time on the way are counted.
-import { autoSpeedAfter } from './math'
+import { autoSpeedAfter } from '../shared/reading-math'
 
 export interface AutoSpeed {
   /**

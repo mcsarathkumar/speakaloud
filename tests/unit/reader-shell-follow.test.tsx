@@ -5,7 +5,7 @@ import { act } from 'preact/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { installChromeFake } from '../support/chrome-fake'
 import { ReaderShell, type ReaderShellProps } from '../../src/reader/reader-shell'
-import { FollowScroll } from '../../src/reader/follow-scroll'
+import { FollowScroll } from '../../src/highlight/follow-scroll'
 import { SentenceTargets } from '../../src/pages/pdf/sentences'
 import type { PlaybackState, SentenceItem } from '../../src/shared/types'
 

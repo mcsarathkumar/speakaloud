@@ -1,7 +1,7 @@
 // The estimated current word on a web page: where a word of a sentence's text is in the DOM (subRanges), and when to
 // draw it (createWordClock, the rules of src/reader/use-word-highlight.ts without the component).
-import { spokenWords, wordIndexAt, type Timing, type Word } from '../../reader/word-timing'
-import type { PlaybackStatus } from '../../shared/types'
+import { spokenWords, wordIndexAt, type Timing, type Word } from './word-timing'
+import type { PlaybackStatus } from '../shared/types'
 
 const SPACE = /\s/
 

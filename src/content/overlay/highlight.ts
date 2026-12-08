@@ -3,7 +3,7 @@
 import type { createBands } from './bands'
 import type { ReadState } from './read-state'
 import type { WordSpan } from './reader-view'
-import { createWordClock, subRanges } from './word'
+import { createWordClock, subRanges } from '../../highlight/dom-words'
 
 export interface HighlightDeps {
   win: Window

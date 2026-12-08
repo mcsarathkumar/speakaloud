@@ -1,6 +1,6 @@
 // One keydown listener on the window (capture, so it runs before the page's own scrolling) for the reader shortcuts.
 import { useEffect, useRef } from 'preact/hooks'
-import { readerKeyAction, type ReaderKeyAction } from './reader-keys'
+import { readerKeyAction, type ReaderKeyAction } from '../shared/keys'
 
 /** Calls `onAction` for each claimed key press and prevents its default (Space would scroll the page), unless it
  *  returns false: it could not act, so the key keeps its normal meaning. */
